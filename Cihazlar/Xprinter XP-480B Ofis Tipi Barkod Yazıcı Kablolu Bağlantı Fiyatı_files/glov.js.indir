@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Case Studies | Gengage</title>
+    <meta
+      name="description"
+      content="See Gengage commerce assistants running across leading retail brand experiences."
+    />
+    <link rel="icon" href="https://www.gengage.ai/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --accent-blue: #3f50cf;
+        --accent-deep: #172aaf;
+        --text-main: #111111;
+        --text-sub: #555555;
+        --surface: #ffffff;
+        --background: #f5f5f5;
+        --background-soft: #fafafa;
+        --line: #d9dce4;
+        --line-soft: rgba(17, 17, 17, 0.08);
+        --shadow-card: 0 14px 34px rgba(17, 17, 17, 0.08);
+        --shadow-soft: 0 8px 22px rgba(17, 17, 17, 0.05);
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        color: var(--text-main);
+        background: var(--background);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        overflow-x: hidden;
+        background:
+          radial-gradient(circle at 50% -18%, rgba(63, 80, 207, 0.09), transparent 40%),
+          var(--background);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      img {
+        display: block;
+        max-width: 100%;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-bottom: 1px solid rgba(17, 17, 17, 0.05);
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: blur(16px);
+      }
+
+      .nav-inner {
+        display: flex;
+        width: min(1280px, calc(100% - 32px));
+        min-height: 68px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        margin: 0 auto;
+      }
+
+      .brand {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        text-decoration: none;
+      }
+
+      .brand img {
+        width: 124px;
+        height: auto;
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+
+      .nav-links a {
+        color: var(--text-sub);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: color 160ms ease;
+      }
+
+      .nav-links a:hover,
+      .nav-links a:focus-visible {
+        color: var(--accent-blue);
+        outline: none;
+      }
+
+      .nav-links .primary-link {
+        min-height: 38px;
+        border-radius: 20px;
+        padding: 10px 17px;
+        border: 1px solid #111;
+        background: #111;
+        color: #fff;
+        box-shadow: 0 10px 22px rgba(17, 17, 17, 0.12);
+      }
+
+      .nav-links .primary-link:hover,
+      .nav-links .primary-link:focus-visible {
+        border-color: #111;
+        background: #111;
+        color: #fff;
+        outline: none;
+      }
+
+      .page {
+        width: min(1280px, calc(100% - 32px));
+        margin: 0 auto;
+      }
+
+      .hero {
+        padding: 46px 0 26px;
+        text-align: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(63, 80, 207, 0.2);
+        border-radius: 999px;
+        padding: 7px 12px;
+        background: rgba(63, 80, 207, 0.08);
+        color: var(--accent-blue);
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      h4,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 900px;
+        margin: 0 auto 12px;
+        font-family: Manrope, Inter, sans-serif;
+        font-size: 68px;
+        font-weight: 620;
+        letter-spacing: 0;
+        line-height: 1.04;
+      }
+
+      .hero p {
+        max-width: 700px;
+        margin: 0 auto;
+        color: var(--text-sub);
+        font-size: 19px;
+        line-height: 1.45;
+      }
+
+      .button {
+        display: inline-flex;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 0 20px;
+        background: var(--surface);
+        color: var(--text-main);
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        text-transform: uppercase;
+        transition:
+          border-color 160ms ease,
+          box-shadow 160ms ease,
+          color 160ms ease,
+          transform 160ms ease;
+      }
+
+      .button.primary {
+        border-color: var(--accent-blue);
+        background: var(--accent-blue);
+        color: #fff;
+        box-shadow: 0 14px 28px rgba(63, 80, 207, 0.22);
+      }
+
+      .button:hover,
+      .button:focus-visible {
+        border-color: rgba(63, 80, 207, 0.45);
+        color: var(--accent-blue);
+        outline: none;
+        transform: translateY(-1px);
+      }
+
+      .button.primary:hover,
+      .button.primary:focus-visible {
+        color: #fff;
+      }
+
+      .section {
+        padding: 30px 0 50px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 32px;
+        margin-bottom: 22px;
+      }
+
+      .section h2 {
+        margin-bottom: 8px;
+        font-family: Manrope, Inter, sans-serif;
+        font-size: clamp(28px, 3.5vw, 40px);
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+      }
+
+      .section-copy {
+        max-width: 420px;
+        margin: 0;
+        color: var(--text-sub);
+        font-size: 16px;
+        line-height: 1.6;
+      }
+
+      .featured-stack {
+        display: grid;
+        gap: 28px;
+      }
+
+      .feature-hero,
+      .feature-card,
+      .demo-card {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .feature-hero {
+        display: grid;
+        min-height: 430px;
+        grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.78fr);
+        overflow: hidden;
+        border: 1px solid rgba(17, 17, 17, 0.08);
+        border-radius: 28px;
+        background: var(--surface);
+        box-shadow: var(--shadow-soft);
+      }
+
+      .feature-media {
+        position: relative;
+        min-height: 300px;
+        overflow: hidden;
+        background: #f0f1f5;
+      }
+
+      .feature-media::after {
+        position: absolute;
+        inset: auto 0 0;
+        height: 48%;
+        background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.58));
+        content: '';
+        pointer-events: none;
+      }
+
+      .feature-media > img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 700ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .media-logo {
+        position: absolute;
+        left: 30px;
+        bottom: 26px;
+        z-index: 1;
+        display: flex;
+        width: auto;
+        max-width: min(44%, 210px);
+        height: 46px;
+        align-items: center;
+        pointer-events: none;
+      }
+
+      .feature-card .media-logo {
+        left: 24px;
+        bottom: 22px;
+        max-width: min(62%, 310px);
+      }
+
+      .media-logo img {
+        filter: brightness(0) invert(1) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.32));
+        opacity: 1;
+        width: auto;
+        max-width: 100%;
+        height: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+
+      .feature-hero:hover .feature-media > img,
+      .feature-card:hover .feature-media > img,
+      .feature-hero:focus-visible .feature-media > img,
+      .feature-card:focus-visible .feature-media > img {
+        transform: scale(1.035);
+      }
+
+      .feature-body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 38px;
+        background: var(--surface);
+      }
+
+      .logo-lockup {
+        display: flex;
+        width: fit-content;
+        min-width: 90px;
+        max-width: 150px;
+        min-height: 42px;
+        align-items: center;
+        margin-bottom: 22px;
+      }
+
+      .logo-lockup img {
+        max-height: 42px;
+        width: auto;
+        object-fit: contain;
+      }
+
+      .feature-body h3 {
+        margin-bottom: 14px;
+        font-family: Manrope, Inter, sans-serif;
+        font-size: clamp(26px, 3vw, 36px);
+        font-weight: 750;
+        letter-spacing: -0.025em;
+        line-height: 1.08;
+      }
+
+      .feature-body p {
+        margin-bottom: 24px;
+        color: var(--text-sub);
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .text-link {
+        display: inline-flex;
+        width: fit-content;
+        align-items: center;
+        gap: 8px;
+        color: var(--accent-blue);
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        transition: gap 160ms ease;
+      }
+
+      .feature-hero:hover .text-link,
+      .feature-card:hover .text-link,
+      .demo-card:hover .text-link,
+      .feature-hero:focus-visible .text-link,
+      .feature-card:focus-visible .text-link,
+      .demo-card:focus-visible .text-link {
+        gap: 14px;
+      }
+
+      .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px;
+      }
+
+      .feature-card {
+        display: flex;
+        min-height: 440px;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid rgba(17, 17, 17, 0.08);
+        border-radius: 24px;
+        background: var(--surface);
+        box-shadow: var(--shadow-soft);
+      }
+
+      .feature-card .feature-media {
+        height: 230px;
+      }
+
+      .feature-card .feature-body {
+        flex: 1;
+        justify-content: flex-start;
+        padding: 30px;
+      }
+
+      .feature-card .feature-body h3 {
+        font-size: 26px;
+      }
+
+      .logo-rail {
+        overflow: hidden;
+        border-block: 1px solid var(--line-soft);
+        background: rgba(250, 250, 250, 0.8);
+        padding: 34px 0;
+      }
+
+      .logo-track {
+        display: flex;
+        width: max-content;
+        align-items: center;
+        gap: 54px;
+        animation: logo-scroll 46s linear infinite;
+      }
+
+      .logo-rail:hover .logo-track {
+        animation-play-state: paused;
+      }
+
+      .rail-logo {
+        display: flex;
+        width: 128px;
+        height: 44px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        filter: grayscale(1) contrast(0.72);
+        opacity: 0.55;
+        transition:
+          filter 180ms ease,
+          opacity 180ms ease,
+          transform 180ms ease;
+      }
+
+      .rail-logo:hover {
+        filter: grayscale(0) contrast(1);
+        opacity: 1;
+        transform: translateY(-1px);
+      }
+
+      .rail-logo img {
+        max-height: 38px;
+        width: auto;
+        object-fit: contain;
+      }
+
+      @keyframes logo-scroll {
+        from {
+          transform: translateX(0);
+        }
+
+        to {
+          transform: translateX(-50%);
+        }
+      }
+
+      .demo-panel {
+        overflow: hidden;
+        border: 1px solid rgba(17, 17, 17, 0.08);
+        border-radius: 24px;
+        background: var(--surface);
+        box-shadow: var(--shadow-soft);
+      }
+
+      .demo-panel-head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 20px;
+        border-bottom: 1px solid var(--line-soft);
+        padding: 28px;
+      }
+
+      .demo-panel-head h2 {
+        margin: 0 0 6px;
+        font-size: clamp(27px, 3vw, 36px);
+      }
+
+      .demo-panel-head p {
+        margin: 0;
+        color: var(--text-sub);
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      .filter-button {
+        min-height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 14px;
+        background: #fff;
+        color: var(--text-sub);
+        cursor: pointer;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        transition:
+          background 160ms ease,
+          border-color 160ms ease,
+          color 160ms ease;
+      }
+
+      .filter-button.active,
+      .filter-button:hover,
+      .filter-button:focus-visible {
+        border-color: var(--accent-blue);
+        background: var(--accent-blue);
+        color: #fff;
+        outline: none;
+      }
+
+      .demo-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        padding: 16px;
+      }
+
+      .demo-card {
+        position: relative;
+        display: grid;
+        min-height: 126px;
+        grid-template-columns: 46px minmax(0, 1fr);
+        grid-template-areas:
+          'logo title'
+          'logo link';
+        align-items: center;
+        column-gap: 14px;
+        row-gap: 4px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px;
+        background:
+          linear-gradient(135deg, rgba(63, 80, 207, 0.035), rgba(255, 255, 255, 0) 48%),
+          #fff;
+        transition:
+          border-color 160ms ease,
+          box-shadow 160ms ease,
+          transform 160ms ease;
+      }
+
+      .demo-card:hover,
+      .demo-card:focus-visible {
+        border-color: rgba(63, 80, 207, 0.45);
+        box-shadow: var(--shadow-card);
+        outline: none;
+        transform: translateY(-3px);
+      }
+
+      .demo-card.is-hidden {
+        display: none;
+      }
+
+      .card-top {
+        display: flex;
+        grid-area: logo;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 16px;
+        margin: 0;
+      }
+
+      .demo-logo {
+        display: flex;
+        width: 46px;
+        height: 46px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(250, 250, 250, 0.9);
+        padding: 7px;
+      }
+
+      .demo-logo img {
+        max-height: 30px;
+        width: auto;
+        object-fit: contain;
+      }
+
+      .demo-card > span:nth-of-type(2) {
+        grid-area: title;
+        align-self: end;
+      }
+
+      .demo-card h3 {
+        margin: 0;
+        font-family: Manrope, Inter, sans-serif;
+        font-size: 20px;
+        font-weight: 760;
+        letter-spacing: -0.02em;
+        line-height: 1.12;
+      }
+
+      .demo-card .text-link {
+        grid-area: link;
+        align-self: start;
+        font-size: 10px;
+      }
+
+      .cta {
+        margin: 46px 0 72px;
+        overflow: hidden;
+        border-radius: 28px;
+        background:
+          radial-gradient(circle at 78% 18%, rgba(63, 80, 207, 0.16), transparent 32%),
+          #111;
+        box-shadow: 0 24px 60px rgba(17, 17, 17, 0.18);
+        color: #fff;
+        padding: 64px 28px;
+        text-align: center;
+      }
+
+      .cta h2 {
+        max-width: 760px;
+        margin: 0 auto 22px;
+        font-family: Manrope, Inter, sans-serif;
+        font-size: clamp(34px, 5vw, 54px);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.04;
+      }
+
+      .cta p {
+        max-width: 620px;
+        margin: 0 auto 28px;
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 17px;
+        line-height: 1.55;
+      }
+
+      .cta .button {
+        border-color: #fff;
+        background: #fff;
+        color: var(--accent-blue);
+      }
+
+      @media (max-width: 1040px) {
+        .feature-hero {
+          grid-template-columns: 1fr;
+        }
+
+        .feature-grid,
+        .demo-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .demo-panel-head,
+        .section-head {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .filters {
+          justify-content: flex-start;
+        }
+      }
+
+      @media (max-width: 700px) {
+        body {
+          background:
+            radial-gradient(circle at 50% -12%, rgba(63, 80, 207, 0.08), transparent 34%),
+            var(--background);
+        }
+
+        .nav-inner {
+          min-height: 68px;
+        }
+
+        .brand img {
+          width: 110px;
+        }
+
+        .nav-links a:not(.primary-link) {
+          display: none;
+        }
+
+        .nav-links .primary-link {
+          padding: 10px 13px;
+          font-size: 12px;
+        }
+
+        .hero {
+          padding: 30px 0 22px;
+        }
+
+        h1 {
+          margin-bottom: 12px;
+          font-size: 40px;
+          line-height: 1.05;
+        }
+
+        .hero p {
+          font-size: 15px;
+          line-height: 1.45;
+        }
+
+        .button {
+          width: 100%;
+        }
+
+        .section {
+          padding: 24px 0 36px;
+        }
+
+        .section-head {
+          gap: 12px;
+          margin-bottom: 16px;
+        }
+
+        .section h2,
+        .demo-panel-head h2 {
+          font-size: 27px;
+          line-height: 1.05;
+        }
+
+        .section-copy,
+        .demo-panel-head p {
+          font-size: 14px;
+          line-height: 1.45;
+        }
+
+        .featured-stack {
+          gap: 18px;
+        }
+
+        .feature-hero,
+        .feature-card {
+          min-height: auto;
+          border-radius: 22px;
+        }
+
+        .feature-media {
+          min-height: 0;
+        }
+
+        .feature-hero .feature-media,
+        .feature-card .feature-media {
+          height: 182px;
+        }
+
+        .feature-media::after {
+          height: 58%;
+        }
+
+        .media-logo {
+          left: 18px;
+          bottom: 16px;
+          max-width: 78%;
+          height: 36px;
+        }
+
+        .feature-body {
+          padding: 22px;
+        }
+
+        .logo-lockup {
+          min-height: 34px;
+          margin-bottom: 15px;
+        }
+
+        .logo-lockup img {
+          max-height: 34px;
+        }
+
+        .feature-body h3,
+        .feature-card .feature-body h3 {
+          margin-bottom: 12px;
+          font-size: 23px;
+          line-height: 1.08;
+        }
+
+        .feature-body p {
+          margin-bottom: 18px;
+          font-size: 14px;
+          line-height: 1.45;
+        }
+
+        .feature-card {
+          min-height: auto;
+        }
+
+        .feature-card .feature-media {
+          height: 176px;
+        }
+
+        .feature-grid,
+        .demo-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .demo-panel-head {
+          gap: 16px;
+          padding: 20px;
+        }
+
+        .filters {
+          width: 100%;
+          flex-wrap: nowrap;
+          justify-content: flex-start;
+          overflow-x: auto;
+          padding-bottom: 4px;
+          scrollbar-width: none;
+        }
+
+        .filters::-webkit-scrollbar {
+          display: none;
+        }
+
+        .filter-button {
+          flex: 0 0 auto;
+          min-height: 34px;
+        }
+
+        .demo-grid {
+          padding: 12px;
+          gap: 10px;
+        }
+
+        .demo-card {
+          display: grid;
+          min-height: 98px;
+          grid-template-columns: 50px minmax(0, 1fr);
+          grid-template-areas:
+            'logo title'
+            'logo link';
+          align-items: center;
+          column-gap: 14px;
+          row-gap: 4px;
+          padding: 16px;
+        }
+
+        .card-top {
+          grid-area: logo;
+          align-self: center;
+          margin: 0;
+        }
+
+        .demo-logo {
+          width: 50px;
+          height: 50px;
+        }
+
+        .demo-card > span:nth-of-type(2) {
+          grid-area: title;
+          align-self: end;
+        }
+
+        .demo-card h3 {
+          margin: 0;
+          font-size: 20px;
+        }
+
+        .demo-card .text-link {
+          grid-area: link;
+          align-self: start;
+        }
+
+        .rail-logo {
+          width: 108px;
+        }
+
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="topbar" aria-label="Showcase navigation">
+      <div class="nav-inner">
+        <a class="brand" href="https://www.gengage.ai/">
+          <img src="https://www.gengage.ai/assets/images/gengage%201.svg" alt="Gengage" width="124" height="32" />
+        </a>
+        <div class="nav-links">
+          <a class="primary-link" href="https://www.gengage.ai/contact">Get a Demo</a>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <header class="page hero">
+        <h1>Case Studies</h1>
+        <p>Explore Gengage on Leading Brands</p>
+      </header>
+
+      <section id="featured-demos" class="page section" aria-label="Highlighted live examples">
+        <div class="featured-stack">
+          <a class="feature-hero" href="/arcelikcomtr/demo/">
+            <span class="feature-media">
+              <img src="assets/featured/arcelik-stitch-hero.jpg" alt="Arçelik smart kitchen retail journey" width="512" height="286" />
+              <span class="media-logo" aria-hidden="true">
+                <img src="assets/brandmarks/arcelik-white.svg" alt="" />
+              </span>
+            </span>
+            <span class="feature-body">
+              <span class="logo-lockup">
+                <img src="assets/logos/arcelikcomtr.png" alt="Arçelik" width="160" height="64" />
+              </span>
+              <h3>Arçelik helps shoppers compare appliances with confidence.</h3>
+              <p>Specs, usage questions, and tradeoffs are handled inside the PDP before the shopper has to leave and search.</p>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </span>
+          </a>
+
+          <div class="feature-grid">
+            <a class="feature-card" href="/n11com/demo/">
+              <span class="feature-media">
+                <img src="assets/featured/n11-stitch-hero.jpg" alt="n11 marketplace retail journey" width="512" height="286" />
+                <span class="media-logo" aria-hidden="true">
+                  <img src="assets/brandmarks/n11-white.svg" alt="" />
+                </span>
+              </span>
+              <span class="feature-body">
+                <span class="logo-lockup">
+                  <img src="assets/logos/n11com.png" alt="n11" width="140" height="56" />
+                </span>
+                <h3>n11 brings product, seller, and delivery answers into one moment.</h3>
+                <p>Marketplace shoppers can resolve product, seller, policy, and fulfillment questions without breaking flow.</p>
+                <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+              </span>
+            </a>
+
+            <a class="feature-card" href="/koctascomtr/demo-pdp/">
+              <span class="feature-media">
+                <img src="assets/featured/koctas-hero.jpg" alt="Koçtaş home and garden retail context" width="1800" height="1013" />
+                <span class="media-logo" aria-hidden="true">
+                  <img src="assets/brandmarks/koctas-horizontal-white.png" alt="" />
+                </span>
+              </span>
+              <span class="feature-body">
+                <span class="logo-lockup">
+                  <img src="assets/logos/koctascomtr.png" alt="Koçtaş" width="150" height="60" />
+                </span>
+                <h3>Koçtaş guides DIY shoppers from project question to product choice.</h3>
+                <p>Tools, materials, fit, delivery, and project needs stay connected across a complex retail catalog.</p>
+                <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="logo-rail" aria-label="Brand examples">
+        <div class="logo-track">
+          <span class="rail-logo"><img src="assets/logos/arcelikcomtr.png" alt="Arçelik" /></span>
+          <span class="rail-logo"><img src="assets/logos/aygazcomtr.png" alt="Aygaz" /></span>
+          <span class="rail-logo"><img src="assets/logos/beymencom.png" alt="Beymen" /></span>
+          <span class="rail-logo"><img src="assets/logos/debenhamscom.svg" alt="Debenhams" /></span>
+          <span class="rail-logo"><img src="assets/logos/ebebekcom.png" alt="ebebek" /></span>
+          <span class="rail-logo"><img src="assets/logos/fashfedcom.png" alt="FashFed" /></span>
+          <span class="rail-logo"><img src="assets/logos/fleuropcom.png" alt="Fleurop" /></span>
+          <span class="rail-logo"><img src="assets/logos/flormarcomtr.png" alt="Flormar" /></span>
+          <span class="rail-logo"><img src="assets/logos/idefixcom.png" alt="idefix" /></span>
+          <span class="rail-logo"><img src="assets/logos/koctascomtr.png" alt="Koçtaş" /></span>
+          <span class="rail-logo"><img src="assets/logos/n11com.png" alt="n11" /></span>
+          <span class="rail-logo"><img src="assets/logos/ozdilekteyimcom-magaza.svg" alt="Özdilekteyim" /></span>
+          <span class="rail-logo"><img src="assets/logos/penticom.png" alt="Penti" /></span>
+          <span class="rail-logo"><img src="assets/logos/saatvesaatcomtr.png" alt="Saat & Saat" /></span>
+          <span class="rail-logo"><img src="assets/logos/skecherscomtr.png" alt="Skechers" /></span>
+          <span class="rail-logo"><img src="assets/logos/taccomtr.svg" alt="Taç" /></span>
+          <span class="rail-logo"><img src="assets/logos/teknosacom.png" alt="Teknosa" /></span>
+          <span class="rail-logo"><img src="assets/logos/yatasbeddingcomtr.svg" alt="Yataş Bedding" /></span>
+          <span class="rail-logo"><img src="assets/logos/yatsancom.png" alt="Yatsan" /></span>
+          <span class="rail-logo"><img src="assets/logos/arcelikcomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/aygazcomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/beymencom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/debenhamscom.svg" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/ebebekcom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/fashfedcom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/fleuropcom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/flormarcomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/idefixcom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/koctascomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/n11com.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/ozdilekteyimcom-magaza.svg" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/penticom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/saatvesaatcomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/skecherscomtr.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/taccomtr.svg" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/teknosacom.png" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/yatasbeddingcomtr.svg" alt="" /></span>
+          <span class="rail-logo"><img src="assets/logos/yatsancom.png" alt="" /></span>
+        </div>
+      </section>
+
+      <section id="account-demos" class="page section" aria-label="All brand experiences">
+        <div class="demo-panel">
+          <div class="demo-panel-head">
+            <div>
+              <h2>Explore the live library</h2>
+              <p>Jump into the brands, categories, and page types where shoppers ask the hardest questions.</p>
+            </div>
+            <div class="filters" aria-label="Filter demos">
+              <button class="filter-button active" type="button" data-filter="all">All</button>
+              <button class="filter-button" type="button" data-filter="strategic">Featured</button>
+              <button class="filter-button" type="button" data-filter="marketplace">Marketplace</button>
+              <button class="filter-button" type="button" data-filter="electronics">Electronics</button>
+              <button class="filter-button" type="button" data-filter="home">Home & DIY</button>
+              <button class="filter-button" type="button" data-filter="fashion">Fashion</button>
+              <button class="filter-button" type="button" data-filter="health">Beauty & Health</button>
+            </div>
+          </div>
+
+          <div class="demo-grid">
+            <a class="demo-card" data-category="strategic appliances electronics" href="/arcelikcomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/arcelikcomtr.png" alt="" /></span></span>
+              <span><h3>Arçelik</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="home energy" href="/aygazcomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/aygazcomtr.png" alt="" /></span></span>
+              <span><h3>Aygaz</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion strategic" href="/beymencom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/beymencom.png" alt="" /></span></span>
+              <span><h3>Beymen</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion international" href="/debenhamscom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/debenhamscom.svg" alt="" /></span></span>
+              <span><h3>Debenhams</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="health strategic beauty" href="/ebebekcom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/ebebekcom.png" alt="" /></span></span>
+              <span><h3>ebebek PDP</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="health beauty" href="/ebebekcom/demo-plp/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/ebebekcom.png" alt="" /></span></span>
+              <span><h3>ebebek PLP</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion" href="/fashfedcom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/fashfedcom.png" alt="" /></span></span>
+              <span><h3>FashFed</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="international gifting" href="/fleuropcom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/fleuropcom.png" alt="" /></span></span>
+              <span><h3>Fleurop</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="beauty health" href="/flormarcomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/flormarcomtr.png" alt="" /></span></span>
+              <span><h3>Flormar</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="marketplace media" href="/idefixcom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/idefixcom.png" alt="" /></span></span>
+              <span><h3>idefix</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="strategic home marketplace" href="/koctascomtr/demo-pdp/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/koctascomtr.png" alt="" /></span></span>
+              <span><h3>Koçtaş PDP</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="strategic home marketplace" href="/koctascomtr/demo-plp/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/koctascomtr.png" alt="" /></span></span>
+              <span><h3>Koçtaş PLP</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="strategic marketplace" href="/n11com/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/n11com.png" alt="" /></span></span>
+              <span><h3>n11</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion home" href="/ozdilekteyimcom-magaza/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/ozdilekteyimcom-magaza.svg" alt="" /></span></span>
+              <span><h3>Özdilekteyim</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion strategic" href="/penticom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/penticom.png" alt="" /></span></span>
+              <span><h3>Penti</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion" href="/saatvesaatcomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/saatvesaatcomtr.png" alt="" /></span></span>
+              <span><h3>Saat & Saat</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="fashion strategic" href="/skecherscomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/skecherscomtr.png" alt="" /></span></span>
+              <span><h3>Skechers</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="home" href="/taccomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/taccomtr.svg" alt="" /></span></span>
+              <span><h3>Taç</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="strategic electronics marketplace" href="/teknosacom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/teknosacom.png" alt="" /></span></span>
+              <span><h3>Teknosa</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="health strategic" href="/yatasbeddingcomtr/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/yatasbeddingcomtr.svg" alt="" /></span></span>
+              <span><h3>Yataş Bedding</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+
+            <a class="demo-card" data-category="health" href="/yatsancom/demo/">
+              <span class="card-top"><span class="demo-logo"><img src="assets/logos/yatsancom.png" alt="" /></span></span>
+              <span><h3>Yatsan</h3></span>
+              <span class="text-link">Try it live <span aria-hidden="true">→</span></span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" aria-label="Contact Gengage">
+        <div class="cta">
+          <h2>Deliver the shopping experience your customers expect.</h2>
+          <a class="button" href="https://www.gengage.ai/contact">Get a Demo <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        const buttons = Array.from(document.querySelectorAll('.filter-button'));
+        const cards = Array.from(document.querySelectorAll('.demo-card'));
+
+        function applyFilter(filter) {
+          buttons.forEach((button) => button.classList.toggle('active', button.dataset.filter === filter));
+          cards.forEach((card) => {
+            const categories = (card.dataset.category || '').split(/\s+/);
+            card.classList.toggle('is-hidden', filter !== 'all' && !categories.includes(filter));
+          });
+        }
+
+        buttons.forEach((button) => {
+          button.addEventListener('click', () => {
+            applyFilter(button.dataset.filter || 'all');
+          });
+        });
+      })();
+    </script>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v4513226cdae34746b4dedf0b4dfa099e1781791509496" integrity="sha512-ZE9pZaUXND66v380QUtch/5sE9tPFh2zg45pR2PB0CVkCtOREv2AJKkSidISWkysEuQ0EH8faUU5du78bx87UQ==" data-cf-beacon='{"version":"2024.11.0","token":"b508acdabc874b7dbabd79fb03cc66af","r":1}' crossorigin="anonymous"></script>
+</body>
+</html>

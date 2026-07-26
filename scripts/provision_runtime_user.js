@@ -1,0 +1,52 @@
+const { PrismaClient } = require('@prisma/client');
+
+async function provisionRuntimeUser() {
+  const prisma = new PrismaClient({
+    datasources: {
+      db: {
+        url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
+      },
+    },
+  });
+
+  const username = process.env.APP_DB_USERNAME || 'didim_app_user';
+  const password = process.env.APP_DB_PASSWORD || 'DidimSecureAppPass2026_Rotated32Chars';
+
+  try {
+    console.log(`🔒 Provisioning runtime PostgreSQL database role: ${username}`);
+
+    // Check if role exists
+    const res = await prisma.$queryRawUnsafe(
+      `SELECT 1 FROM pg_roles WHERE rolname = $1`,
+      username
+    );
+
+    if (!Array.isArray(res) || res.length === 0) {
+      await prisma.$executeRawUnsafe(
+        `CREATE ROLE "${username}" WITH LOGIN PASSWORD '${password.replace(/'/g, "''")}'`
+      );
+      console.log(`✅ Role "${username}" created with secure password.`);
+    } else {
+      await prisma.$executeRawUnsafe(
+        `ALTER ROLE "${username}" WITH LOGIN PASSWORD '${password.replace(/'/g, "''")}'`
+      );
+      console.log(`✅ Role "${username}" password rotated successfully.`);
+    }
+
+    // Apply Least Privilege Grants
+    await prisma.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${username}"`);
+    await prisma.$executeRawUnsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${username}"`);
+    await prisma.$executeRawUnsafe(`REVOKE UPDATE, DELETE ON "AuditLog" FROM "${username}"`);
+    await prisma.$executeRawUnsafe(`REVOKE ALL ON TABLE "_prisma_migrations" FROM "${username}"`);
+    await prisma.$executeRawUnsafe(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${username}"`);
+
+    console.log(`🛡️ Least privilege grants applied successfully to "${username}".`);
+  } catch (err) {
+    console.error('❌ Failed to provision runtime database user:', err.message);
+    process.exit(1);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+provisionRuntimeUser();

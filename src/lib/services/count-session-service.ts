@@ -1,0 +1,202 @@
+import { prisma, withTenantTransaction } from '@/lib/prisma';
+import { executeStockMovement } from '@/lib/services/ledger-service';
+import { createAuditLog } from '@/lib/audit';
+import { LedgerError } from '@/lib/errors/ledger-errors';
+import { CountStatus, MovementType, StockMovement } from '@prisma/client';
+
+export interface StartCountInput {
+  tenantId: string;
+  userId: string;
+  warehouseId: string;
+  notes?: string;
+  isBlindCount?: boolean;
+}
+
+export interface CompleteCountInput {
+  tenantId: string;
+  userId: string;
+  sessionId: string;
+}
+
+export interface ApproveCountInput {
+  tenantId: string;
+  userId: string;
+  sessionId: string;
+}
+
+export async function startCountSession(input: StartCountInput) {
+  return withTenantTransaction(input.tenantId, async (tx) => {
+    const warehouse = await tx.warehouse.findFirst({
+      where: { id: input.warehouseId, tenantId: input.tenantId },
+    });
+
+    if (!warehouse) {
+      throw new LedgerError('INVALID_SOURCE_LOCATION', 'Depo bulunamadı veya yetkisiz tenant.');
+    }
+
+    const count = await tx.countSession.count({ where: { tenantId: input.tenantId } });
+    const seqStr = String(count + 1).padStart(6, '0');
+    const sessionNumber = `CNT-${seqStr}`;
+
+    const session = await tx.countSession.create({
+      data: {
+        tenantId: input.tenantId,
+        sessionNumber,
+        warehouseId: input.warehouseId,
+        createdById: input.userId,
+        status: CountStatus.IN_PROGRESS,
+        notes: input.notes,
+      },
+    });
+
+    // Snapshot expected quantities across all variant stock balances in warehouse
+    const balances = await tx.stockBalance.findMany({
+      where: {
+        tenantId: input.tenantId,
+        location: { warehouseId: input.warehouseId },
+      },
+    });
+
+    for (const b of balances) {
+      await tx.countItem.create({
+        data: {
+          tenantId: input.tenantId,
+          sessionId: session.id,
+          variantId: b.variantId,
+          locationId: b.locationId,
+          expectedQuantity: b.quantity,
+          countedQuantity: 0,
+          difference: 0 - b.quantity,
+        },
+      });
+    }
+
+    await createAuditLog({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      action: 'COUNT_SESSION_START',
+      entity: 'CountSession',
+      entityId: session.id,
+      details: { sessionNumber: session.sessionNumber, warehouseId: input.warehouseId },
+    }, tx);
+
+    return session;
+  });
+}
+
+export async function completeCountSession(input: CompleteCountInput) {
+  return withTenantTransaction(input.tenantId, async (tx) => {
+    const session = await tx.countSession.findFirst({
+      where: { id: input.sessionId, tenantId: input.tenantId },
+    });
+
+    if (!session) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu bulunamadı.');
+    }
+
+    if (session.status !== CountStatus.IN_PROGRESS) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Yalnızca DEVAM EDEN sayım oturumları tamamlanabilir.');
+    }
+
+    const updated = await tx.countSession.update({
+      where: { id: session.id },
+      data: { status: CountStatus.WAITING_APPROVAL },
+    });
+
+    return updated;
+  });
+}
+
+export async function approveCountSession(input: ApproveCountInput): Promise<StockMovement | null> {
+  return withTenantTransaction(input.tenantId, async (tx) => {
+    const session = await tx.countSession.findFirst({
+      where: { id: input.sessionId, tenantId: input.tenantId },
+      include: {
+        items: {
+          include: {
+            variant: { include: { product: true } },
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu bulunamadı.');
+    }
+
+    if (session.status === CountStatus.APPROVED) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Bu sayım oturumu zaten onaylanmış.', 409);
+    }
+
+    if (session.status !== CountStatus.WAITING_APPROVAL && session.status !== CountStatus.IN_PROGRESS) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu onaya uygun durumda değil.');
+    }
+
+    // Build diff items needing SAYIM_DUZELTME ledger adjustments
+    const adjustmentItems = [];
+
+    for (const item of session.items) {
+      const diff = item.countedQuantity - item.expectedQuantity;
+      if (diff !== 0) {
+        if (diff > 0) {
+          // Positive diff -> Add stock to target location
+          adjustmentItems.push({
+            variantId: item.variantId,
+            targetLocationId: item.locationId || undefined,
+            quantity: diff,
+          });
+        } else {
+          // Negative diff -> Deduct stock from source location
+          adjustmentItems.push({
+            variantId: item.variantId,
+            sourceLocationId: item.locationId || undefined,
+            quantity: Math.abs(diff),
+          });
+        }
+      }
+    }
+
+    let movement: StockMovement | null = null;
+
+    if (adjustmentItems.length > 0) {
+      const idempotencyKey = `COUNT-APPROVE-${session.id}-${Date.now()}`;
+      movement = await executeStockMovement({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        type: MovementType.SAYIM_DUZELTME,
+        sourceWarehouseId: session.warehouseId,
+        targetWarehouseId: session.warehouseId,
+        documentNo: session.sessionNumber,
+        notes: `SAYIM ONAY DUZELTMESI: ${session.sessionNumber}`,
+        idempotencyKey,
+        referenceType: 'CountSession',
+        referenceId: session.id,
+        items: adjustmentItems,
+      });
+    }
+
+    // Update Session status to APPROVED
+    await tx.countSession.update({
+      where: { id: session.id },
+      data: {
+        status: CountStatus.APPROVED,
+        approvedById: input.userId,
+        approvedAt: new Date(),
+      },
+    });
+
+    await createAuditLog({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      action: 'COUNT_SESSION_APPROVE',
+      entity: 'CountSession',
+      entityId: session.id,
+      details: {
+        sessionNumber: session.sessionNumber,
+        movementNumber: movement?.movementNumber || 'DEGISIKLIK_YOK',
+      },
+    });
+
+    return movement;
+  });
+}

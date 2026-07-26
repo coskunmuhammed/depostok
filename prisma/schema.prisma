@@ -1,0 +1,1286 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------
+// 1. MULTI-TENANCY & DEVICE / LOCATION HIERARCHY
+// ------------------------------------------------------
+
+model Tenant {
+  id        String       @id @default(uuid())
+  name      String
+  code      String       @unique
+  status    TenantStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  companies          Company[]
+  branches           Branch[]
+  warehouses         Warehouse[]
+  locations          Location[]
+  stockBalances      StockBalance[]
+  users              User[]
+  roles              Role[]
+  categories         Category[]
+  brands             Brand[]
+  products           Product[]
+  variants           ProductVariant[]
+  suppliers          Supplier[]
+  purchaseOrders     PurchaseOrder[]
+  purchaseOrderItems PurchaseOrderItem[]
+  movements          StockMovement[]
+  movementItems      StockMovementItem[]
+  countSessions      CountSession[]
+  countItems         CountItem[]
+  sales              Sale[]
+  saleItems          SaleItem[]
+  salesReturns       SalesReturn[]
+  salesReturnItems   SalesReturnItem[]
+  payments           Payment[]
+  syncOperations     SyncOperation[]
+  devices            Device[]
+  labelTemplates     LabelTemplate[]
+  auditLogs          AuditLog[]
+  settings           SystemSetting[]
+  barcodes           Barcode[]
+  BarcodeSequence    BarcodeSequence[]
+  PrintJob           PrintJob[]
+  PrintJobItem       PrintJobItem[]
+  OperationDraft     OperationDraft[]
+  OperationDraftItem OperationDraftItem[]
+  DraftScanEvent     DraftScanEvent[]
+  goodsReceipts      GoodsReceipt[]
+  goodsReceiptItems  GoodsReceiptItem[]
+  supplierReturns    SupplierReturn[]
+  supplierReturnItems SupplierReturnItem[]
+  invoices           InvoiceRecord[]
+  invoiceItems       InvoiceItem[]
+  matchSnapshots     MatchResultSnapshot[]
+  documentSequences  DocumentSequence[]
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  PASSIVE
+}
+
+model Device {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deviceId     String // Mobil cihaz donanımsal UUID
+  name         String
+  lastSeenAt   DateTime @default(now())
+  registeredAt DateTime @default(now())
+
+  syncOperations SyncOperation[]
+
+  @@unique([tenantId, deviceId])
+  @@index([tenantId])
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  taxOffice String?
+  taxNumber String?
+  phone     String?
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  branches Branch[]
+
+  @@index([tenantId])
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  code      String
+  address   String?
+  createdAt DateTime @default(now())
+
+  warehouses Warehouse[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Warehouse {
+  id        String        @id @default(uuid())
+  tenantId  String
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branchId  String
+  branch    Branch        @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  name      String
+  code      String
+  type      WarehouseType @default(MAIN_WAREHOUSE)
+  address   String?
+  createdAt DateTime      @default(now())
+
+  locations       Location[]
+  sourceMovements StockMovement[]      @relation("SourceWarehouse")
+  targetMovements StockMovement[]      @relation("TargetWarehouse")
+  userAccess      UserLocationAccess[]
+  countSessions   CountSession[]
+  sales           Sale[]
+  purchaseOrders  PurchaseOrder[]
+  goodsReceipts   GoodsReceipt[]
+  supplierReturns SupplierReturn[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+enum WarehouseType {
+  MAIN_WAREHOUSE
+  STORE
+  OUTLET
+  TRANSIT
+}
+
+model Location {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  zone        String // Bölge (Örn: A)
+  aisle       String // Koridor (Örn: 03)
+  rack        String // Raf (Örn: 02)
+  shelf       String // Kat (Örn: 05)
+  bin         String? // Kutu
+  code        String // Shelf Code (Örn: A-03-02-05)
+  barcode     String
+  locationPurpose String    @default("GENERAL") // GENERAL, QUARANTINE, RECEPTION, RETURN, DAMAGE
+  isSellable      Boolean   @default(true)
+  isQuarantine    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  stockBalances       StockBalance[]
+  sourceItems         StockMovementItem[]  @relation("SourceLocationItem")
+  targetItems         StockMovementItem[]  @relation("TargetLocationItem")
+  countItems          CountItem[]
+  goodsReceiptItems   GoodsReceiptItem[]
+  supplierReturnItems SupplierReturnItem[]
+
+  @@unique([warehouseId, code])
+  @@unique([tenantId, barcode])
+  @@index([tenantId])
+  @@index([barcode])
+}
+
+// ------------------------------------------------------
+// 2. USERS, ROLES & PERMISSIONS
+// ------------------------------------------------------
+
+model User {
+  id                 String     @id @default(uuid())
+  tenantId           String
+  tenant             Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name               String
+  email              String
+  passwordHash       String
+  mustChangePassword Boolean    @default(true)
+  status             UserStatus @default(ACTIVE)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  userRoles         UserRole[]
+  userPermissions   UserPermission[]
+  locationAccess    UserLocationAccess[]
+  auditLogs         AuditLog[]
+  movementsCreated  StockMovement[]      @relation("CreatedByUser")
+  movementsApproved StockMovement[]      @relation("ApprovedByUser")
+  movementsReversed StockMovement[]      @relation("ReversedByUser")
+  countSessions     CountSession[]       @relation("CountCreatedBy")
+  countApprovals    CountSession[]       @relation("CountApprovedBy")
+  sales             Sale[]
+  syncOperations    SyncOperation[]
+  PrintJob          PrintJob[]
+  OperationDraft    OperationDraft[]
+  poCreated         PurchaseOrder[]      @relation("POCreatedBy")
+  poApproved        PurchaseOrder[]      @relation("POApprovedBy")
+  goodsReceived     GoodsReceipt[]
+  srtCreated        SupplierReturn[]     @relation("SRTCreatedBy")
+  srtApproved       SupplierReturn[]     @relation("SRTApprovedBy")
+  matchSnapshots    MatchResultSnapshot[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([tenantId, createdAt])
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Permission {
+  id          String  @id @default(uuid())
+  code        String  @unique
+  name        String
+  category    String
+  description String?
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+}
+
+model RolePermission {
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model UserPermission {
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  isGranted    Boolean    @default(true)
+
+  @@id([userId, permissionId])
+}
+
+model UserLocationAccess {
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, warehouseId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   Json
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([tenantId, createdAt])
+}
+
+// ------------------------------------------------------
+// 3. SUPPLIERS & PURCHASE ORDERS
+// ------------------------------------------------------
+
+model Supplier {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  company   String
+  contact   String?
+  taxOffice String?
+  taxNo     String?
+  phone     String?
+  email     String?
+  address   String?
+  iban      String?
+  status    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts   GoodsReceipt[]
+  supplierReturns SupplierReturn[]
+  invoices        InvoiceRecord[]
+
+  @@index([tenantId])
+}
+
+model PurchaseOrder {
+  id                    String              @id @default(uuid())
+  tenantId              String
+  tenant                Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderNumber           String
+  supplierId            String
+  supplier              Supplier            @relation(fields: [supplierId], references: [id])
+  warehouseId           String?
+  warehouse             Warehouse?          @relation(fields: [warehouseId], references: [id])
+  status                PurchaseOrderStatus @default(DRAFT)
+  currency              String              @default("TRY")
+  orderDate             DateTime            @default(now())
+  expectedDeliveryDate  DateTime?
+  subtotal              Decimal             @db.Decimal(12, 2)
+  discountAmount        Decimal             @default(0.00) @db.Decimal(12, 2)
+  vatAmount             Decimal             @db.Decimal(12, 2)
+  totalAmount           Decimal             @db.Decimal(12, 2)
+  notes                 String?
+  createdById           String?
+  createdBy             User?               @relation("POCreatedBy", fields: [createdById], references: [id])
+  approvedById          String?
+  approvedBy            User?               @relation("POApprovedBy", fields: [approvedById], references: [id])
+  approvedAt            DateTime?
+  sentAt                DateTime?
+  closedAt              DateTime?
+  cancelledAt           DateTime?
+  cancellationReason    String?
+  createdAt             DateTime            @default(now())
+
+  items           PurchaseOrderItem[]
+  movements       StockMovement[]
+  goodsReceipts   GoodsReceipt[]
+  supplierReturns SupplierReturn[]
+  invoices        InvoiceRecord[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId])
+  @@index([orderNumber])
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  PARTIALLY_RECEIVED
+  FULLY_RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+model PurchaseOrderItem {
+  id              String         @id @default(uuid())
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?       @relation(fields: [productId], references: [id])
+  variantId       String
+  variant         ProductVariant @relation(fields: [variantId], references: [id])
+  orderedQuantity Int
+  receivedQuantity Int           @default(0)
+  unitCost        Decimal        @db.Decimal(12, 2)
+  discountAmount  Decimal        @default(0.00) @db.Decimal(12, 2)
+  vatRate         Decimal        @default(20.00) @db.Decimal(5, 2)
+  vatAmount       Decimal        @db.Decimal(12, 2)
+  lineTotal       Decimal        @db.Decimal(12, 2)
+  supplierSku     String?
+  notes           String?
+
+  receiptItems    GoodsReceiptItem[]
+  invoiceItems    InvoiceItem[]
+
+  @@index([tenantId])
+}
+
+// ------------------------------------------------------
+// 4. PRODUCTS & VARIANTS
+// ------------------------------------------------------
+
+model Category {
+  id       String     @id @default(uuid())
+  tenantId String
+  tenant   Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  code     String
+  parentId String?
+  parent   Category?  @relation("SubCategories", fields: [parentId], references: [id])
+  subs     Category[] @relation("SubCategories")
+  products Product[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model Brand {
+  id       String    @id @default(uuid())
+  tenantId String
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name     String
+  products Product[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Product {
+  id                 String              @id @default(uuid())
+  tenantId           String
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name               String
+  mainSku            String
+  description        String?
+  brandId            String?
+  brand              Brand?              @relation(fields: [brandId], references: [id])
+  categoryId         String?
+  category           Category?           @relation(fields: [categoryId], references: [id])
+  supplierId         String?
+  supplier           Supplier?           @relation(fields: [supplierId], references: [id])
+  season             String?
+  gender             Gender              @default(UNISEX)
+  collection         String?
+  purchasePrice      Decimal             @db.Decimal(12, 2)
+  salePrice          Decimal             @db.Decimal(12, 2)
+  vatRate            Decimal             @default(20.00) @db.Decimal(5, 2)
+  criticalStockLevel Int                 @default(5)
+  minOrderLevel      Int                 @default(10)
+  mainImageUrl       String?
+  status             ProductStatus       @default(ACTIVE)
+  isDeleted          Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  images             ProductImage[]
+  variants           ProductVariant[]
+  poItems            PurchaseOrderItem[]
+
+  @@unique([tenantId, mainSku])
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+enum Gender {
+  KADIN
+  ERKEK
+  UNISEX
+  COCUK
+}
+
+enum ProductStatus {
+  ACTIVE
+  PASSIVE
+}
+
+model ProductImage {
+  id        String  @id @default(uuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  order     Int     @default(0)
+}
+
+model ProductVariant {
+  id         String        @id @default(uuid())
+  tenantId   String
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantSku String
+  size       String
+  color      String
+  priceDiff  Decimal       @default(0.00) @db.Decimal(12, 2)
+  costPrice  Decimal?      @db.Decimal(12, 2)
+  salePrice  Decimal?      @db.Decimal(12, 2)
+  imageUrl   String?
+  status     ProductStatus @default(ACTIVE)
+  createdAt  DateTime      @default(now())
+
+  barcodes           Barcode[]
+  stockBalances      StockBalance[]
+  movementItems      StockMovementItem[]
+  countItems         CountItem[]
+  poItems            PurchaseOrderItem[]
+  receiptItems       GoodsReceiptItem[]
+  returnItems        SupplierReturnItem[]
+  invoiceItems       InvoiceItem[]
+  saleItems          SaleItem[]
+  salesReturnItems   SalesReturnItem[]
+  PrintJobItem       PrintJobItem[]
+  OperationDraftItem OperationDraftItem[]
+  DraftScanEvent     DraftScanEvent[]
+
+  @@unique([productId, size, color])
+  @@unique([tenantId, variantSku])
+  @@index([tenantId])
+  @@index([variantSku])
+}
+
+model Barcode {
+  id        String         @id @default(uuid())
+  tenantId  String
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  code      String
+  type      BarcodeType    @default(CODE128)
+  isPrimary Boolean        @default(true)
+  createdAt DateTime       @default(now())
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([code])
+}
+
+enum BarcodeType {
+  EAN13
+  CODE128
+  QR_CODE
+  SUPPLIER
+  INTERNAL
+}
+
+// ------------------------------------------------------
+// 5. LEDGER & SHELF-LEVEL STOCK MOVEMENTS
+// ------------------------------------------------------
+
+model StockBalance {
+  id          String         @id @default(uuid())
+  tenantId    String
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  locationId  String
+  location    Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity    Int            @default(0)
+  reservedQty Int            @default(0)
+  version     Int            @default(1)
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([locationId, variantId])
+  @@index([tenantId])
+  @@index([locationId, variantId])
+}
+
+model StockMovement {
+  id                String         @id @default(uuid())
+  tenantId          String
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  movementNumber    String
+  type              MovementType
+  sourceWarehouseId String?
+  sourceWarehouse   Warehouse?     @relation("SourceWarehouse", fields: [sourceWarehouseId], references: [id])
+  targetWarehouseId String?
+  targetWarehouse   Warehouse?     @relation("TargetWarehouse", fields: [targetWarehouseId], references: [id])
+  createdById       String
+  createdBy         User           @relation("CreatedByUser", fields: [createdById], references: [id])
+  approvedById      String?
+  approvedBy        User?          @relation("ApprovedByUser", fields: [approvedById], references: [id])
+  purchaseOrderId   String?
+  purchaseOrder     PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  saleId            String?
+  sale              Sale?          @relation(fields: [saleId], references: [id])
+  salesReturnId     String?
+  salesReturn       SalesReturn?   @relation(fields: [salesReturnId], references: [id])
+  documentNo        String?
+  notes             String?
+  status            MovementStatus @default(COMPLETED)
+  idempotencyKey    String?
+  payloadHash       String?
+
+  // Explicit Reversal Tracking
+  isReversal           Boolean        @default(false)
+  reversalOfMovementId String?        @unique
+  reversalOfMovement   StockMovement? @relation("ReversalRelation", fields: [reversalOfMovementId], references: [id])
+  reversedByMovement   StockMovement? @relation("ReversalRelation")
+  reversalReason       String?
+  reversedById         String?
+  reversedBy           User?          @relation("ReversedByUser", fields: [reversedById], references: [id])
+  reversedAt           DateTime?
+
+  createdAt DateTime @default(now())
+
+  items StockMovementItem[]
+
+  @@unique([tenantId, movementNumber])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([movementNumber])
+}
+
+enum MovementType {
+  MAL_KABUL
+  SATIS
+  SATIS_IADE
+  TEDARIKCI_IADE
+  HASARLI
+  KAYIP
+  FIRE
+  SAYIM_DUZELTME
+  DEPO_TO_MAGAZA
+  MAGAZA_TO_DEPO
+  INTER_LOCATION_TRANSFER
+  MANUAL_ADJUSTMENT
+  MANUAL_INCREASE
+  MANUAL_DECREASE
+  DAMAGE_TO_QUARANTINE
+  RELEASE_FROM_QUARANTINE
+  DISPOSAL
+}
+
+enum MovementStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+model StockMovementItem {
+  id               String         @id @default(uuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  movementId       String
+  movement         StockMovement  @relation(fields: [movementId], references: [id], onDelete: Cascade)
+  variantId        String
+  variant          ProductVariant @relation(fields: [variantId], references: [id])
+  sourceLocationId String?
+  sourceLocation   Location?      @relation("SourceLocationItem", fields: [sourceLocationId], references: [id])
+  targetLocationId String?
+  targetLocation   Location?      @relation("TargetLocationItem", fields: [targetLocationId], references: [id])
+  quantity         Int
+  unitPrice        Decimal?       @db.Decimal(12, 2)
+  costPrice        Decimal?       @db.Decimal(12, 2)
+  currency         String?        @default("TRY")
+  vatRate          Decimal?       @db.Decimal(5, 2)
+  vatAmount        Decimal?       @db.Decimal(12, 2)
+  discountAmount   Decimal?       @db.Decimal(12, 2)
+  lineTotal        Decimal?       @db.Decimal(12, 2)
+  notes            String?
+
+  @@index([tenantId])
+}
+
+// ------------------------------------------------------
+// 6. SALES, RETURNS & MIXED PAYMENTS
+// ------------------------------------------------------
+
+model Sale {
+  id          String     @id @default(uuid())
+  tenantId    String
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  saleNumber  String
+  warehouseId String
+  warehouse   Warehouse  @relation(fields: [warehouseId], references: [id])
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  subtotal    Decimal    @db.Decimal(12, 2)
+  discount    Decimal    @default(0.00) @db.Decimal(12, 2)
+  vatAmount   Decimal    @db.Decimal(12, 2)
+  finalAmount Decimal    @db.Decimal(12, 2)
+  status      SaleStatus @default(COMPLETED)
+  createdAt   DateTime   @default(now())
+
+  items     SaleItem[]
+  payments  Payment[]
+  returns   SalesReturn[]
+  movements StockMovement[]
+
+  @@unique([tenantId, saleNumber])
+  @@index([tenantId])
+  @@index([saleNumber])
+}
+
+enum SaleStatus {
+  COMPLETED
+  CANCELLED
+  RETURNED
+  PARTIALLY_RETURNED
+}
+
+model SaleItem {
+  id             String         @id @default(uuid())
+  tenantId       String
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  saleId         String
+  sale           Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  variantId      String
+  variant        ProductVariant @relation(fields: [variantId], references: [id])
+  quantity       Int
+  unitPrice      Decimal        @db.Decimal(12, 2)
+  discountAmount Decimal        @default(0.00) @db.Decimal(12, 2)
+  vatRate        Decimal        @default(20.00) @db.Decimal(5, 2)
+  vatAmount      Decimal        @db.Decimal(12, 2)
+  lineTotal      Decimal        @db.Decimal(12, 2)
+
+  @@index([tenantId])
+}
+
+model Payment {
+  id          String      @id @default(uuid())
+  tenantId    String
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  saleId      String
+  sale        Sale        @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  paymentType PaymentType @default(CASH)
+  amount      Decimal     @db.Decimal(12, 2)
+  referenceNo String?
+  createdAt   DateTime    @default(now())
+
+  @@index([tenantId])
+}
+
+enum PaymentType {
+  CASH
+  CREDIT_CARD
+  TRANSFER
+  GIFT_CARD
+  MIXED
+}
+
+model SalesReturn {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  saleId       String
+  sale         Sale     @relation(fields: [saleId], references: [id])
+  returnNumber String
+  refundAmount Decimal  @db.Decimal(12, 2)
+  reason       String?
+  createdAt    DateTime @default(now())
+
+  items     SalesReturnItem[]
+  movements StockMovement[]
+
+  @@unique([tenantId, returnNumber])
+  @@index([tenantId])
+}
+
+model SalesReturnItem {
+  id          String         @id @default(uuid())
+  tenantId    String
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  returnId    String
+  return      SalesReturn    @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  variantId   String
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  quantity    Int
+  refundPrice Decimal        @db.Decimal(12, 2)
+  isDamaged   Boolean        @default(false)
+
+  @@index([tenantId])
+}
+
+// ------------------------------------------------------
+// 7. INVENTORY COUNT & OFFLINE SYNC QUEUE
+// ------------------------------------------------------
+
+model CountSession {
+  id            String      @id @default(uuid())
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionNumber String
+  warehouseId   String
+  warehouse     Warehouse   @relation(fields: [warehouseId], references: [id])
+  status        CountStatus @default(DRAFT)
+  isBlindCount  Boolean     @default(true)
+  createdById   String
+  createdBy     User        @relation("CountCreatedBy", fields: [createdById], references: [id])
+  approvedById  String?
+  approvedBy    User?       @relation("CountApprovedBy", fields: [approvedById], references: [id])
+  notes         String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  approvedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  items CountItem[]
+
+  @@unique([tenantId, sessionNumber])
+  @@index([tenantId])
+  @@index([sessionNumber])
+}
+
+enum CountStatus {
+  DRAFT
+  IN_PROGRESS
+  PAUSED
+  WAITING_APPROVAL
+  APPROVED
+  CANCELLED
+}
+
+model CountItem {
+  id               String         @id @default(uuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId        String
+  session          CountSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  locationId       String
+  location         Location       @relation(fields: [locationId], references: [id])
+  variantId        String
+  variant          ProductVariant @relation(fields: [variantId], references: [id])
+  expectedQuantity Int
+  countedQuantity  Int            @default(0)
+  difference       Int            @default(0)
+  scannedByUserId  String?
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([sessionId, locationId, variantId])
+  @@index([tenantId])
+}
+
+model SyncOperation {
+  id             String     @id @default(uuid())
+  tenantId       String
+  tenant         Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User       @relation(fields: [userId], references: [id])
+  deviceRecordId String
+  device         Device     @relation(fields: [deviceRecordId], references: [id])
+  operationId    String
+  idempotencyKey String
+  operationType  String
+  payload        Json
+  status         SyncStatus @default(PENDING)
+  retryCount     Int        @default(0)
+  errorCode      String?
+  errorMessage   String?
+  conflictData   Json?
+  createdAt      DateTime   @default(now())
+  syncedAt       DateTime?
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([operationId])
+}
+
+enum SyncStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CONFLICT
+}
+
+// ------------------------------------------------------
+// 8. LABEL TEMPLATES & SYSTEM SETTINGS
+// ------------------------------------------------------
+
+model LabelTemplate {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  widthMm   Int      @default(50)
+  heightMm  Int      @default(30)
+  dpi       Int      @default(203)
+  offsetX   Int      @default(0)
+  offsetY   Int      @default(0)
+  schema    Json
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  key         String
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, key])
+  @@index([tenantId])
+}
+
+// ------------------------------------------------------
+// 9. FAZ 3: BARCODE SEQUENCE, PRINT JOBS & DRAFTS
+// ------------------------------------------------------
+
+model BarcodeSequence {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  type         String // EAN13, CODE128_INTERNAL
+  currentValue BigInt   @default(1)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, type])
+  @@index([tenantId])
+}
+
+model PrintJob {
+  id               String         @id @default(uuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User           @relation(fields: [userId], references: [id])
+  templateId       String?
+  status           PrintJobStatus @default(PENDING)
+  totalCount       Int            @default(0)
+  processedCount   Int            @default(0)
+  failedCount      Int            @default(0)
+  errorMessage     String?
+  printerFormat    String         @default("HTML_SVG") // HTML_SVG, PDF, ZPL
+  settingsSnapshot Json?
+  createdAt        DateTime       @default(now())
+  startedAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+
+  items PrintJobItem[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+enum PrintJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  PARTIALLY_COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model PrintJobItem {
+  id         String         @id @default(uuid())
+  jobId      String
+  job        PrintJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variantId  String
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  labelCount Int            @default(1)
+
+  @@index([tenantId])
+  @@index([jobId])
+}
+
+model OperationDraft {
+  id             String      @id @default(uuid())
+  tenantId       String
+  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  branchId       String?
+  warehouseId    String?
+  type           DraftType
+  status         DraftStatus @default(LOCAL_DRAFT)
+  draftNumber    String
+  idempotencyKey String?
+  notes          String?
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  items      OperationDraftItem[]
+  scanEvents DraftScanEvent[]
+
+  @@unique([tenantId, draftNumber])
+  @@index([tenantId])
+  @@index([tenantId, type, status])
+}
+
+enum DraftType {
+  RECEIPT
+  TRANSFER
+  COUNT
+}
+
+enum DraftStatus {
+  LOCAL_DRAFT
+  QUEUED
+  SYNCING
+  SYNCED
+  CONFLICT
+  FAILED
+  CANCELLED
+}
+
+model OperationDraftItem {
+  id         String         @id @default(uuid())
+  draftId    String
+  draft      OperationDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variantId  String
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+  locationId String?
+  quantity   Int            @default(1)
+  notes      String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([tenantId])
+  @@index([draftId])
+}
+
+model DraftScanEvent {
+  id           String          @id @default(uuid())
+  draftId      String
+  draft        OperationDraft  @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  tenantId     String
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId       String
+  barcode      String
+  variantId    String?
+  variant      ProductVariant? @relation(fields: [variantId], references: [id])
+  scannedAt    DateTime        @default(now())
+  isReversed   Boolean         @default(false)
+  reversedAt   DateTime?
+  reversedById String?
+
+  @@index([tenantId])
+  @@index([draftId])
+}
+
+// ------------------------------------------------------
+// 9. PHASE 5: GOODS RECEIPT, SUPPLIER RETURN & INVOICE MATCHING
+// ------------------------------------------------------
+
+enum GoodsReceiptStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REVERSED
+}
+
+model GoodsReceipt {
+  id               String             @id @default(uuid())
+  tenantId         String
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receiptNumber    String
+  supplierId       String
+  supplier         Supplier           @relation(fields: [supplierId], references: [id])
+  purchaseOrderId  String?
+  purchaseOrder    PurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id])
+  warehouseId      String
+  warehouse        Warehouse          @relation(fields: [warehouseId], references: [id])
+  deliveryNoteNumber String
+  deliveryDate     DateTime?
+  receivedById     String
+  receivedBy       User               @relation(fields: [receivedById], references: [id])
+  status           GoodsReceiptStatus @default(DRAFT)
+  notes            String?
+  idempotencyKey   String?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime           @default(now())
+
+  items           GoodsReceiptItem[]
+  supplierReturns SupplierReturn[]
+  invoices        InvoiceRecord[]
+
+  @@unique([tenantId, receiptNumber])
+  @@unique([tenantId, supplierId, deliveryNoteNumber])
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId])
+  @@index([receiptNumber])
+}
+
+model GoodsReceiptItem {
+  id                    String         @id @default(uuid())
+  tenantId              String
+  tenant                Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  receiptId             String
+  receipt               GoodsReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  variantId             String
+  variant               ProductVariant @relation(fields: [variantId], references: [id])
+  purchaseOrderItemId   String?
+  purchaseOrderItem     PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id])
+  targetLocationId      String?
+  targetLocation        Location?      @relation(fields: [targetLocationId], references: [id])
+  deliveredQuantity     Int
+  acceptedQuantity      Int
+  damagedAcceptedQuantity Int          @default(0)
+  rejectedQuantity      Int            @default(0)
+  unitCostSnapshot      Decimal        @db.Decimal(12, 2)
+  lotNumber             String?
+  notes                 String?
+
+  invoiceItems          InvoiceItem[]
+
+  @@index([tenantId])
+  @@index([receiptId])
+}
+
+enum SupplierReturnStatus {
+  DRAFT
+  COMPLETED
+  CANCELLED
+}
+
+model SupplierReturn {
+  id              String               @id @default(uuid())
+  tenantId        String
+  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  returnNumber    String
+  supplierId      String
+  supplier        Supplier             @relation(fields: [supplierId], references: [id])
+  goodsReceiptId  String?
+  goodsReceipt    GoodsReceipt?        @relation(fields: [goodsReceiptId], references: [id])
+  purchaseOrderId String?
+  purchaseOrder   PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id])
+  warehouseId     String
+  warehouse       Warehouse            @relation(fields: [warehouseId], references: [id])
+  reason          String
+  status          SupplierReturnStatus @default(DRAFT)
+  createdById     String
+  createdBy       User                 @relation("SRTCreatedBy", fields: [createdById], references: [id])
+  approvedById    String?
+  approvedBy      User?                @relation("SRTApprovedBy", fields: [approvedById], references: [id])
+  completedAt     DateTime?
+  createdAt       DateTime             @default(now())
+
+  items SupplierReturnItem[]
+
+  @@unique([tenantId, returnNumber])
+  @@index([tenantId])
+  @@index([returnNumber])
+}
+
+model SupplierReturnItem {
+  id               String         @id @default(uuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  returnId         String
+  supplierReturn   SupplierReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  variantId        String
+  variant          ProductVariant @relation(fields: [variantId], references: [id])
+  sourceLocationId String?
+  sourceLocation   Location?      @relation(fields: [sourceLocationId], references: [id])
+  quantity         Int
+  unitCostSnapshot Decimal        @db.Decimal(12, 2)
+  reason           String?
+
+  @@index([tenantId])
+  @@index([returnId])
+}
+
+enum InvoiceStatus {
+  MATCHED
+  QUANTITY_MISMATCH
+  PRICE_MISMATCH
+  TAX_MISMATCH
+  MULTIPLE_MISMATCH
+  MANUAL_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model InvoiceRecord {
+  id                    String        @id @default(uuid())
+  tenantId              String
+  tenant                Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supplierInvoiceNumber String
+  supplierId            String
+  supplier              Supplier      @relation(fields: [supplierId], references: [id])
+  purchaseOrderId       String?
+  purchaseOrder         PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  goodsReceiptId        String?
+  goodsReceipt          GoodsReceipt?  @relation(fields: [goodsReceiptId], references: [id])
+  invoiceDate           DateTime
+  currency              String        @default("TRY")
+  subtotal              Decimal       @db.Decimal(12, 2)
+  vatAmount             Decimal       @db.Decimal(12, 2)
+  totalAmount           Decimal       @db.Decimal(12, 2)
+  status                InvoiceStatus @default(MANUAL_REVIEW)
+  fileUrl               String?
+  notes                 String?
+  createdAt             DateTime      @default(now())
+
+  items  InvoiceItem[]
+  snapshot MatchResultSnapshot?
+
+  @@unique([tenantId, supplierId, supplierInvoiceNumber])
+  @@index([tenantId])
+}
+
+model InvoiceItem {
+  id                  String             @id @default(uuid())
+  tenantId            String
+  tenant              Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoiceId           String
+  invoice             InvoiceRecord      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  purchaseOrderItemId String?
+  purchaseOrderItem   PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id])
+  goodsReceiptItemId  String?
+  goodsReceiptItem    GoodsReceiptItem?  @relation(fields: [goodsReceiptItemId], references: [id])
+  variantId           String
+  variant             ProductVariant     @relation(fields: [variantId], references: [id])
+  supplierSku         String?
+  description         String?
+  invoicedQuantity    Int
+  unitPrice           Decimal            @db.Decimal(12, 2)
+  discountAmount      Decimal            @default(0.00) @db.Decimal(12, 2)
+  vatRate             Decimal            @default(20.00) @db.Decimal(5, 2)
+  vatAmount           Decimal            @db.Decimal(12, 2)
+  lineTotal           Decimal            @db.Decimal(12, 2)
+  createdAt           DateTime           @default(now())
+
+  @@index([tenantId])
+  @@index([invoiceId])
+}
+
+model MatchResultSnapshot {
+  id                 String        @id @default(uuid())
+  tenantId           String
+  tenant             Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoiceId          String        @unique
+  invoice            InvoiceRecord @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  matchedAt          DateTime      @default(now())
+  matchedById        String?
+  matchedBy          User?         @relation(fields: [matchedById], references: [id])
+  status             InvoiceStatus
+  quantityDifference Int           @default(0)
+  priceDifference    Decimal       @default(0.00) @db.Decimal(12, 2)
+  vatDifference      Decimal       @default(0.00) @db.Decimal(12, 2)
+  totalDifference    Decimal       @default(0.00) @db.Decimal(12, 2)
+  details            Json?
+  policySnapshot     Json?
+  sourceVersion      Int           @default(1)
+
+  @@index([tenantId])
+}
+
+model DocumentSequence {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  type         String
+  datePrefix   String
+  currentValue Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, type, datePrefix])
+  @@index([tenantId])
+}
