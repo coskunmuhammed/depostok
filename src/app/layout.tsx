@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Didim Kıyı Export — Depo, Stok & Mağaza Yönetim Sistemi',
-  description: 'Didim Kıyı Export için web tabanlı, barkod ve PWA destekli kurumsal stok ve depo yönetim altyapısı.',
+  title: 'Didim Kıyı Export — Depo, Stok & Mağaza Yönetim Platformu',
+  description: 'Didim Kıyı Export için web ve mobil terminal destekli kurumsal stok, depo ve operasyon yönetim platformu.',
   manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0284c7',
+  themeColor: '#0f172a',
 };
 
 export default function RootLayout({
@@ -18,7 +18,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="tr">
-      <body className="antialiased bg-slate-900 text-slate-100 selection:bg-sky-500 selection:text-white">
+      <body className="antialiased bg-slate-50 text-slate-900 selection:bg-slate-900 selection:text-white">
         {children}
       </body>
     </html>

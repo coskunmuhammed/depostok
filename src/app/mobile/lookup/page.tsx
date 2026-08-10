@@ -5,6 +5,7 @@ import CameraScanner from '@/components/scanner/CameraScanner';
 import HardwareHidListener from '@/components/scanner/HardwareHidListener';
 import { Search, Package, MapPin, Tag, ArrowLeft, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
+import { MobileBottomNavigation } from '@/components/ui/MobileBottomNavigation';
 
 export default function MobileLookupPage() {
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -38,7 +39,7 @@ export default function MobileLookupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 space-y-4 max-w-md mx-auto">
+    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 pb-24 space-y-4 max-w-md mx-auto font-sans select-none">
       {/* Bluetooth / USB HID Listener */}
       <HardwareHidListener onScan={(code) => fetchBarcodeDetails(code)} />
 
@@ -172,6 +173,8 @@ export default function MobileLookupPage() {
           </div>
         </div>
       )}
+
+      <MobileBottomNavigation />
     </div>
   );
 }

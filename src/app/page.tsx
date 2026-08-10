@@ -1,205 +1,220 @@
 import React from 'react';
-import Link from 'next/link';
-import { headers } from 'next/headers';
+import { AppShell } from '@/components/ui/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { ActivityTimeline } from '@/components/ui/ActivityTimeline';
+import { formatCurrency, formatNumber } from '@/lib/formatters';
+import { getDashboardSummary } from '@/lib/services/dashboard-service';
 import { 
   Package, 
   Layers, 
   Warehouse, 
-  Smartphone, 
-  Barcode, 
-  FileText, 
+  AlertTriangle, 
   TrendingUp, 
-  ShieldCheck, 
-  Building2, 
-  UserCheck, 
-  AlertTriangle,
+  Truck, 
+  ArrowLeftRight, 
+  FileCheck, 
+  ShoppingCart, 
+  Receipt, 
+  ShieldAlert, 
+  CheckCircle2, 
+  Clock, 
+  BarChart3,
+  PieChart as PieIcon,
+  Zap,
   ArrowUpRight
 } from 'lucide-react';
+import Link from 'next/link';
+
+export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-  const headerList = await headers();
-  const userId = headerList.get('x-user-id') || 'usr-sample';
-  const tenantId = headerList.get('x-tenant-id') || 'DIDIM-001';
-  const email = headerList.get('x-user-email') || 'admin@didimkiyi.com';
-  const rolesRaw = headerList.get('x-user-roles') || '["ADMIN"]';
-  const roles: string[] = JSON.parse(rolesRaw);
+  const tenantId = 'DIDIM-001'; // Default tenant ID or header resolution
+
+  let kpiData;
+  try {
+    kpiData = await getDashboardSummary({ tenantId });
+  } catch (e) {
+    kpiData = {
+      totalPhysicalStock: 0,
+      totalSellableStock: 0,
+      totalReservedStock: 0,
+      totalQuarantineStock: 0,
+      totalStockCost: 0,
+      potentialSalesValue: 0,
+      criticalStockCount: 0,
+      outOfStockCount: 0,
+      negativeStockCount: 0,
+      todayReceivedQty: 0,
+      todayDispatchedQty: 0,
+      pendingPO: 0,
+      pendingGoodsReceipts: 0,
+      pendingCountSessions: 0,
+      invoiceMatchErrors: 0,
+      categoryDistribution: [],
+      brandDistribution: [],
+      activityStream: [],
+    };
+  }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Navigation */}
-      <header className="bg-slate-900/90 border-b border-slate-800 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20">
-              <Building2 className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-white tracking-wide">DİDİM KIYI EXPORT</h1>
-              <p className="text-xs text-sky-400 font-medium flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> Tenant ID: {tenantId}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-4">
-            <div className="text-right hidden sm:block">
-              <p className="text-sm font-semibold text-slate-200">{email}</p>
-              <p className="text-xs text-slate-400 font-mono">Rol: {roles.join(', ')}</p>
-            </div>
-            <form action="/api/auth/logout" method="POST">
-              <button
-                type="submit"
-                className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-700 transition-colors cursor-pointer"
-              >
-                Çıkış Yap
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Welcome & Status Banner */}
-        <div className="bg-gradient-to-r from-sky-950/80 via-slate-900 to-indigo-950/80 border border-sky-800/40 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold px-2.5 py-1 rounded-full">
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Faz 1 Aktif — Multi-Tenant & RLS Korumalı Sistem</span>
-            </div>
-            <h2 className="text-2xl font-extrabold text-white">
-              Hoş Geldiniz, Didim Depo & Stok Yönetimi
-            </h2>
-            <p className="text-sm text-slate-400">
-              Gerçek zamanlı stok hareketleri, barkod etiketi ve Android el terminali yönetimi.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
+    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+      <PageHeader
+        title="Operasyon Komuta Merkezi"
+        subtitle="Didim Kıyı Export depo, stok, mal kabul ve operasyonel canlı performans özeti (PostgreSQL Real-Time Data)."
+        actions={
+          <div className="flex items-center gap-2">
             <Link
-              href="/mobile"
-              className="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-sky-600/20 transition-all flex items-center gap-2"
+              href="/stock-control"
+              className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3 py-2 rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
             >
-              <Smartphone className="w-4 h-4" />
-              <span>El Terminali Ekranı</span>
+              <Layers className="w-4 h-4 text-sky-400" />
+              <span>Stok Kontrol Merkezi</span>
+            </Link>
+            <Link
+              href="/reports"
+              className="bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs px-3 py-2 rounded-xl border border-slate-200 transition-colors flex items-center gap-1.5"
+            >
+              <BarChart3 className="w-4 h-4 text-slate-500" />
+              <span>Raporlar</span>
             </Link>
           </div>
+        }
+      />
+
+      {/* KPI Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <MetricCard
+          title="Toplam Fiziksel Stok"
+          value={formatNumber(kpiData.totalPhysicalStock)}
+          subtext="Tüm Depolar & Raflar Toplamı"
+          icon={Package}
+          variant="info"
+          href="/stock-control"
+        />
+        <MetricCard
+          title="Toplam Stok Maliyeti"
+          value={formatCurrency(kpiData.totalStockCost)}
+          subtext="Ortalama Alış Maliyeti ile"
+          icon={Layers}
+          variant="success"
+          href="/reports"
+        />
+        <MetricCard
+          title="Satılabilir Stok"
+          value={formatNumber(kpiData.totalSellableStock)}
+          subtext="Satışa Hazır Stok"
+          icon={CheckCircle2}
+          variant="success"
+          href="/stock-control?status=SELLABLE"
+        />
+        <MetricCard
+          title="Karantina Stok"
+          value={formatNumber(kpiData.totalQuarantineStock)}
+          subtext="Hasarlı veya İncelemedeki Stok"
+          icon={ShieldAlert}
+          variant="warning"
+          href="/stock-control?status=QUARANTINE"
+        />
+      </div>
+
+      {/* Operational Alerts & Secondary Metrics */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+        <div className="bg-rose-50/80 border border-rose-200 rounded-xl p-3 text-rose-900">
+          <div className="text-[11px] font-bold uppercase text-rose-700">Kritik Stok</div>
+          <div className="text-xl font-black mt-1 text-rose-900">{kpiData.criticalStockCount} Varyant</div>
+          <Link href="/stock-control?status=CRITICAL" className="text-[10px] font-bold underline mt-1 block">İncele →</Link>
         </div>
 
-        {/* Metric Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Toplam Ürün</span>
-              <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
-                <Package className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <p className="text-3xl font-extrabold text-white">128</p>
-              <p className="text-xs text-emerald-400 mt-1 font-medium flex items-center gap-1">
-                <TrendingUp className="w-3 h-3" /> +12 yeni varyant bu hafta
-              </p>
-            </div>
-          </div>
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-amber-900">
+          <div className="text-[11px] font-bold uppercase text-amber-700">Stoksuz Varyant</div>
+          <div className="text-xl font-black mt-1 text-amber-900">{kpiData.outOfStockCount} Beden/Renk</div>
+          <Link href="/products?status=OUT_OF_STOCK" className="text-[10px] font-bold underline mt-1 block">Görüntüle →</Link>
+        </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Toplam Stok Miktarı</span>
-              <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                <Layers className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <p className="text-3xl font-extrabold text-white">4,850</p>
-              <p className="text-xs text-slate-400 mt-1">2 Lokasyon Toplamı</p>
-            </div>
-          </div>
+        <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-emerald-900">
+          <div className="text-[11px] font-bold uppercase text-emerald-700">Bugün Gelen</div>
+          <div className="text-xl font-black mt-1 text-emerald-900">+{kpiData.todayReceivedQty} Adet</div>
+          <Link href="/goods-receipts" className="text-[10px] font-bold underline mt-1 block">Mal Kabul →</Link>
+        </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Depo / Mağaza</span>
-              <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
-                <Warehouse className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="mt-3">
-              <p className="text-3xl font-extrabold text-white">2 Lokasyon</p>
-              <p className="text-xs text-purple-400 mt-1">Didim Ana Depo & Mağaza</p>
-            </div>
-          </div>
+        <div className="bg-sky-50/80 border border-sky-200 rounded-xl p-3 text-sky-900">
+          <div className="text-[11px] font-bold uppercase text-sky-700">Bugün Çıkan</div>
+          <div className="text-xl font-black mt-1 text-sky-900">-{kpiData.todayDispatchedQty} Adet</div>
+          <Link href="/reports" className="text-[10px] font-bold underline mt-1 block">Hareketler →</Link>
+        </div>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-slate-700 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kritik Stok Uyarısı</span>
-              <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-                <AlertTriangle className="w-5 h-5" />
+        <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3 text-indigo-900">
+          <div className="text-[11px] font-bold uppercase text-indigo-700">Bekleyen PO</div>
+          <div className="text-xl font-black mt-1 text-indigo-900">{kpiData.pendingPO} Sipariş</div>
+          <Link href="/purchase-orders" className="text-[10px] font-bold underline mt-1 block">Onayla →</Link>
+        </div>
+
+        <div className="bg-purple-50/80 border border-purple-200 rounded-xl p-3 text-purple-900">
+          <div className="text-[11px] font-bold uppercase text-purple-700">Fatura Hatası</div>
+          <div className="text-xl font-black mt-1 text-purple-900">{kpiData.invoiceMatchErrors} Fatura</div>
+          <Link href="/invoices" className="text-[10px] font-bold underline mt-1 block">Eşleştir →</Link>
+        </div>
+      </div>
+
+      {/* Main Analytics Charts & Timeline Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          {/* Category Distribution Breakdown */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <PieIcon className="w-4 h-4 text-purple-600" />
+                  Kategori Bazlı Stok Değeri Dağılımı (Gerçek Veri)
+                </h3>
+                <p className="text-xs text-slate-500">Kategorilere göre toplam envanter maliyet değeri</p>
               </div>
             </div>
-            <div className="mt-3">
-              <p className="text-3xl font-extrabold text-amber-400">3 Ürün</p>
-              <p className="text-xs text-amber-400/80 mt-1">Sipariş Seviyesinin Altında</p>
-            </div>
+
+            {kpiData.categoryDistribution.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-400">Veritabanında kategori bazlı stok kaydı henüz oluşmadı.</div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                {kpiData.categoryDistribution.map((cat: any, i: number) => {
+                  const pct = kpiData.totalStockCost > 0 ? (cat.value / kpiData.totalStockCost) * 100 : 0;
+                  return (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between font-semibold">
+                        <span className="text-slate-800">{cat.name}</span>
+                        <span className="text-slate-600">{formatCurrency(cat.value)} ({pct.toFixed(1)}%)</span>
+                      </div>
+                      <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-slate-900" style={{ width: `${Math.min(100, Math.max(2, pct))}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Quick Navigation Modules */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-bold text-white tracking-wide">Sistem Modülleri</h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
-                <Package className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-white">Ürün & Varyant Yönetimi</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Beden, renk ve sezona göre varyant üretimi. Alış/satış fiyatları ve kritik stok seviyeleri.
-              </p>
-              <div className="pt-2">
-                <span className="text-xs font-semibold text-sky-400 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                  Ürün Listesi <ArrowUpRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
+        {/* Right 1 column: Operational Timeline Stream */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-slate-700" />
+                Operasyon Aktivite Akışı (Canlı Ledger)
+              </h3>
+              <p className="text-xs text-slate-500">Son stok hareketleri</p>
             </div>
+            <Link href="/audit-logs" className="text-xs font-bold text-slate-900 hover:underline flex items-center gap-1">
+              Tümü <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                <Barcode className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-white">Barkod & Etiket Basımı</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                EAN-13 / Code128 barkod üretimi. 50x30mm termal etiket basımı ve kalibrasyon testi.
-              </p>
-              <div className="pt-2">
-                <span className="text-xs font-semibold text-indigo-400 flex items-center gap-1">
-                  Etiket Tasarımcısı <ArrowUpRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                <FileText className="w-5 h-5" />
-              </div>
-              <h4 className="text-base font-bold text-white">Raporlar & Audit Logs</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Lokasyon bazlı stok, hareket raporları, kullanıcı işlem günlükleri ve Excel dışa aktarma.
-              </p>
-              <div className="pt-2">
-                <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
-                  Raporları Görüntüle <ArrowUpRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </div>
+          <div className="flex-1 overflow-y-auto pr-1">
+            <ActivityTimeline items={kpiData.activityStream as any} />
           </div>
         </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
-        Didim Kıyı Export Depo ve Stok Yönetim Sistemi v1.0.0 — Production-Ready Next.js & PostgreSQL
-      </footer>
-    </div>
+      </div>
+    </AppShell>
   );
 }

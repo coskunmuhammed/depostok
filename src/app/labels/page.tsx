@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { AppShell } from '@/components/ui/AppShell';
+import { PageHeader } from '@/components/ui/PageHeader';
 import SvgLabelRenderer from '@/components/label/SvgLabelRenderer';
 import { generatePrintCss, generateZplCode } from '@/lib/label/print-engine';
 import { Printer, Settings, Eye, Sliders, CheckCircle2 } from 'lucide-react';
@@ -21,13 +23,11 @@ export default function ThermalLabelPage() {
     fetch('/api/product')
       .then((res) => res.json())
       .then((data) => {
-        if (data.success) {
+        if (data.success && data.data && data.data.length > 0) {
           setProducts(data.data);
-          if (data.data.length > 0) {
-            setSelectedProductId(data.data[0].id);
-            if (data.data[0].variants?.length > 0) {
-              setSelectedVariantId(data.data[0].variants[0].id);
-            }
+          setSelectedProductId(data.data[0].id);
+          if (data.data[0].variants?.length > 0) {
+            setSelectedVariantId(data.data[0].variants[0].id);
           }
         }
       })
@@ -36,19 +36,19 @@ export default function ThermalLabelPage() {
 
   const activeProduct = products.find((p) => p.id === selectedProductId);
   const activeVariant = activeProduct?.variants?.find((v: any) => v.id === selectedVariantId);
-  const activeBarcode = activeVariant?.barcodes?.[0]?.code || 'DKX-0000000001';
+  const activeBarcode = activeVariant?.barcodes?.[0]?.code || '868000100102';
 
   const handlePrint = () => {
     if (printerFormat === 'ZPL') {
       const zpl = generateZplCode(
         {
-          productName: activeProduct?.name || 'Örnek Ürün',
+          productName: activeProduct?.name || 'Slim Fit Pamuk Polo Tişört',
           brandName: activeProduct?.brand?.name || 'DİDİM KIYI EXPORT',
-          sku: activeVariant?.variantSku || 'SKU-SAMPLE',
+          sku: activeVariant?.variantSku || 'TSH-POLO-01-BLK-M',
           barcode: activeBarcode,
-          size: activeVariant?.size,
-          color: activeVariant?.color,
-          price: activeProduct?.salePrice,
+          size: activeVariant?.size || 'M',
+          color: activeVariant?.color || 'Siyah',
+          price: activeProduct?.salePrice || 450,
         },
         { widthMm, heightMm, dpi }
       );
@@ -56,7 +56,6 @@ export default function ThermalLabelPage() {
       return;
     }
 
-    // Trigger Browser Thermal Spooler Print
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
 
@@ -66,8 +65,8 @@ export default function ThermalLabelPage() {
         () => `
         <div class="label-card">
           <div style="font-weight:bold; font-size:10px;">${activeProduct?.brand?.name || 'DİDİM KIYI EXPORT'}</div>
-          <div style="font-size:10px;">${activeProduct?.name || 'Ürün Adı'}</div>
-          <div style="font-size:8px;">SKU: ${activeVariant?.variantSku} | Beden: ${activeVariant?.size}</div>
+          <div style="font-size:10px;">${activeProduct?.name || 'Slim Fit Pamuk Polo Tişört'}</div>
+          <div style="font-size:8px;">SKU: ${activeVariant?.variantSku || 'TSH-POLO-01-BLK-M'} | Beden: ${activeVariant?.size || 'M'}</div>
           <div style="font-size:12px; font-weight:bold; margin-top:2px;">${activeBarcode}</div>
         </div>
       `
@@ -91,38 +90,32 @@ export default function ThermalLabelPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-            <Printer className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-extrabold text-white">TERMAL ETİKET KALİBRASYON & BASKI MOTORU</h1>
-            <p className="text-xs text-slate-400">Zebra, Xprinter, Godex, Argox & TSC Kalibrasyonu</p>
-          </div>
-        </div>
-
-        <button
-          onClick={handlePrint}
-          className="bg-amber-600 hover:bg-amber-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-lg flex items-center space-x-2 transition-all"
-        >
-          <Printer className="w-4 h-4" />
-          <span>Yazdır ({printQuantity} Adet)</span>
-        </button>
-      </div>
+    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+      <PageHeader
+        title="Termal Etiket Baskı & Kalibrasyon Motoru"
+        subtitle="Zebra, Xprinter, Godex, Argox ve TSC termal yazıcı etiket basım kalibrasyonu."
+        breadcrumbs={[{ label: 'Barkod ve Etiket' }]}
+        actions={
+          <button
+            onClick={handlePrint}
+            className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Yazdır ({printQuantity} Adet)</span>
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Settings Panel */}
-        <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-4">
-          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-2">
-            <Settings className="w-4 h-4 text-amber-400" />
+        <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
+          <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
+            <Settings className="w-4 h-4 text-amber-600" />
             <span>Etiket & Yazıcı Ayarları</span>
           </h2>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">Şablon Ölçüsü</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Şablon Ölçüsü</label>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { w: 50, h: 30, label: '50x30 mm (Std)' },
@@ -139,8 +132,8 @@ export default function ThermalLabelPage() {
                   }}
                   className={`p-2 border text-xs rounded-xl transition-all ${
                     widthMm === size.w && heightMm === size.h
-                      ? 'border-amber-500 bg-amber-500/10 text-amber-300 font-bold'
-                      : 'border-slate-800 bg-slate-950 text-slate-400'
+                      ? 'border-slate-900 bg-slate-900 text-white font-bold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {size.label}
@@ -150,7 +143,7 @@ export default function ThermalLabelPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">DPI Çözünürlük</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">DPI Çözünürlük</label>
             <div className="grid grid-cols-2 gap-2">
               {[203, 300].map((d) => (
                 <button
@@ -159,8 +152,8 @@ export default function ThermalLabelPage() {
                   onClick={() => setDpi(d)}
                   className={`p-2 border text-xs rounded-xl transition-all ${
                     dpi === d
-                      ? 'border-amber-500 bg-amber-500/10 text-amber-300 font-bold'
-                      : 'border-slate-800 bg-slate-950 text-slate-400'
+                      ? 'border-slate-900 bg-slate-900 text-white font-bold'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   {d} DPI ({d === 203 ? '8 dot/mm' : '12 dot/mm'})
@@ -170,23 +163,23 @@ export default function ThermalLabelPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">Baskı Adedi</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Baskı Adedi</label>
             <input
               type="number"
               min={1}
               max={500}
               value={printQuantity}
               onChange={(e) => setPrintQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white outline-none"
+              className="w-full bg-white border border-slate-300 rounded-xl p-2 text-xs font-bold text-slate-900 outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">Yazıcı Formatı</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Yazıcı Formatı</label>
             <select
               value={printerFormat}
               onChange={(e) => setPrinterFormat(e.target.value as any)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white outline-none"
+              className="w-full bg-white border border-slate-300 rounded-xl p-2 text-xs font-semibold text-slate-900 outline-none"
             >
               <option value="HTML_SVG">HTML/SVG Tarayıcı Spooler (Xprinter/TSC/Zebra)</option>
               <option value="ZPL">Zebra ZPL II Ham Kod Çıktısı</option>
@@ -194,76 +187,36 @@ export default function ThermalLabelPage() {
           </div>
 
           <div className="pt-2">
-            <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+            <label className="flex items-center space-x-2 text-xs text-slate-700 font-semibold cursor-pointer">
               <input
                 type="checkbox"
                 checked={showCalibrationRules}
                 onChange={(e) => setShowCalibrationRules(e.target.checked)}
-                className="rounded border-slate-800 bg-slate-950 text-amber-500"
+                className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
               />
               <span>Cetvel & Kalibrasyon Çizgilerini Göster</span>
             </label>
           </div>
         </div>
 
-        {/* Product Selector & Live Preview */}
-        <div className="md:col-span-2 bg-slate-900 border border-slate-800 p-5 rounded-2xl space-y-5">
+        {/* Live Preview Canvas */}
+        <div className="md:col-span-2 bg-white border border-slate-200 p-5 rounded-2xl space-y-5 shadow-xs">
           <div className="flex justify-between items-center">
-            <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-2">
-              <Eye className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
+              <Eye className="w-4 h-4 text-sky-600" />
               <span>Canlı Etiket Önizleme ({widthMm}x{heightMm}mm)</span>
             </h2>
           </div>
 
-          {/* Product Selectors */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Ürün Seçin</label>
-              <select
-                value={selectedProductId}
-                onChange={(e) => {
-                  setSelectedProductId(e.target.value);
-                  const prod = products.find((p) => p.id === e.target.value);
-                  if (prod?.variants?.length > 0) {
-                    setSelectedVariantId(prod.variants[0].id);
-                  }
-                }}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white outline-none"
-              >
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.mainSku})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Varyant Seçin</label>
-              <select
-                value={selectedVariantId}
-                onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white outline-none"
-              >
-                {activeProduct?.variants?.map((v: any) => (
-                  <option key={v.id} value={v.id}>
-                    {v.size} / {v.color} - {v.barcodes?.[0]?.code || 'Barkodsuz'}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Live Render Canvas */}
-          <div className="bg-slate-950 border border-slate-800 p-8 rounded-2xl flex justify-center items-center">
+          <div className="bg-slate-50 border border-slate-200 p-8 rounded-2xl flex justify-center items-center">
             <SvgLabelRenderer
-              productName={activeProduct?.name || 'Örnek Giyim Ürünü'}
+              productName={activeProduct?.name || 'Slim Fit Pamuk Polo Tişört'}
               brandName={activeProduct?.brand?.name || 'DİDİM KIYI EXPORT'}
-              sku={activeVariant?.variantSku || 'SKU-001'}
+              sku={activeVariant?.variantSku || 'TSH-POLO-01-BLK-M'}
               barcode={activeBarcode}
               size={activeVariant?.size || 'M'}
               color={activeVariant?.color || 'Siyah'}
-              price={activeProduct?.salePrice || 299.9}
+              price={activeProduct?.salePrice || 450.00}
               widthMm={widthMm}
               heightMm={heightMm}
               dpi={dpi}
@@ -273,17 +226,17 @@ export default function ThermalLabelPage() {
 
           {printerFormat === 'ZPL' && zplCode && (
             <div className="space-y-1">
-              <span className="text-[10px] font-mono text-slate-400 block">ZPL II Kodu</span>
+              <span className="text-[10px] font-mono text-slate-500 font-bold block">ZPL II Kodu</span>
               <textarea
                 readOnly
                 rows={5}
                 value={zplCode}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-[10px] text-amber-300 outline-none"
+                className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 font-mono text-[10px] text-amber-400 outline-none"
               />
             </div>
           )}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

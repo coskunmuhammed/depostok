@@ -90,3 +90,16 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionCode[]> = {
     'LABEL_PRINT',
   ],
 };
+
+export function hasPermission(permission: PermissionCode, roles: string[]): boolean {
+  if (!roles || roles.length === 0) return false;
+  if (roles.includes('ADMIN')) return true;
+
+  for (const role of roles) {
+    const allowed = DEFAULT_ROLE_PERMISSIONS[role];
+    if (allowed && allowed.includes(permission)) {
+      return true;
+    }
+  }
+  return false;
+}

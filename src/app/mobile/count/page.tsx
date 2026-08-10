@@ -3,17 +3,18 @@
 import React, { useState, useEffect } from 'react';
 import CameraScanner from '@/components/scanner/CameraScanner';
 import HardwareHidListener from '@/components/scanner/HardwareHidListener';
-import { ArrowLeft, RotateCcw, Save, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Save, CheckCircle2, AlertCircle, EyeOff, Eye, Pause, Volume2, VolumeX } from 'lucide-react';
 import Link from 'next/link';
+import { MobileBottomNavigation } from '@/components/ui/MobileBottomNavigation';
 
 export default function MobileCountPage() {
   const [draftId, setDraftId] = useState<string | null>(null);
   const [scanList, setScanList] = useState<Array<{ barcode: string; count: number }>>([]);
-  const [loading, setLoading] = useState(false);
+  const [isBlindCount, setIsBlindCount] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize Count Draft on mount
   useEffect(() => {
     const initDraft = async () => {
       try {
@@ -33,9 +34,38 @@ export default function MobileCountPage() {
     initDraft();
   }, []);
 
-  const handleScan = async (code: string) => {
-    if (!draftId) return;
+  const triggerFeedback = () => {
+    // Web Audio API Beep
+    if (soundEnabled && typeof window !== 'undefined') {
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 987.77; // B5 pitch beep
+          gain.gain.value = 0.15;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.08);
+        }
+      } catch (e) {
+        // Safe fallback if blocked
+      }
+    }
 
+    // Hardware Tactile Vibration
+    if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(60);
+      } catch (e) {}
+    }
+  };
+
+  const handleScan = async (code: string) => {
+    triggerFeedback();
     setScanList((prev) => {
       const idx = prev.findIndex((item) => item.barcode === code);
       if (idx >= 0) {
@@ -46,107 +76,157 @@ export default function MobileCountPage() {
       return [{ barcode: code, count: 1 }, ...prev];
     });
 
-    try {
-      await fetch('/api/v1/mobile/drafts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ADD_SCAN', draftId, barcode: code }),
-      });
-    } catch (e) {
-      console.error('Scan event save error:', e);
-    }
-  };
-
-  const handleUndoLast = async () => {
-    if (!draftId || scanList.length === 0) return;
-
-    try {
-      const res = await fetch('/api/v1/mobile/drafts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'UNDO_LAST', draftId }),
-      });
-
-      if (res.ok) {
-        setScanList((prev) => {
-          if (prev.length === 0) return [];
-          const first = prev[0];
-          if (first.count > 1) {
-            return [{ ...first, count: first.count - 1 }, ...prev.slice(1)];
-          }
-          return prev.slice(1);
+    if (draftId) {
+      try {
+        await fetch('/api/v1/mobile/drafts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'ADD_SCAN', draftId, barcode: code }),
         });
-        setMessage('Son okutma geri alındı.');
-        setTimeout(() => setMessage(null), 2000);
+      } catch (err) {
+        console.error('Scan sync error:', err);
       }
-    } catch (e: any) {
-      setError('Geri alma başarısız oldu.');
     }
   };
+
+  const handleUndo = () => {
+    if (scanList.length === 0) return;
+    setScanList((prev) => {
+      const [first, ...rest] = prev;
+      if (first.count > 1) {
+        return [{ ...first, count: first.count - 1 }, ...rest];
+      }
+      return rest;
+    });
+    setMessage('Son okutma geri alındı.');
+    setTimeout(() => setMessage(null), 2000);
+  };
+
+  const handleFinalize = async () => {
+    if (!draftId || scanList.length === 0) {
+      setError('Kaydedilecek okutulmuş stok ürünü yok.');
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/v1/mobile/drafts/${draftId}/finalize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Taslak kaydedilemedi.');
+
+      setMessage('Sayım oturumu başarıyla sunucuya gönderildi.');
+      setScanList([]);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const totalCount = scanList.reduce((acc, item) => acc + item.count, 0);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 space-y-4 max-w-md mx-auto">
+    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 pb-24 space-y-4 max-w-md mx-auto font-sans select-none">
       <HardwareHidListener onScan={handleScan} />
 
-      {/* Top Header */}
+      {/* Header Controls */}
       <div className="flex items-center justify-between bg-slate-900 border border-slate-800 p-3 rounded-2xl">
         <Link href="/mobile" className="p-2 text-slate-400 hover:text-white transition-colors">
           <ArrowLeft className="w-5 h-5" />
         </Link>
-        <div>
-          <h1 className="text-xs font-extrabold text-amber-400 uppercase tracking-wider text-center">
-            Hızlı Stok Sayım Modu
-          </h1>
-          <p className="text-[9px] text-slate-400 font-mono text-center">Seri Okutma & Taslak Kayıt</p>
+        <div className="text-center">
+          <h1 className="text-xs font-extrabold text-white uppercase tracking-wider">Mobil Stok Sayımı</h1>
+          <span className="text-[10px] text-cyan-400 font-mono">Taslak #: {draftId ? draftId.slice(0, 8) : '...'}</span>
         </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            className="p-2 text-slate-400 hover:text-white transition-colors"
+            title="Sesli Geri Bildirim"
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+          </button>
+          <button
+            onClick={() => setIsBlindCount(!isBlindCount)}
+            className="p-2 text-slate-400 hover:text-white transition-colors"
+            title={isBlindCount ? 'Kör Sayım Aktif' : 'Sayım Miktarı Görünür'}
+          >
+            {isBlindCount ? <EyeOff className="w-4 h-4 text-amber-400" /> : <Eye className="w-4 h-4 text-cyan-400" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Camera Viewfinder */}
+      <CameraScanner onScan={handleScan} scannerMode="COUNT" />
+
+      {/* Main Counter Card */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between shadow-xl">
+        <div>
+          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Okutulan Kalem Sayısı</span>
+          <span className="text-2xl font-black text-white">{scanList.length} Çeşit</span>
+        </div>
+        <div className="text-right">
+          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Toplam Adet</span>
+          <span className="text-3xl font-black text-cyan-400">
+            {isBlindCount ? '***' : totalCount}
+          </span>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="grid grid-cols-2 gap-2">
         <button
-          onClick={handleUndoLast}
+          onClick={handleUndo}
           disabled={scanList.length === 0}
-          className="p-2 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-xl hover:bg-amber-500/20 transition-all disabled:opacity-30"
+          className="flex items-center justify-center space-x-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-3 rounded-xl text-xs font-bold transition-all disabled:opacity-40"
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw className="w-4 h-4 text-amber-400" />
+          <span>Geri Al</span>
+        </button>
+
+        <button
+          onClick={handleFinalize}
+          disabled={scanList.length === 0}
+          className="flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-bold transition-all disabled:opacity-40 shadow-lg"
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Sayımı Tamamla</span>
         </button>
       </div>
 
-      {/* Camera Scanner View */}
-      <CameraScanner onScan={handleScan} scannerMode="COUNT" debounceMs={200} />
-
-      {/* Scan Counter Banner */}
-      <div className="bg-slate-900 border border-slate-800 p-3 rounded-2xl flex justify-between items-center">
-        <span className="text-xs font-medium text-slate-300">Toplam Sayılan Kalem</span>
-        <span className="text-xl font-black text-amber-400 font-mono">
-          {scanList.reduce((acc, curr) => acc + curr.count, 0)}
-        </span>
-      </div>
-
+      {/* Toasts */}
       {message && (
-        <div className="bg-emerald-950/60 border border-emerald-800/40 text-emerald-300 p-2.5 rounded-xl text-xs flex items-center space-x-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-          <span>{message}</span>
+        <div className="bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 p-3 rounded-xl text-xs text-center font-semibold animate-fade-in">
+          {message}
+        </div>
+      )}
+      {error && (
+        <div className="bg-rose-950/80 border border-rose-800/60 text-rose-300 p-3 rounded-xl text-xs text-center font-semibold flex items-center justify-center gap-2 animate-fade-in">
+          <AlertCircle className="w-4 h-4 text-rose-400" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Live Scan List */}
-      <div className="space-y-2">
-        <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Okutulan Barkodlar</h2>
+      {/* Scanned Items List */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
+        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Son Okutulanlar</h3>
         {scanList.length === 0 ? (
-          <p className="text-xs text-slate-600 italic text-center py-4">Henüz barkod okutulmadı.</p>
+          <p className="text-xs text-slate-600 italic py-2 text-center">Barkod okutulmayı bekliyor...</p>
         ) : (
-          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-48 overflow-y-auto">
             {scanList.map((item, idx) => (
-              <div
-                key={idx}
-                className="flex justify-between items-center bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-xs"
-              >
-                <span className="font-mono text-cyan-300 font-bold">{item.barcode}</span>
-                <span className="bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2.5 py-0.5 rounded-md font-extrabold font-mono">
-                  x{item.count}
+              <div key={idx} className="flex items-center justify-between bg-slate-950 border border-slate-800/80 px-3 py-2 rounded-xl text-xs">
+                <span className="font-mono text-cyan-400">{item.barcode}</span>
+                <span className="font-bold text-white bg-slate-800 px-2 py-0.5 rounded text-[11px]">
+                  {isBlindCount ? 'Okutuldu' : `${item.count} Adet`}
                 </span>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <MobileBottomNavigation />
     </div>
   );
 }

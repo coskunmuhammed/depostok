@@ -62,6 +62,10 @@ model Tenant {
   invoiceItems       InvoiceItem[]
   matchSnapshots     MatchResultSnapshot[]
   documentSequences  DocumentSequence[]
+  notifications      Notification[]
+  notificationPreferences NotificationPreference[]
+  savedFilters       SavedFilter[]
+  reportJobs         ReportJob[]
 }
 
 enum TenantStatus {
@@ -1284,3 +1288,86 @@ model DocumentSequence {
   @@unique([tenantId, type, datePrefix])
   @@index([tenantId])
 }
+
+// ------------------------------------------------------
+// 10. FAZ 6.1: NOTIFICATIONS, SAVED FILTERS & REPORT JOBS
+// ------------------------------------------------------
+
+model Notification {
+  id              String    @id @default(uuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId          String?
+  roleId          String?
+  type            String
+  severity        String    @default("INFO") // CRITICAL, WARNING, INFO, SUCCESS
+  title           String
+  message         String
+  entityType      String?
+  entityId        String?
+  isRead          Boolean   @default(false)
+  readAt          DateTime?
+  deduplicationKey String?
+  expiresAt       DateTime?
+  metadata        Json?
+  createdAt       DateTime  @default(now())
+
+  @@unique([tenantId, deduplicationKey])
+  @@index([tenantId, userId, isRead])
+  @@index([tenantId, createdAt])
+}
+
+model NotificationPreference {
+  id                  String   @id @default(uuid())
+  tenantId            String
+  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId              String
+  emailEnabled        Boolean  @default(true)
+  smsEnabled          Boolean  @default(false)
+  pushEnabled         Boolean  @default(true)
+  criticalStockAlert  Boolean  @default(true)
+  invoiceMismatchAlert Boolean @default(true)
+  updatedAt           DateTime @updatedAt
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+}
+
+model SavedFilter {
+  id             String   @id @default(uuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId         String
+  pageKey        String   // e.g. "products", "stock-control", "invoices"
+  name           String
+  filters        Json
+  sorting        Json?
+  visibleColumns Json?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, userId, pageKey, name])
+  @@index([tenantId, userId, pageKey])
+}
+
+model ReportJob {
+  id           String    @id @default(uuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId       String
+  reportType   String    // e.g. "STOCK_VALUATION", "STOCK_MOVEMENT"
+  status       String    @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED, CANCELLED
+  format       String    @default("PDF") // PDF, EXCEL, CSV
+  fileUrl      String?
+  parameters   Json?
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([tenantId, userId])
+  @@index([tenantId, status])
+}
+
