@@ -51,6 +51,10 @@ export function checkRateLimit(
   maxAttempts = 5,
   windowMs = 15 * 60 * 1000
 ): { allowed: boolean; remaining: number; resetInMs: number } {
+  if (process.env.NODE_ENV === 'development') {
+    return { allowed: true, remaining: 999, resetInMs: 0 };
+  }
+
   const hashedKey = hashRateLimitKey(rawKey);
   const now = Date.now();
   const entry = attemptsMap.get(hashedKey);
@@ -72,3 +76,8 @@ export function clearRateLimit(rawKey: string) {
   const hashedKey = hashRateLimitKey(rawKey);
   attemptsMap.delete(hashedKey);
 }
+
+export function clearAllRateLimits() {
+  attemptsMap.clear();
+}
+

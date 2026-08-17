@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 
-export type DocumentType = 'PO' | 'GRN' | 'SRT' | 'INV' | 'RCV' | 'OUT' | 'TRF' | 'CNT' | 'ADJ' | 'REV';
+export type DocumentType = 'PO' | 'GRN' | 'SRT' | 'INV' | 'RCV' | 'OUT' | 'TRF' | 'CNT' | 'ADJ' | 'REV' | 'SAL' | 'RET';
 
 export async function getNextDocumentNumber(
   tx: Prisma.TransactionClient,

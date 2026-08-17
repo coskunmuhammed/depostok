@@ -6,6 +6,7 @@ import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
 import { NotificationPanel } from './NotificationPanel';
 import { MobileBottomNavigation } from './MobileBottomNavigation';
+import { AvenqFooter } from './AvenqFooter';
 import { clsx } from 'clsx';
 
 interface AppShellProps {
@@ -62,6 +63,9 @@ export function AppShell({
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-20 md:pb-8 animate-fade-in">
           {children}
         </main>
+
+        {/* AVENQ Global Footer */}
+        <AvenqFooter />
       </div>
 
       {/* Global Command Palette */}

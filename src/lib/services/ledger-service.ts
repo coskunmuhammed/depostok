@@ -23,6 +23,8 @@ export interface StockMovementCommand {
   idempotencyKey: string;
   referenceType?: string;
   referenceId?: string;
+  saleId?: string;
+  salesReturnId?: string;
   isReversal?: boolean;
   reversalOfMovementId?: string;
   items: StockMovementItemCommand[];
@@ -167,6 +169,8 @@ async function executeStockMovementInternal(
         notes: command.notes,
         idempotencyKey: command.idempotencyKey,
         payloadHash,
+        saleId: command.saleId || null,
+        salesReturnId: command.salesReturnId || null,
         isReversal: command.isReversal || false,
         reversalOfMovementId: command.reversalOfMovementId || null,
         createdById: command.userId,

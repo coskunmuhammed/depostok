@@ -25,11 +25,14 @@ import {
   Building2, 
   Warehouse,
   ChevronDown,
+  Store,
+  Calculator,
   X,
   ShieldCheck
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { PermissionGuard } from './PermissionGuard';
+import { PoweredByAvenqButton } from './AvenqFooter';
 
 export interface SidebarProps {
   isCollapsed: boolean;
@@ -53,6 +56,9 @@ export function Sidebar({
 
   const MENU_ITEMS = [
     { label: 'Genel Bakış', href: '/', icon: LayoutDashboard, permission: undefined },
+    { label: 'Kasa (POS Terminal)', href: '/pos', icon: Store, isHighlight: true, permission: 'RETAIL_POS_ACCESS' },
+    { label: 'Kasa Dashboard', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
+    { label: 'Satış Geçmişi', href: '/sales', icon: Receipt, permission: 'RETAIL_SALE_VIEW' },
     { label: 'Ürünler', href: '/products', icon: Package, permission: 'PRODUCT_VIEW' },
     { label: 'Barkod ve Etiket', href: '/labels', icon: Barcode, permission: 'LABEL_PRINT' },
     { label: 'Stok', href: '/stock-control', icon: Layers, permission: 'STOCK_VIEW' },
@@ -151,11 +157,13 @@ export function Sidebar({
         })}
       </div>
 
-      {/* Collapse Toggle Footer (Desktop only) */}
-      <div className="hidden md:flex p-3 border-t border-slate-800 items-center justify-end">
+      {/* Collapse Toggle & Powered by AVENQ Footer (Desktop only) */}
+      <div className="hidden md:flex p-3 border-t border-slate-800 items-center justify-between gap-2">
+        {!isCollapsed && <PoweredByAvenqButton />}
+        {isCollapsed && <PoweredByAvenqButton compact />}
         <button
           onClick={onToggleCollapse}
-          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer flex-shrink-0"
           title={isCollapsed ? 'Sidebar Genişlet' : 'Sidebar Daralt'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}

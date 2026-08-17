@@ -1,0 +1,220 @@
+import { prisma, withTenantTransaction } from '@/lib/prisma';
+import { AuthContext } from '@/lib/auth-context';
+import { createAuditLog } from '@/lib/audit';
+import { executeStockMovement } from '@/lib/services/ledger-service';
+import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { MovementType, SaleStatus } from '@prisma/client';
+
+export interface SalesReturnItemInput {
+  saleItemId: string;
+  variantId: string;
+  quantity: number;
+  isDamaged?: boolean;
+  reason?: string;
+}
+
+export interface ProcessSalesReturnInput {
+  saleId: string;
+  registerId?: string;
+  items: SalesReturnItemInput[];
+  reason?: string;
+  refundPaymentType?: string;
+  idempotencyKey?: string;
+}
+
+export async function processSalesReturn(auth: AuthContext, input: ProcessSalesReturnInput) {
+  if (!input.items || input.items.length === 0) {
+    throw new Error('İade edilecek en az bir ürün seçilmelidir.');
+  }
+
+  return withTenantTransaction(auth.tenantId, async (tx) => {
+    // 1. Permission Check
+    const canReturn =
+      auth.roles.includes('ADMIN') ||
+      auth.permissions.includes('RETAIL_SALE_RETURN') ||
+      auth.permissions.includes('SALE_RETURN');
+    if (!canReturn) {
+      throw new Error("Satış iadesi yapmak için 'RETAIL_SALE_RETURN' yetkisi gereklidir.");
+    }
+
+    // 2. Fetch original Sale with items & previous returns
+    const sale = await tx.sale.findFirst({
+      where: { id: input.saleId, tenantId: auth.tenantId },
+      include: {
+        items: true,
+        returns: { include: { items: true } },
+        register: true,
+        warehouse: true,
+      },
+    });
+
+    if (!sale) {
+      throw new Error('İade edilecek satış kaydı bulunamadı.');
+    }
+
+    if (sale.status === SaleStatus.CANCELLED || sale.status === SaleStatus.RETURNED) {
+      throw new Error('Bu satış zaten tamamen iptal veya iade edilmiş.');
+    }
+
+    // 3. Find default location & quarantine location
+    const defaultLocationId = sale.register?.defaultLocationId;
+    let targetSellableLocationId = defaultLocationId;
+
+    if (!targetSellableLocationId) {
+      const defaultLoc = await tx.location.findFirst({
+        where: { warehouseId: sale.warehouseId, isSellable: true, isQuarantine: false },
+      });
+      targetSellableLocationId = defaultLoc?.id;
+    }
+
+    if (!targetSellableLocationId) {
+      throw new Error('İade için uygun satılabilir lokasyon bulunamadı.');
+    }
+
+    // Find Quarantine Location for Damaged items
+    const quarantineLocation = await tx.location.findFirst({
+      where: {
+        warehouseId: sale.warehouseId,
+        OR: [{ isQuarantine: true }, { locationPurpose: 'QUARANTINE' }],
+      },
+    });
+
+    const targetQuarantineLocationId = quarantineLocation?.id || targetSellableLocationId;
+
+    // Calculate previous return totals per saleItemId
+    const previousReturnedQtyMap: Record<string, number> = {};
+    for (const ret of sale.returns) {
+      for (const retItem of ret.items) {
+        // match by variantId if saleItemId relation isn't stored directly
+        previousReturnedQtyMap[retItem.variantId] =
+          (previousReturnedQtyMap[retItem.variantId] || 0) + retItem.quantity;
+      }
+    }
+
+    let totalRefundAmount = 0;
+    const validatedReturnItems: any[] = [];
+    const stockMovementItems: any[] = [];
+
+    for (const itemInput of input.items) {
+      if (itemInput.quantity <= 0) {
+        throw new Error('İade miktarı 1 veya daha fazla olmalıdır.');
+      }
+
+      const saleItem = sale.items.find((i) => i.id === itemInput.saleItemId || i.variantId === itemInput.variantId);
+      if (!saleItem) {
+        throw new Error(`Satış kalemlerinde seçilen ürün (ID: ${itemInput.variantId}) bulunamadı.`);
+      }
+
+      const previouslyReturned = previousReturnedQtyMap[saleItem.variantId] || 0;
+      const maxReturnable = saleItem.quantity - previouslyReturned;
+
+      if (itemInput.quantity > maxReturnable) {
+        throw new Error(
+          `İade miktarı (${itemInput.quantity}), kalan iade edilebilir miktarı (${maxReturnable}) aşamaz.`
+        );
+      }
+
+      const unitRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
+      const lineRefundTotal = unitRefundPrice * itemInput.quantity;
+      totalRefundAmount += lineRefundTotal;
+
+      const targetLocationId = itemInput.isDamaged ? targetQuarantineLocationId : targetSellableLocationId;
+
+      validatedReturnItems.push({
+        variantId: saleItem.variantId,
+        quantity: itemInput.quantity,
+        refundPrice: unitRefundPrice,
+        isDamaged: itemInput.isDamaged || false,
+        reason: itemInput.reason || input.reason || null,
+        targetLocationId,
+      });
+
+      stockMovementItems.push({
+        variantId: saleItem.variantId,
+        targetLocationId,
+        quantity: itemInput.quantity,
+        unitPrice: unitRefundPrice,
+      });
+    }
+
+    // 4. Generate Return Document Number
+    const returnNumber = await getNextDocumentNumber(tx, auth.tenantId, 'RET');
+
+    // 5. Create SalesReturn Record
+    const salesReturn = await tx.salesReturn.create({
+      data: {
+        tenantId: auth.tenantId,
+        saleId: sale.id,
+        returnNumber,
+        refundAmount: totalRefundAmount,
+        reason: input.reason || 'Müşteri İadesi',
+      },
+    });
+
+    // 6. Execute Stock Movement for SATIS_IADE (Adds stock back to target location)
+    const idempotencyKey = input.idempotencyKey || `RET_MOV_${sale.id}_${Date.now()}`;
+    await executeStockMovement(tx, {
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      type: MovementType.SATIS_IADE,
+      targetWarehouseId: sale.warehouseId,
+      documentNo: returnNumber,
+      notes: `Satış İadesi (${sale.saleNumber} -> ${returnNumber})`,
+      idempotencyKey,
+      salesReturnId: salesReturn.id,
+      items: stockMovementItems,
+    });
+
+    // 7. Create SalesReturnItems
+    for (const item of validatedReturnItems) {
+      await tx.salesReturnItem.create({
+        data: {
+          tenantId: auth.tenantId,
+          returnId: salesReturn.id,
+          variantId: item.variantId,
+          quantity: item.quantity,
+          refundPrice: item.refundPrice,
+          isDamaged: item.isDamaged,
+        },
+      });
+    }
+
+    // 8. Update Sale Status
+    const totalSoldQty = sale.items.reduce((sum, i) => sum + i.quantity, 0);
+    const totalReturnedQtySoFar = Object.values(previousReturnedQtyMap).reduce((sum, q) => sum + q, 0) +
+      validatedReturnItems.reduce((sum, i) => sum + i.quantity, 0);
+
+    const newSaleStatus = totalReturnedQtySoFar >= totalSoldQty ? SaleStatus.RETURNED : SaleStatus.PARTIALLY_RETURNED;
+
+    await tx.sale.update({
+      where: { id: sale.id },
+      data: { status: newSaleStatus },
+    });
+
+    // 9. Audit Log
+    await createAuditLog(
+      {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        action: 'RETAIL_SALE_RETURN',
+        entity: 'SalesReturn',
+        entityId: salesReturn.id,
+        details: {
+          returnNumber,
+          saleNumber: sale.saleNumber,
+          refundAmount: totalRefundAmount,
+          itemCount: validatedReturnItems.length,
+        },
+      },
+      tx
+    );
+
+    return tx.salesReturn.findUnique({
+      where: { id: salesReturn.id },
+      include: {
+        items: true,
+        sale: true,
+      },
+    });
+  });
+}

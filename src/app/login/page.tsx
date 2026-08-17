@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shield, Lock, Mail, Store, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { AvenqFooter, PoweredByAvenqButton } from '@/components/ui/AvenqFooter';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -145,9 +146,17 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-slate-600">
-          Didim Kıyı Export © 2026 — Production Grade Multi-Tenant System
-        </p>
+        <div className="flex flex-col items-center justify-center space-y-2 pt-2">
+          <PoweredByAvenqButton />
+          <p className="text-center text-xs text-slate-600">
+            Didim Kıyı Export © 2026 — Production Grade Multi-Tenant System
+          </p>
+        </div>
+      </div>
+
+      {/* Full AVENQ Footer Section */}
+      <div className="w-full mt-16">
+        <AvenqFooter />
       </div>
     </div>
   );

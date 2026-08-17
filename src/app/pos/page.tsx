@@ -1,0 +1,1703 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import HardwareHidListener from '@/components/scanner/HardwareHidListener';
+import { ReceiptPreviewModal } from '@/components/pos/receipt-preview-modal';
+import { SessionClosureModal } from '@/components/pos/session-closure-modal';
+import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
+import {
+  ShoppingCart,
+  Barcode as BarcodeIcon,
+  Search,
+  Plus,
+  Minus,
+  Trash2,
+  PauseCircle,
+  PlayCircle,
+  RotateCcw,
+  Printer,
+  CheckCircle2,
+  XCircle,
+  CreditCard,
+  Banknote,
+  Building2,
+  Calculator,
+  KeyRound,
+  AlertTriangle,
+  Clock,
+  User,
+  Store,
+  Layers,
+  ArrowRight,
+  RefreshCw,
+  X,
+  ChevronDown,
+} from 'lucide-react';
+
+interface CartItem {
+  variantId: string;
+  productId: string;
+  productName: string;
+  brandName?: string;
+  mainSku?: string;
+  variantSku: string;
+  size: string;
+  color: string;
+  barcode: string;
+  unitPrice: number;
+  originalUnitPrice: number;
+  quantity: number;
+  discountAmount: number;
+  vatRate: number;
+  activeLocationStock: number;
+}
+
+interface Register {
+  id: string;
+  code: string;
+  name: string;
+  warehouseId: string;
+  defaultLocationId: string;
+  sessions: any[];
+}
+
+export default function PosTerminalPage() {
+  // Register & Session state
+  const [registers, setRegisters] = useState<Register[]>([]);
+  const [selectedRegisterId, setSelectedRegisterId] = useState<string>('');
+  const [activeSession, setActiveSession] = useState<any>(null);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
+
+  // Cart state
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartDiscount, setCartDiscount] = useState<number>(0);
+  const [barcodeInput, setBarcodeInput] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
+
+  // Modals
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showHeldSalesModal, setShowHeldSalesModal] = useState(false);
+  const [showSessionModal, setShowSessionModal] = useState(false);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [showReturnModal, setShowReturnModal] = useState(false);
+
+  // Faz 6.3 Modals & State
+  const [showPriceLookupModal, setShowPriceLookupModal] = useState(false);
+  const [priceLookupCode, setPriceLookupCode] = useState('');
+  const [priceLookupData, setPriceLookupData] = useState<any>(null);
+  const [isLookingUpPrice, setIsLookingUpPrice] = useState(false);
+
+  // Register Session Closure State
+  const [closureData, setClosureData] = useState<any>(null);
+  const [showClosureModal, setShowClosureModal] = useState<boolean>(false);
+  const [managerEmailInput, setManagerEmailInput] = useState<string>('kasiyer@didim.com');
+  const [managerPasswordInput, setManagerPasswordInput] = useState<string>('');
+  const [managerReasonInput, setManagerReasonInput] = useState<string>('');
+
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [customerSearchQuery, setCustomerSearchQuery] = useState('');
+  const [customerSearchResults, setCustomerSearchResults] = useState<any[]>([]);
+
+  const [showCashMovementModal, setShowCashMovementModal] = useState(false);
+  const [cashMovementType, setCashMovementType] = useState<'CASH_IN' | 'CASH_OUT'>('CASH_IN');
+  const [cashMovementAmount, setCashMovementAmount] = useState('');
+  const [cashMovementReason, setCashMovementReason] = useState('');
+
+  const [isOffline, setIsOffline] = useState(false);
+
+  // Held sales
+  const [heldSales, setHeldSales] = useState<any[]>([]);
+
+  // Payment State
+  const [paymentType, setPaymentType] = useState<'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BANK_TRANSFER' | 'MIXED'>('CASH');
+  const [cashReceived, setCashReceived] = useState<string>('');
+  const [cardAmount, setCardAmount] = useState<string>('');
+  const [isCompletingSale, setIsCompletingSale] = useState(false);
+  const [completedSaleData, setCompletedSaleData] = useState<any>(null);
+
+  // Return state
+  const [returnSaleNumber, setReturnSaleNumber] = useState('');
+  const [foundSaleToReturn, setFoundSaleToReturn] = useState<any>(null);
+  const [returnItemsSelection, setReturnItemsSelection] = useState<Record<string, { qty: number; isDamaged: boolean }>>({});
+  const [isProcessingReturn, setIsProcessingReturn] = useState(false);
+
+  // Session Open/Close Inputs
+  const [openingCashInput, setOpeningCashInput] = useState<string>('500');
+  const [closingCashInput, setClosingCashInput] = useState<string>('');
+  const [sessionNotesInput, setSessionNotesInput] = useState<string>('');
+
+  // Status/Error Message
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
+
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+
+  const showToast = (text: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setToastMessage({ text, type });
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // Online / Offline Listener
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsOffline(!navigator.onLine);
+      const handleOnline = () => {
+        setIsOffline(false);
+        showToast('İnternet bağlantısı yeniden sağlandı', 'success');
+      };
+      const handleOffline = () => {
+        setIsOffline(true);
+        showToast('İnternet kesildi! Çevrimdışı modda satış tamamlanamaz.', 'error');
+      };
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+      return () => {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      };
+    }
+  }, []);
+
+  // Load Registers on Mount
+  useEffect(() => {
+    fetchRegisters();
+  }, []);
+
+  const fetchRegisters = async () => {
+    try {
+      const res = await fetch('/api/v1/registers');
+      const data = await res.json();
+      if (data.success && data.data.length > 0) {
+        setRegisters(data.data);
+        const defaultReg = data.data[0];
+        setSelectedRegisterId(defaultReg.id);
+        fetchActiveSession(defaultReg.id);
+      }
+    } catch (err) {
+      showToast('Kasalar yüklenirken hata oluştu', 'error');
+    }
+  };
+
+  const fetchActiveSession = async (regId: string) => {
+    setIsLoadingSession(true);
+    try {
+      const res = await fetch(`/api/v1/registers/${regId}/sessions/active`);
+      const data = await res.json();
+      if (data.success) {
+        setActiveSession(data.data);
+      } else {
+        setActiveSession(null);
+      }
+    } catch (err) {
+      setActiveSession(null);
+    } finally {
+      setIsLoadingSession(false);
+    }
+  };
+
+  const handleRegisterChange = (regId: string) => {
+    setSelectedRegisterId(regId);
+    fetchActiveSession(regId);
+    fetchHeldSales(regId);
+  };
+
+  const fetchHeldSales = async (regId: string) => {
+    try {
+      const res = await fetch(`/api/v1/sales?held=true&registerId=${regId}`);
+      const data = await res.json();
+      if (data.success) {
+        setHeldSales(data.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Keep Barcode input focused
+  useEffect(() => {
+    if (!showPaymentModal && !showSearchModal && !showHeldSalesModal && !showSessionModal && !showReturnModal) {
+      barcodeInputRef.current?.focus();
+    }
+  }, [showPaymentModal, showSearchModal, showHeldSalesModal, showSessionModal, showReturnModal]);
+
+  // Handle Scan / Barcode Lookup
+  const processBarcodeScan = useCallback(
+    async (code: string) => {
+      if (!code || !code.trim()) return;
+
+      try {
+        const res = await fetch(
+          `/api/v1/pos/products/lookup?q=${encodeURIComponent(code.trim())}&registerId=${selectedRegisterId}`
+        );
+        const data = await res.json();
+
+        if (data.success && data.data.length > 0) {
+          const itemData = data.data[0];
+
+          // Check if item exists in cart
+          setCart((prevCart) => {
+            const existingIdx = prevCart.findIndex((i) => i.variantId === itemData.variantId);
+            if (existingIdx >= 0) {
+              const updated = [...prevCart];
+              updated[existingIdx].quantity += 1;
+              return updated;
+            } else {
+              return [
+                ...prevCart,
+                {
+                  variantId: itemData.variantId,
+                  productId: itemData.productId,
+                  productName: itemData.productName,
+                  brandName: itemData.brandName,
+                  mainSku: itemData.mainSku,
+                  variantSku: itemData.variantSku,
+                  size: itemData.size,
+                  color: itemData.color,
+                  barcode: itemData.barcode,
+                  unitPrice: itemData.unitPrice,
+                  originalUnitPrice: itemData.unitPrice,
+                  quantity: 1,
+                  discountAmount: 0,
+                  vatRate: itemData.vatRate,
+                  activeLocationStock: itemData.activeLocationStock,
+                },
+              ];
+            }
+          });
+
+          setBarcodeInput('');
+          showToast(`${itemData.productName} (${itemData.size}) sepete eklendi`, 'success');
+        } else {
+          showToast(`'${code}' barkodlu ürün bulunamadı`, 'error');
+        }
+      } catch (err) {
+        showToast('Ürün sorgulama hatası', 'error');
+      }
+    },
+    [selectedRegisterId]
+  );
+
+  // Search Products for Search Modal
+  const handleProductSearch = async (query: string) => {
+    setSearchQuery(query);
+    if (!query.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    setIsSearching(true);
+    try {
+      const res = await fetch(
+        `/api/v1/pos/products/lookup?q=${encodeURIComponent(query.trim())}&registerId=${selectedRegisterId}`
+      );
+      const data = await res.json();
+      if (data.success) {
+        setSearchResults(data.data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const addSearchedProductToCart = (itemData: any) => {
+    setCart((prevCart) => {
+      const existingIdx = prevCart.findIndex((i) => i.variantId === itemData.variantId);
+      if (existingIdx >= 0) {
+        const updated = [...prevCart];
+        updated[existingIdx].quantity += 1;
+        return updated;
+      } else {
+        return [
+          ...prevCart,
+          {
+            variantId: itemData.variantId,
+            productId: itemData.productId,
+            productName: itemData.productName,
+            brandName: itemData.brandName,
+            mainSku: itemData.mainSku,
+            variantSku: itemData.variantSku,
+            size: itemData.size,
+            color: itemData.color,
+            barcode: itemData.barcode,
+            unitPrice: itemData.unitPrice,
+            originalUnitPrice: itemData.unitPrice,
+            quantity: 1,
+            discountAmount: 0,
+            vatRate: itemData.vatRate,
+            activeLocationStock: itemData.activeLocationStock,
+          },
+        ];
+      }
+    });
+    setShowSearchModal(false);
+    showToast(`${itemData.productName} sepete eklendi`, 'success');
+  };
+
+  // Cart Calculations
+  const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+  const lineDiscounts = cart.reduce((sum, item) => sum + item.discountAmount, 0);
+  const totalDiscount = lineDiscounts + cartDiscount;
+  const netTotalBeforeVat = subtotal - totalDiscount;
+
+  // Average VAT calculation
+  const vatTotal = cart.reduce((sum, item) => {
+    const lineNet = item.unitPrice * item.quantity - item.discountAmount;
+    return sum + (lineNet - lineNet / (1 + item.vatRate / 100));
+  }, 0);
+
+  const grandTotal = Math.max(0, subtotal - totalDiscount);
+
+  // Cart Item Modifications
+  const updateQuantity = (index: number, delta: number) => {
+    setCart((prev) => {
+      const updated = [...prev];
+      const newQty = updated[index].quantity + delta;
+      if (newQty <= 0) {
+        updated.splice(index, 1);
+      } else {
+        updated[index].quantity = newQty;
+      }
+      return updated;
+    });
+  };
+
+  const removeCartItem = (index: number) => {
+    setCart((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updateLineDiscount = (index: number, amount: number) => {
+    setCart((prev) => {
+      const updated = [...prev];
+      updated[index].discountAmount = Math.max(0, amount);
+      return updated;
+    });
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    setCartDiscount(0);
+    setSelectedItemIndex(null);
+  };
+
+  // Keyboard Shortcuts (F2, F4, F6, F8, F9, F10, F12, Esc)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if inside text inputs (unless scanner capture)
+      const target = e.target as HTMLElement;
+      const isInput =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (isInput && target.getAttribute('data-scanner-capture') !== 'true' && e.key !== 'Escape') {
+        return;
+      }
+
+      if (e.key === 'F2') {
+        e.preventDefault();
+        setShowSearchModal(true);
+      } else if (e.key === 'F4' && cart.length > 0) {
+        e.preventDefault();
+        const newQty = prompt('Seçili ürün için yeni miktar girin:', '1');
+        if (newQty && !isNaN(Number(newQty))) {
+          const qty = parseInt(newQty, 10);
+          if (qty > 0 && selectedItemIndex !== null) {
+            setCart((prev) => {
+              const updated = [...prev];
+              updated[selectedItemIndex].quantity = qty;
+              return updated;
+            });
+          }
+        }
+      } else if (e.key === 'F6' && cart.length > 0) {
+        e.preventDefault();
+        const disc = prompt('Sepet indirimi tutarı girin (₺):', '0');
+        if (disc && !isNaN(Number(disc))) {
+          setCartDiscount(Math.max(0, Number(disc)));
+        }
+      } else if (e.key === 'F7') {
+        e.preventDefault();
+        setShowCustomerModal(true);
+      } else if (e.key === 'F8' && cart.length > 0) {
+        e.preventDefault();
+        handleHoldSale();
+      } else if (e.key === 'F9') {
+        e.preventDefault();
+        fetchHeldSales(selectedRegisterId);
+        setShowHeldSalesModal(true);
+      } else if (e.key === 'F10' || e.key === 'F12') {
+        e.preventDefault();
+        if (cart.length > 0 && activeSession) {
+          setShowPaymentModal(true);
+        } else if (!activeSession) {
+          showToast('Satış yapabilmek için önce kasayı açmalısınız', 'error');
+        }
+      } else if (e.key === 'Escape') {
+        if (showPaymentModal) setShowPaymentModal(false);
+        else if (showSearchModal) setShowSearchModal(false);
+        else if (showHeldSalesModal) setShowHeldSalesModal(false);
+        else if (showSessionModal) setShowSessionModal(false);
+        else if (showReturnModal) setShowReturnModal(false);
+        else if (cart.length > 0) {
+          if (confirm('Sepeti temizlemek istediğinize emin misiniz?')) {
+            clearCart();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [cart, selectedItemIndex, activeSession, showPaymentModal, showSearchModal, showHeldSalesModal, selectedRegisterId]);
+
+  // Hold Sale
+  const handleHoldSale = async () => {
+    if (cart.length === 0) return;
+    try {
+      const res = await fetch('/api/v1/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          registerId: selectedRegisterId,
+          registerSessionId: activeSession?.id,
+          items: cart.map((i) => ({
+            variantId: i.variantId,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+            discountAmount: i.discountAmount,
+          })),
+          cartDiscount,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showToast('Satış askıya alındı / bekletildi', 'success');
+        clearCart();
+        fetchHeldSales(selectedRegisterId);
+      } else {
+        showToast(data.error || 'Satış bekletilemedi', 'error');
+      }
+    } catch (err) {
+      showToast('İşlem başarısız', 'error');
+    }
+  };
+
+  // Resume Held Sale
+  const resumeHeldSale = (heldSale: any) => {
+    const loadedCart: CartItem[] = heldSale.items.map((i: any) => ({
+      variantId: i.variantId,
+      productId: i.productId || '',
+      productName: i.productNameSnapshot || 'Ürün',
+      brandName: '',
+      variantSku: i.variantSkuSnapshot || '',
+      size: i.sizeSnapshot || '',
+      color: i.colorSnapshot || '',
+      barcode: i.barcodeSnapshot || '',
+      unitPrice: Number(i.unitPrice),
+      originalUnitPrice: Number(i.originalUnitPrice || i.unitPrice),
+      quantity: i.quantity,
+      discountAmount: Number(i.discountAmount || 0),
+      vatRate: Number(i.vatRate || 20),
+      activeLocationStock: 999,
+    }));
+
+    setCart(loadedCart);
+    setCartDiscount(Number(heldSale.discount || 0));
+    setShowHeldSalesModal(false);
+    showToast(`${heldSale.saleNumber} nolu bekleyen satış sepetinize yüklendi`, 'info');
+  };
+
+  // Open Register Session
+  const handleOpenSession = async () => {
+    try {
+      const res = await fetch(`/api/v1/registers/${selectedRegisterId}/open`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          openingCash: Number(openingCashInput || 0),
+          notes: sessionNotesInput,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActiveSession(data.data);
+        setShowSessionModal(false);
+        showToast('Kasa oturumu başarıyla açıldı', 'success');
+      } else {
+        showToast(data.error || 'Kasa açılamadı', 'error');
+      }
+    } catch (err) {
+      showToast('Oturum açma hatası', 'error');
+    }
+  };
+
+  // Close Register Session
+  const handleCloseSession = async () => {
+    if (!activeSession) return;
+    try {
+      const parsedClosingCash = parseCurrencyInput(closingCashInput);
+      const res = await fetch(`/api/v1/registers/${selectedRegisterId}/close`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: activeSession.id,
+          closingCash: parsedClosingCash,
+          notes: sessionNotesInput,
+          managerEmail: managerEmailInput,
+          managerPassword: managerPasswordInput,
+          managerReason: managerReasonInput,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setClosureData(data.data);
+        setActiveSession(null);
+        setShowSessionModal(false);
+        setShowClosureModal(true);
+        setManagerPasswordInput('');
+        setManagerReasonInput('');
+        showToast('Kasa Oturumu Başarıyla Kapatıldı!', 'success');
+      } else {
+        showToast(data.error || 'Kasa kapatılamadı', 'error');
+      }
+    } catch (err) {
+      showToast('Oturum kapatma hatası', 'error');
+    }
+  };
+
+  // Complete Sale Execution
+  const handleFinalizeSale = async () => {
+    if (isOffline) {
+      showToast('Çevrimdışı durumda satış tamamlanamaz! Lütfen internet bağlantısını kontrol ediniz.', 'error');
+      return;
+    }
+    if (cart.length === 0 || !activeSession) return;
+
+    setIsCompletingSale(true);
+
+    try {
+      let payments: any[] = [];
+      if (paymentType === 'CASH') {
+        payments = [{ paymentType: 'CASH', amount: grandTotal }];
+      } else if (paymentType === 'CREDIT_CARD' || paymentType === 'DEBIT_CARD') {
+        payments = [{ paymentType: 'CREDIT_CARD', amount: grandTotal }];
+      } else if (paymentType === 'BANK_TRANSFER') {
+        payments = [{ paymentType: 'BANK_TRANSFER', amount: grandTotal }];
+      } else if (paymentType === 'MIXED') {
+        const cashVal = Number(cashReceived || 0);
+        const cardVal = Number(cardAmount || 0);
+        payments = [
+          { paymentType: 'CASH', amount: cashVal },
+          { paymentType: 'CREDIT_CARD', amount: cardVal },
+        ];
+      }
+
+      const idempotencyKey = `POS_SALE_${selectedRegisterId}_${Date.now()}`;
+
+      const res = await fetch('/api/v1/sales/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          registerId: selectedRegisterId,
+          registerSessionId: activeSession.id,
+          items: cart.map((i) => ({
+            variantId: i.variantId,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+            discountAmount: i.discountAmount,
+          })),
+          payments,
+          cartDiscount,
+          customerId: selectedCustomer?.id || undefined,
+          idempotencyKey,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setCompletedSaleData(data.data);
+        setShowPaymentModal(false);
+        setShowReceiptModal(true);
+        clearCart();
+        setSelectedCustomer(null);
+        showToast('Satış Başarıyla Tamamlandı!', 'success');
+      } else {
+        showToast(data.error || 'Satış tamamlanamadı', 'error');
+      }
+    } catch (err) {
+      showToast('İşlem hatası', 'error');
+    } finally {
+      setIsCompletingSale(false);
+    }
+  };
+
+  // Search Sale to Return
+  const handleSearchSaleToReturn = async () => {
+    if (!returnSaleNumber.trim()) return;
+    try {
+      const res = await fetch(`/api/v1/sales?saleNumber=${encodeURIComponent(returnSaleNumber.trim())}`);
+      const data = await res.json();
+      if (data.success && data.items.length > 0) {
+        setFoundSaleToReturn(data.items[0]);
+        const initialSel: Record<string, { qty: number; isDamaged: boolean }> = {};
+        data.items[0].items.forEach((item: any) => {
+          initialSel[item.id] = { qty: 0, isDamaged: false };
+        });
+        setReturnItemsSelection(initialSel);
+      } else {
+        showToast('Satış kaydı bulunamadı', 'error');
+      }
+    } catch (err) {
+      showToast('Arama hatası', 'error');
+    }
+  };
+
+  // Submit Sale Return
+  const handleSubmitReturn = async () => {
+    if (!foundSaleToReturn) return;
+
+    const returnItemsPayload = Object.entries(returnItemsSelection)
+      .filter(([_, val]) => val.qty > 0)
+      .map(([saleItemId, val]) => {
+        const item = foundSaleToReturn.items.find((i: any) => i.id === saleItemId);
+        return {
+          saleItemId,
+          variantId: item.variantId,
+          quantity: val.qty,
+          isDamaged: val.isDamaged,
+        };
+      });
+
+    if (returnItemsPayload.length === 0) {
+      showToast('İade edilecek en az bir ürün seçmelisiniz', 'error');
+      return;
+    }
+
+    setIsProcessingReturn(true);
+    try {
+      const res = await fetch(`/api/v1/sales/${foundSaleToReturn.id}/return`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: returnItemsPayload,
+          reason: 'Müşteri Kasa İadesi',
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showToast(`İade Tamamlandı! (${data.data.returnNumber})`, 'success');
+        setShowReturnModal(false);
+        setFoundSaleToReturn(null);
+      } else {
+        showToast(data.error || 'İade gerçekleştirilemedi', 'error');
+      }
+    } catch (err) {
+      showToast('İade hatası', 'error');
+    } finally {
+      setIsProcessingReturn(false);
+    }
+  };
+
+  // Print Thermal Receipt
+  const handlePrintReceipt = () => {
+    if (!completedSaleData) return;
+    const printWindow = window.open(`/api/v1/sales/${completedSaleData.id}/receipt?width=80mm`, '_blank');
+    if (printWindow) {
+      printWindow.onload = () => {
+        printWindow.print();
+      };
+    }
+  };
+
+  const selectedRegister = registers.find((r) => r.id === selectedRegisterId);
+
+  return (
+    <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 overflow-hidden font-sans select-none">
+      {/* Background Hardware Barcode HID Listener */}
+      <HardwareHidListener onScan={processBarcodeScan} />
+
+      {/* Toast Notification Banner */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-2xl shadow-2xl border text-sm font-bold flex items-center gap-3 animate-bounce ${
+            toastMessage.type === 'success'
+              ? 'bg-emerald-600 border-emerald-400 text-white'
+              : toastMessage.type === 'error'
+              ? 'bg-rose-600 border-rose-400 text-white'
+              : 'bg-sky-600 border-sky-400 text-white'
+          }`}
+        >
+          {toastMessage.type === 'success' && <CheckCircle2 className="w-5 h-5" />}
+          {toastMessage.type === 'error' && <XCircle className="w-5 h-5" />}
+          {toastMessage.type === 'info' && <AlertTriangle className="w-5 h-5" />}
+          <span>{toastMessage.text}</span>
+        </div>
+      )}
+
+      {/* TOP KASA HEADER BAR */}
+      <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between flex-shrink-0">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Store className="w-6 h-6 text-sky-400" />
+            <h1 className="font-black text-lg text-white tracking-wide uppercase">MAĞAZA KASA TERMINALI</h1>
+          </div>
+
+          {/* Active Register Selection */}
+          <div className="flex items-center gap-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+            <Calculator className="w-4 h-4 text-sky-400" />
+            <select
+              value={selectedRegisterId}
+              onChange={(e) => handleRegisterChange(e.target.value)}
+              className="bg-transparent text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
+            >
+              {registers.map((reg) => (
+                <option key={reg.id} value={reg.id} className="bg-slate-900 text-white">
+                  {reg.code} - {reg.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Active Session Status Badge */}
+          {activeSession ? (
+            <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-xl text-xs font-bold">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              OTURUM AÇIK ({activeSession.user?.name || 'Kasiyer'})
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 bg-rose-500/10 border border-rose-500/30 text-rose-400 px-3 py-1 rounded-xl text-xs font-bold">
+              <span className="w-2 h-2 rounded-full bg-rose-400" />
+              OTURUM KAPALI
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Held Sales Badge */}
+          <button
+            onClick={() => {
+              fetchHeldSales(selectedRegisterId);
+              setShowHeldSalesModal(true);
+            }}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 text-xs font-bold transition-all cursor-pointer"
+          >
+            <PauseCircle className="w-4 h-4" />
+            Bekleyen Satışlar ({heldSales.length})
+          </button>
+
+          {/* Register Session Open/Close Button */}
+          <button
+            onClick={() => setShowSessionModal(true)}
+            className={`px-4 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md ${
+              activeSession
+                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30'
+            }`}
+          >
+            <KeyRound className="w-4 h-4" />
+            {activeSession ? 'Kasa Kapat' : 'Kasa Aç'}
+          </button>
+
+          {/* Quick Exit / Back Link */}
+          <a
+            href="/"
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+            title="Yönetim Paneline Dön"
+          >
+            <X className="w-5 h-5" />
+          </a>
+        </div>
+      </header>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* LEFT / CENTER: BARCODE & CART TABLE (65% width) */}
+        <div className="flex-1 flex flex-col border-r border-slate-800 bg-slate-950 p-4 gap-4 overflow-hidden">
+          {/* Barcode & Search Input Bar */}
+          <div className="flex items-center gap-3 bg-slate-900 p-2 rounded-2xl border border-slate-800 shadow-inner">
+            <div className="flex-1 flex items-center gap-3 px-3 py-2 bg-slate-950 rounded-xl border border-slate-800 focus-within:border-sky-500 transition-all">
+              <BarcodeIcon className="w-6 h-6 text-sky-400" />
+              <input
+                ref={barcodeInputRef}
+                type="text"
+                data-scanner-capture="true"
+                value={barcodeInput}
+                onChange={(e) => setBarcodeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    processBarcodeScan(barcodeInput);
+                  }
+                }}
+                placeholder="Barkod Okutun veya Manuel Kod Girin (Enter)..."
+                className="w-full bg-transparent text-lg font-bold text-white placeholder-slate-500 focus:outline-none"
+                autoFocus
+              />
+            </div>
+
+            <button
+              onClick={() => setShowSearchModal(true)}
+              className="px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-sky-600/20"
+            >
+              <Search className="w-4 h-4" />
+              Ürün Ara (F2)
+            </button>
+          </div>
+
+          {/* Cart Table Container */}
+          <div className="flex-1 bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden flex flex-col">
+            <div className="bg-slate-950/80 px-4 py-3 border-b border-slate-800 flex items-center justify-between text-xs font-bold text-slate-400">
+              <div className="w-12 text-center">#</div>
+              <div className="flex-1">ÜRÜN / AÇIKLAMA</div>
+              <div className="w-24 text-center">BEDEN / RENK</div>
+              <div className="w-32 text-center">MİKTAR</div>
+              <div className="w-28 text-right">BİRİM FİYAT</div>
+              <div className="w-24 text-right">İNDİRİM</div>
+              <div className="w-32 text-right">TOPLAM</div>
+              <div className="w-12 text-center">SİL</div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-800/50">
+              {cart.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-slate-600 gap-3">
+                  <ShoppingCart className="w-16 h-16 opacity-30" />
+                  <p className="text-sm font-semibold">Sepet boş. Barkod okutun veya F2 ile ürün arayın.</p>
+                </div>
+              ) : (
+                cart.map((item, idx) => (
+                  <div
+                    key={item.variantId + '_' + idx}
+                    onClick={() => setSelectedItemIndex(idx)}
+                    className={`px-4 py-3 flex items-center justify-between text-xs font-semibold transition-all cursor-pointer hover:bg-slate-850 ${
+                      selectedItemIndex === idx ? 'bg-sky-950/40 border-l-4 border-sky-500' : ''
+                    }`}
+                  >
+                    <div className="w-12 text-center text-slate-500 font-bold">{idx + 1}</div>
+                    <div className="flex-1 min-w-0 pr-2">
+                      <div className="text-white font-bold text-sm truncate">{item.productName}</div>
+                      <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                        <span>SKU: {item.variantSku}</span>
+                        <span>• Barkod: {item.barcode}</span>
+                        {item.activeLocationStock <= 3 && (
+                          <span className="text-amber-400 font-bold">(Kritik Stok: {item.activeLocationStock})</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="w-24 text-center">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-800 text-sky-400 font-bold border border-slate-700">
+                        {item.size} / {item.color}
+                      </span>
+                    </div>
+
+                    {/* Quantity Control */}
+                    <div className="w-32 flex items-center justify-center gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateQuantity(idx, -1);
+                        }}
+                        className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center border border-slate-700"
+                      >
+                        -
+                      </button>
+                      <span className="w-10 text-center font-extrabold text-sm text-white">{item.quantity}</span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateQuantity(idx, 1);
+                        }}
+                        className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center border border-slate-700"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    {/* Unit Price */}
+                    <div className="w-28 text-right font-bold text-slate-200">{item.unitPrice.toFixed(2)} ₺</div>
+
+                    {/* Discount */}
+                    <div className="w-24 text-right">
+                      {item.discountAmount > 0 ? (
+                        <span className="text-amber-400 font-bold">-{item.discountAmount.toFixed(2)} ₺</span>
+                      ) : (
+                        <span className="text-slate-600">-</span>
+                      )}
+                    </div>
+
+                    {/* Line Total */}
+                    <div className="w-32 text-right font-extrabold text-sm text-emerald-400">
+                      {((item.unitPrice * item.quantity) - item.discountAmount).toFixed(2)} ₺
+                    </div>
+
+                    {/* Delete button */}
+                    <div className="w-12 text-center">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeCartItem(idx);
+                        }}
+                        className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT PANEL: TOTALS & PAYMENT BUTTONS (35% width) */}
+        <div className="w-[420px] bg-slate-900 border-l border-slate-800 p-5 flex flex-col justify-between flex-shrink-0">
+          <div className="space-y-4">
+            {/* Session Alert Warning if closed */}
+            {!activeSession && (
+              <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 text-center space-y-2">
+                <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto animate-bounce" />
+                <h4 className="font-bold text-sm text-rose-400">KASA OTURUMU KAPALI</h4>
+                <p className="text-xs text-slate-400">Satış işlemini tamamlamak için önce kasayı açmanız gerekmektedir.</p>
+                <button
+                  onClick={() => setShowSessionModal(true)}
+                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition-all shadow-md"
+                >
+                  Kasa Oturumunu Aç
+                </button>
+              </div>
+            )}
+
+            {/* Cart Summary Card */}
+            <div className="bg-slate-950 rounded-2xl p-4 border border-slate-800 space-y-3 text-sm">
+              <div className="flex justify-between text-slate-400 font-semibold">
+                <span>Ara Toplam</span>
+                <span className="text-white font-bold">{subtotal.toFixed(2)} ₺</span>
+              </div>
+              {totalDiscount > 0 && (
+                <div className="flex justify-between text-amber-400 font-semibold">
+                  <span>Toplam İndirim</span>
+                  <span className="font-bold">-{totalDiscount.toFixed(2)} ₺</span>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-400 font-semibold">
+                <span>KDV Dahil Tutarlar</span>
+                <span className="text-slate-300 font-bold">{vatTotal.toFixed(2)} ₺</span>
+              </div>
+
+              <div className="border-t border-slate-800 pt-3">
+                <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">GENEL TOPLAM</div>
+                <div className="text-4xl font-black text-emerald-400 tracking-tight mt-1">
+                  {grandTotal.toFixed(2)} <span className="text-2xl font-bold">₺</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Method Selector Presets */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Ödeme Yöntemi</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setPaymentType('CASH')}
+                  className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    paymentType === 'CASH'
+                      ? 'bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-600/30'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
+                  }`}
+                >
+                  <Banknote className="w-4 h-4" /> Nakit
+                </button>
+
+                <button
+                  onClick={() => setPaymentType('CREDIT_CARD')}
+                  className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    paymentType === 'CREDIT_CARD'
+                      ? 'bg-sky-600 border-sky-400 text-white shadow-lg shadow-sky-600/30'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4" /> Kredi Kartı
+                </button>
+
+                <button
+                  onClick={() => setPaymentType('BANK_TRANSFER')}
+                  className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    paymentType === 'BANK_TRANSFER'
+                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-lg shadow-indigo-600/30'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
+                  }`}
+                >
+                  <Building2 className="w-4 h-4" /> Havale / EFT
+                </button>
+
+                <button
+                  onClick={() => setPaymentType('MIXED')}
+                  className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    paymentType === 'MIXED'
+                      ? 'bg-purple-600 border-purple-400 text-white shadow-lg shadow-purple-600/30'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-750'
+                  }`}
+                >
+                  <Layers className="w-4 h-4" /> Karma Ödeme
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="space-y-3 pt-4 border-t border-slate-800">
+            <button
+              disabled={cart.length === 0 || !activeSession}
+              onClick={() => setShowPaymentModal(true)}
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-lg tracking-wide shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-98"
+            >
+              <CheckCircle2 className="w-6 h-6" /> SATIŞI TAMAMLA (F12)
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                disabled={cart.length === 0}
+                onClick={handleHoldSale}
+                className="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-400 font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition-all cursor-pointer"
+              >
+                <PauseCircle className="w-4 h-4" /> Beklet (F8)
+              </button>
+
+              <button
+                disabled={cart.length === 0}
+                onClick={() => {
+                  if (confirm('Sepet temizlensin mi?')) clearCart();
+                }}
+                className="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-rose-400 font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition-all cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" /> Sepeti Temizle
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* BOTTOM SHORTCUT & ACTION BAR */}
+      <footer className="h-10 bg-slate-950 border-t border-slate-800 px-4 flex items-center justify-between text-[11px] font-semibold text-slate-400 flex-shrink-0">
+        <div className="flex items-center gap-4">
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F2</kbd> Ürün Ara</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F4</kbd> Miktar</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F6</kbd> İndirim</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F8</kbd> Beklet</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F9</kbd> Bekleyenler</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F12</kbd> Ödeme</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">Esc</kbd> Kapat</span>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setShowReturnModal(true)}
+            className="flex items-center gap-1.5 text-sky-400 hover:text-sky-300 font-bold cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Satış İadesi
+          </button>
+          <span>Kasa: {selectedRegister?.code || 'KASA-01'}</span>
+        </div>
+      </footer>
+
+      {/* MODAL 1: PAYMENT MODAL */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-6 shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                  <Calculator className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-lg text-white">ÖDEME AL VE SATIŞI TAMAMLA</h3>
+                  <p className="text-xs text-slate-400">Harici POS cihazından tahsilatı yaptıktan sonra onaylayın.</p>
+                </div>
+              </div>
+              <button onClick={() => setShowPaymentModal(false)} className="text-slate-400 hover:text-white p-2">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Total Display */}
+            <div className="bg-slate-950 rounded-2xl p-4 border border-slate-800 flex justify-between items-center">
+              <span className="text-slate-400 font-bold text-sm">Ödenecek Tutar:</span>
+              <span className="text-3xl font-black text-emerald-400">{grandTotal.toFixed(2)} ₺</span>
+            </div>
+
+            {/* Cash Received & Change Calculation */}
+            {paymentType === 'CASH' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Alınan Nakit Tutar</label>
+                  <input
+                    type="number"
+                    value={cashReceived}
+                    onChange={(e) => setCashReceived(e.target.value)}
+                    placeholder={grandTotal.toFixed(2)}
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-2xl font-black text-white focus:border-emerald-500 focus:outline-none"
+                    autoFocus
+                  />
+                </div>
+
+                {/* Quick Presets */}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => setCashReceived(grandTotal.toString())}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-400 border border-slate-700"
+                  >
+                    Tam Tutar ({grandTotal.toFixed(2)} ₺)
+                  </button>
+                  {[50, 100, 200, 500, 1000, 2000].map((preset) => (
+                    <button
+                      key={preset}
+                      onClick={() => setCashReceived(preset.toString())}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
+                    >
+                      {preset} ₺
+                    </button>
+                  ))}
+                </div>
+
+                {/* Change Calculation */}
+                {Number(cashReceived) >= grandTotal && (
+                  <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex justify-between items-center text-emerald-400 font-bold text-lg">
+                    <span>Para Üstü:</span>
+                    <span>{(Number(cashReceived) - grandTotal).toFixed(2)} ₺</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {paymentType === 'CREDIT_CARD' && (
+              <div className="bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4 text-sky-300 text-xs font-semibold leading-relaxed">
+                <CreditCard className="w-6 h-6 mb-2 text-sky-400" />
+                Ödeme banka POS cihazından tahsil edildikten sonra &quot;Onayla ve Satışı Tamamla&quot; butonuna basınız. Sistem otomatik stok düşümü yapacaktır.
+              </div>
+            )}
+
+            <div className="pt-4 flex justify-end gap-3 border-t border-slate-800">
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+              >
+                Vazgeç (Esc)
+              </button>
+
+              <button
+                disabled={isCompletingSale}
+                onClick={handleFinalizeSale}
+                className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/30 flex items-center gap-2"
+              >
+                {isCompletingSale && <RefreshCw className="w-4 h-4 animate-spin" />}
+                Onayla ve Satışı Tamamla
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: SEARCH PRODUCT MODAL (F2) */}
+      {showSearchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 flex flex-col max-h-[80vh]">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                <Search className="w-5 h-5 text-sky-400" /> HIZLI ÜRÜN ARAMA
+              </h3>
+              <button onClick={() => setShowSearchModal(false)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => handleProductSearch(e.target.value)}
+              placeholder="Ürün adı, SKU veya beden girin..."
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm font-bold text-white focus:border-sky-500 focus:outline-none"
+              autoFocus
+            />
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-800">
+              {isSearching ? (
+                <div className="p-8 text-center text-slate-500 font-bold">Aranıyor...</div>
+              ) : searchResults.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 font-semibold">Arama yapmak için yazın...</div>
+              ) : (
+                searchResults.map((item) => (
+                  <div
+                    key={item.variantId}
+                    onClick={() => addSearchedProductToCart(item)}
+                    className="p-3 hover:bg-slate-800 flex items-center justify-between transition-colors cursor-pointer rounded-xl"
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-white">{item.productName}</div>
+                      <div className="text-xs text-slate-400">
+                        {item.variantSku} • Beden: {item.size} / Renk: {item.color}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-extrabold text-emerald-400">{item.unitPrice.toFixed(2)} ₺</div>
+                      <div className="text-[11px] text-slate-500 font-semibold">
+                        Stok: {item.activeLocationStock} Adet
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: HELD SALES MODAL (F9) */}
+      {showHeldSalesModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                <PauseCircle className="w-5 h-5 text-amber-400" /> BEKLEYEN SATIŞLAR
+              </h3>
+              <button onClick={() => setShowHeldSalesModal(false)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="max-h-96 overflow-y-auto space-y-2">
+              {heldSales.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 font-semibold">Bekleyen satış bulunmamaktadır.</div>
+              ) : (
+                heldSales.map((sale) => (
+                  <div
+                    key={sale.id}
+                    className="p-4 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-white text-sm">{sale.saleNumber}</div>
+                      <div className="text-xs text-slate-400">
+                        {sale.items.length} Kalem Ürün • {new Date(sale.createdAt).toLocaleTimeString('tr-TR')}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-extrabold text-emerald-400 text-sm">{Number(sale.finalAmount).toFixed(2)} ₺</span>
+                      <button
+                        onClick={() => resumeHeldSale(sale)}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1"
+                      >
+                        <PlayCircle className="w-4 h-4" /> Çağır
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: SESSION OPEN / CLOSE MODAL */}
+      {showSessionModal && (
+        <div
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setShowSessionModal(false);
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (activeSession) handleCloseSession();
+              else handleOpenSession();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4"
+        >
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[95vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-sky-400" /> {activeSession ? 'KASA OTURUMUNU KAPAT VE MUTABAKAT YAP' : 'KASA OTURUMUNU AÇ'}
+              </h3>
+              <button onClick={() => setShowSessionModal(false)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            {!activeSession ? (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase">Açılış Nakit Parası (₺)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    autoFocus
+                    value={openingCashInput}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(',', '.');
+                      if (/^[0-9.]*$/.test(val)) setOpeningCashInput(val);
+                    }}
+                    placeholder="Açılış kasa parası (örn: 500)..."
+                    className="w-full mt-1 bg-slate-950 border-2 border-emerald-500/60 rounded-xl px-4 py-3 text-2xl font-black text-emerald-400 focus:border-emerald-400 focus:outline-none text-center shadow-inner tracking-wider"
+                  />
+
+                  {/* Quick Presets for Opening */}
+                  <div className="grid grid-cols-5 gap-1.5 mt-2">
+                    {['0', '250', '500', '1000', '2000'].map((amt) => (
+                      <button
+                        key={amt}
+                        onClick={() => setOpeningCashInput(amt)}
+                        className="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
+                      >
+                        {amt === '0' ? 'Sıfırla' : `${amt} ₺`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase">Not / Açıklama</label>
+                  <input
+                    type="text"
+                    value={sessionNotesInput}
+                    onChange={(e) => setSessionNotesInput(e.target.value)}
+                    placeholder="Opsiyonel vardiya notu..."
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-sky-500 focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  onClick={handleOpenSession}
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-600/30 cursor-pointer"
+                >
+                  Kasa Oturumunu Başlat
+                </button>
+              </div>
+            ) : (
+              (() => {
+                const liveExpectedCash = Number(activeSession.expectedCash || activeSession.openingCash || 0);
+                const liveCountedCash = parseCurrencyInput(closingCashInput);
+                const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
+                const absLiveDiff = Math.abs(liveDiff);
+                const requiresManagerOverride = absLiveDiff > 250;
+
+                // Dynamic closing presets around expectedCash
+                const presets = [
+                  { label: 'Tam Tutar', val: liveExpectedCash.toString() },
+                  { label: Math.max(0, Math.floor(liveExpectedCash / 100) * 100 - 100).toString(), val: Math.max(0, Math.floor(liveExpectedCash / 100) * 100 - 100).toString() },
+                  { label: (Math.floor(liveExpectedCash / 100) * 100).toString(), val: (Math.floor(liveExpectedCash / 100) * 100).toString() },
+                  { label: (Math.ceil(liveExpectedCash / 100) * 100 + 100).toString(), val: (Math.ceil(liveExpectedCash / 100) * 100 + 100).toString() },
+                ];
+
+                return (
+                  <div className="space-y-4">
+                    {/* LIVE DIFFERENCE DISPLAY & STATUS BADGE */}
+                    <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="text-slate-400">Açılış Nakit:</span>
+                        <span className="font-bold text-slate-200">{formatCurrency(Number(activeSession.openingCash || 0))}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="text-slate-400">Beklenen Nakit:</span>
+                        <span className="font-extrabold text-indigo-400">{formatCurrency(liveExpectedCash)}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="text-slate-400">Sayılan Nakit:</span>
+                        <span className="font-extrabold text-amber-300">{formatCurrency(liveCountedCash)}</span>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
+                        <span className="text-xs font-bold text-slate-300">Canlı Kasa Farkı:</span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-base font-black ${liveDiff === 0 ? 'text-emerald-400' : liveDiff > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
+                            {liveDiff > 0 ? `+${formatCurrency(liveDiff)}` : formatCurrency(liveDiff)}
+                          </span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            liveDiff === 0
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : liveDiff > 0
+                              ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                              : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                          }`}>
+                            {liveDiff === 0 ? 'DENK KASA' : liveDiff > 0 ? 'FAZLA' : 'EKSİK'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SAYIN KASA NAKİT INPUT */}
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="text-xs font-bold text-amber-400 uppercase">Sayın Kasa Nakit Tutarı (₺)</label>
+                        <span className="text-[10px] text-slate-400">Klavyeden veya Butonlarla Yazabilirsiniz</span>
+                      </div>
+
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        autoFocus
+                        value={closingCashInput}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(',', '.');
+                          if (/^[0-9.]*$/.test(val)) setClosingCashInput(val);
+                        }}
+                        placeholder="Kasada fiziki sayılan tutarı yazın..."
+                        className="w-full bg-slate-950 border-2 border-amber-500/80 rounded-xl px-4 py-3 text-2xl font-black text-amber-300 focus:border-amber-400 focus:outline-none text-center shadow-inner tracking-wider"
+                      />
+
+                      {/* DYNAMIC QUICK PRESET CHIPS */}
+                      <div className="grid grid-cols-6 gap-1 mt-2">
+                        {presets.map((p, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => setClosingCashInput(p.val)}
+                            className="py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer truncate px-1"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                        <button
+                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString())}
+                          className="py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
+                        >
+                          +500 ₺
+                        </button>
+                        <button
+                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString())}
+                          className="py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
+                        >
+                          +1.000 ₺
+                        </button>
+                      </div>
+
+                      {/* TOUCH NUMPAD GRID */}
+                      <div className="grid grid-cols-4 gap-1.5 mt-3 bg-slate-950 p-2.5 rounded-2xl border border-slate-800">
+                        {['7', '8', '9', '+500'].map((btn) => (
+                          <button
+                            key={btn}
+                            onClick={() => {
+                              if (btn === '+500') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString());
+                              else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
+                            }}
+                            className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
+                          >
+                            {btn === '+500' ? '+500 ₺' : btn}
+                          </button>
+                        ))}
+
+                        {['4', '5', '6', '+1000'].map((btn) => (
+                          <button
+                            key={btn}
+                            onClick={() => {
+                              if (btn === '+1000') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString());
+                              else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
+                            }}
+                            className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
+                          >
+                            {btn === '+1000' ? '+1000 ₺' : btn}
+                          </button>
+                        ))}
+
+                        {['1', '2', '3', '00'].map((btn) => (
+                          <button
+                            key={btn}
+                            onClick={() => setClosingCashInput((prev) => sanitizeTypingInput(prev, btn))}
+                            className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
+                          >
+                            {btn}
+                          </button>
+                        ))}
+
+                        {['.', '0', '⌫', 'C'].map((btn) => (
+                          <button
+                            key={btn}
+                            onClick={() => setClosingCashInput((prev) => sanitizeTypingInput(prev, btn))}
+                            className={`py-2 text-sm font-extrabold rounded-xl border active:scale-95 transition-all cursor-pointer ${
+                              btn === 'C'
+                                ? 'bg-rose-900/40 hover:bg-rose-800/60 text-rose-300 border-rose-800/60'
+                                : btn === '⌫'
+                                ? 'bg-amber-900/40 hover:bg-amber-800/60 text-amber-300 border-amber-800/60'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-800'
+                            }`}
+                          >
+                            {btn}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* MANAGER OVERRIDE THRESHOLD WARNING & INPUTS */}
+                    {requiresManagerOverride && (
+                      <div className="bg-rose-950/60 border border-rose-800 rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-rose-300 text-xs font-bold">
+                          <AlertTriangle className="w-5 h-5 text-rose-400 animate-bounce" />
+                          <span>Kasa Farkı ({formatCurrency(absLiveDiff)}) 250,00 ₺ Eşiğini Aştı — YÖNETİCİ ONAYI GEREKLİDİR</span>
+                        </div>
+
+                        <div className="space-y-2 text-xs">
+                          <div>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">Yönetici E-Posta</label>
+                            <input
+                              type="email"
+                              value={managerEmailInput}
+                              onChange={(e) => setManagerEmailInput(e.target.value)}
+                              className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">Yönetici Şifresi / PIN</label>
+                            <input
+                              type="password"
+                              value={managerPasswordInput}
+                              onChange={(e) => setManagerPasswordInput(e.target.value)}
+                              placeholder="Yönetici şifresi (örn: manager123)..."
+                              className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-[10px] font-bold text-rose-400 uppercase">Onay Açıklaması / Sebep (Zorunlu)</label>
+                            <input
+                              type="text"
+                              value={managerReasonInput}
+                              onChange={(e) => setManagerReasonInput(e.target.value)}
+                              placeholder="Kasa farkının sebebi ve onay açıklaması..."
+                              className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold text-xs"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      onClick={handleCloseSession}
+                      className="w-full py-3.5 bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-rose-600/30 cursor-pointer transition-all"
+                    >
+                      Oturumu Kapat ve Mutabakat Yap
+                    </button>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: RECEIPT PREVIEW / PRINT MODAL */}
+      <ReceiptPreviewModal
+        isOpen={showReceiptModal}
+        saleData={completedSaleData}
+        onClose={() => setShowReceiptModal(false)}
+        onPrint={handlePrintReceipt}
+      />
+
+      {/* MODAL 5.1: SESSION CLOSURE & RECONCILIATION SUMMARY MODAL */}
+      <SessionClosureModal
+        isOpen={showClosureModal}
+        closureData={closureData}
+        onClose={() => setShowClosureModal(false)}
+      />
+
+      {/* MODAL 6: RETURN MODAL */}
+      {showReturnModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-sky-400" /> SATIŞ İADE MODÜLÜ
+              </h3>
+              <button onClick={() => setShowReturnModal(false)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={returnSaleNumber}
+                onChange={(e) => setReturnSaleNumber(e.target.value)}
+                placeholder="Satış Numarası Girin (örn: SAL-20260817-000001)..."
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:border-sky-500 focus:outline-none font-bold"
+              />
+              <button
+                onClick={handleSearchSaleToReturn}
+                className="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl"
+              >
+                Satış Bul
+              </button>
+            </div>
+
+            {foundSaleToReturn && (
+              <div className="flex-1 overflow-y-auto space-y-3 pt-2">
+                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs text-slate-300 flex justify-between">
+                  <span>Satış: <strong className="text-white">{foundSaleToReturn.saleNumber}</strong></span>
+                  <span>Tarih: <strong className="text-white">{new Date(foundSaleToReturn.createdAt).toLocaleDateString('tr-TR')}</strong></span>
+                  <span>Tutar: <strong className="text-emerald-400">{Number(foundSaleToReturn.finalAmount).toFixed(2)} ₺</strong></span>
+                </div>
+
+                <div className="space-y-2">
+                  {foundSaleToReturn.items.map((item: any) => (
+                    <div key={item.id} className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-white">{item.productNameSnapshot}</div>
+                        <div className="text-slate-400">Satılan: {item.quantity} Adet • Birim: {Number(item.unitPrice).toFixed(2)} ₺</div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <label className="flex items-center gap-1 text-slate-400 font-bold">
+                          <input
+                            type="checkbox"
+                            checked={returnItemsSelection[item.id]?.isDamaged || false}
+                            onChange={(e) =>
+                              setReturnItemsSelection((prev) => ({
+                                ...prev,
+                                [item.id]: { ...prev[item.id], isDamaged: e.target.checked },
+                              }))
+                            }
+                            className="rounded bg-slate-800"
+                          />
+                          Hasarlı (Karantinaya)
+                        </label>
+
+                        <div className="flex items-center gap-1">
+                          <span className="text-slate-400 font-bold">İade Adedi:</span>
+                          <input
+                            type="number"
+                            min="0"
+                            max={item.quantity}
+                            value={returnItemsSelection[item.id]?.qty || 0}
+                            onChange={(e) =>
+                              setReturnItemsSelection((prev) => ({
+                                ...prev,
+                                [item.id]: { ...prev[item.id], qty: parseInt(e.target.value, 10) || 0 },
+                              }))
+                            }
+                            className="w-16 bg-slate-900 border border-slate-700 text-center text-white font-bold rounded-lg py-1"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  disabled={isProcessingReturn}
+                  onClick={handleSubmitReturn}
+                  className="w-full py-3 bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2"
+                >
+                  {isProcessingReturn && <RefreshCw className="w-4 h-4 animate-spin" />}
+                  İadeyi Tamamla ve Stok Artır
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
