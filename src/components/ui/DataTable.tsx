@@ -49,6 +49,8 @@ export interface DataTableProps<T> {
   exportFileName?: string;
   mobileCardRenderer?: (item: T) => React.ReactNode;
   extraFilters?: React.ReactNode;
+  /** Runs on a click anywhere in the row except on a control inside it. */
+  onRowClick?: (item: T) => void;
 }
 
 function DataTableInner<T extends Record<string, any>>({
@@ -70,6 +72,7 @@ function DataTableInner<T extends Record<string, any>>({
   exportFileName = 'export-data',
   mobileCardRenderer,
   extraFilters,
+  onRowClick,
 }: DataTableProps<T>) {
   const router = useRouter();
   const pathname = usePathname();
@@ -350,8 +353,15 @@ function DataTableInner<T extends Record<string, any>>({
                 return (
                   <tr
                     key={id}
+                    onClick={
+                      onRowClick &&
+                      ((e) => {
+                        if (!(e.target as HTMLElement).closest('button, input, select, a, label')) onRowClick(item);
+                      })
+                    }
                     className={clsx(
                       'hover:bg-slate-50/80 transition-colors',
+                      onRowClick && 'cursor-pointer',
                       isSelected && 'bg-slate-50/90 font-semibold'
                     )}
                   >

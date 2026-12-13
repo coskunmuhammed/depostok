@@ -62,10 +62,15 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 | Tarih | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- |
-| 13 Aralık 2026 | Fatura uyuşmazlığını çözme akışı (farkı gösterme, gerekçeli onay ya da ret, ayrı onay yetkisi, yanlış faturayı düzeltme) için önce plan hazırlanır. | Uyuşmazlık bugün elle çözülemiyor. | Henüz yok (plan onay bekliyor) |
+| 13 Aralık 2026 | Fatura uyuşmazlığını çözme akışı (farkı gösterme, gerekçeli onay ya da ret, ayrı onay yetkisi, yanlış faturayı düzeltme) için önce plan hazırlanır. | Uyuşmazlık bugün elle çözülemiyor. | Uygulandı (plan 14 Aralık 2026'da onaylandı) |
 | 13 Aralık 2026 | Fatura eşleştirme, KDV ve toplam denetiminde saklanan satır tutarlarını kullanır; birim fiyattan yeniden hesaplamaz. | Kuruşun altında birim fiyatlı doğru faturalar yanlış KDV alarmı vermesin; her fiyat girilebilsin. | Uygulandı |
 | 14 Aralık 2026 | Fatura kayıt sihirbazının kalemlerinde satır iskontosu (₺) alanı olur. Alan siparişteki satır iskontosunu getirir; mal kabul siparişin bir kısmını kapsıyorsa kabul edilen miktara düşen payını yazar. Kullanıcı faturada yazan iskontoya göre değiştirebilir. | İskontolu siparişin ekrandan girilen faturası, iskonto alanı olmadığı için hep fiyat farkı veriyordu. Onaylanan çözüm planında yanlış faturayı düzeltme ekranı da bu alanı kullanır. | Uygulandı |
 | 14 Aralık 2026 | Fatura kayıt sihirbazında satır iskontosu sürekli açık bir kutu olmaz; satırda **İskonto ekle** düğmesi durur, basınca kutu açılır. Siparişten iskonto gelen satırda kutu baştan açıktır. | İskonto her satırda boş bir kutu olarak durmasın, gerektiğinde girilsin. Siparişten gelen iskonto gizlenip kaybolmasın diye o satırda kutu açık kalır. | Uygulandı |
+| 14 Aralık 2026 | Çözüm akışı üç parçada yapılır: farkı kalem kalem gösterme, gerekçeli onay ya da ret, yanlış faturayı düzeltme ya da iptal. Onay ve ret parçası ayrıca bağımsız incelemeden geçer. | Sunulan plan onaylandı. Onay parçası yeni bir yetki ve veritabanı koruması ekliyor; hatanın bedeli yüksek. | Sürüyor (farkı gösterme: Faturalar ekranında faturaya tıklayınca açılan panel) |
+| 14 Aralık 2026 | Fatura farkını Yönetici ve Müdür onaylayıp reddedebilir. | Fark Yönetici'yi beklemeden kapanır. Bedeli onaylayan kişi sayısının artması. | Henüz yok |
+| 14 Aralık 2026 | Faturayı giren kişi kendi faturasının farkını onaylayabilir; girenin ve onaylayanın adı kayda geçer. | Tek Yönetici'li dönemde fark takılmaz. Bedeli dört göz kuralından vazgeçilmesi. | Henüz yok |
+| 14 Aralık 2026 | Gerekçe hem onayda hem retde zorunludur. | Soru boş bırakıldı; sunulan varsayılan geçerli oldu. | Henüz yok |
+| 14 Aralık 2026 | Tedarikçi düzeltme gönderirse yeni fatura girilir ve reddedilen faturanın yerine geçer; ayrı fark faturası girişi yapılmaz. | Plan üç parçayla biter. Bedeli: fiyat farkı faturası gelirse ana fark gerekçeyle onaylanır. | Henüz yok |
 
 ## Roller ve yetkiler
 
@@ -78,7 +83,6 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 Bunlar henüz karara bağlanmadı:
 
-- Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
 - Canlı ortam için alan adı.
 - Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı; VKN'li (işletme) alıcının faturalı satıştan iadesinde alıcının iade faturasını kaydetmenin yeterli olup olmadığı ve gider pusulası düzenlenip düzenlenmeyeceği; satış yazılımının ödeme kaydedici cihaza bağlanma zorunluluğunun (VUK 483) bu mağazaya nasıl uygulanacağı; sadakat puanıyla ödemenin fişte ödeme mi indirim mi sayılacağı.
 - Pilot için mağazadan gelecekler: ürün listesi (barkod, beden, renk, fiyat), personel ve görevleri, donanım ve pilot günü.
