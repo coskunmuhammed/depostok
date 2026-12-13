@@ -6,9 +6,18 @@ import { FormField } from '@/components/ui/Tabs';
 import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
 import { ErrorBanner, fieldClass } from './wizard';
 
-// What the store is short of and the main warehouse cannot cover by transfer.
-const shortfall = (s: ReplenishmentSuggestion) =>
-  Math.max(0, s.targetStock - s.storeAvailableStock - s.incomingTransfers - s.warehouseAvailableStock);
+const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
+
+// Units ordered from suppliers that have not arrived yet, per variant.
+function openOrderQuantities(orders: any[]) {
+  const totals: Record<string, number> = {};
+  for (const order of orders.filter((o) => OPEN_ORDER_STATUSES.includes(o.status))) {
+    for (const item of order.items) {
+      totals[item.variantId] = (totals[item.variantId] ?? 0) + Math.max(0, item.orderedQuantity - item.receivedQuantity);
+    }
+  }
+  return totals;
+}
 
 export function ReplenishmentOrderForm({
   suggestions,
@@ -22,21 +31,45 @@ export function ReplenishmentOrderForm({
   const [variants, setVariants] = useState<VariantOption[]>([]);
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
-  const [quantities, setQuantities] = useState<Record<string, number>>(() =>
-    Object.fromEntries(suggestions.map((s) => [s.variantId, shortfall(s)]))
-  );
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [onOrder, setOnOrder] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    Promise.all([apiRequest<any[]>('/api/supplier'), apiRequest<any[]>('/api/warehouse'), fetchVariantOptions()])
-      .then(([s, w, v]) => {
+    Promise.all([
+      apiRequest<any[]>('/api/supplier'),
+      apiRequest<any[]>('/api/warehouse'),
+      fetchVariantOptions(),
+      apiRequest<any[]>('/api/v1/purchase-orders'),
+    ])
+      .then(([s, w, v, orders]) => {
+        const open = openOrderQuantities(orders);
+        setOnOrder(open);
+        // What the store is short of after open orders and what the main warehouse can transfer.
+        setQuantities(
+          Object.fromEntries(
+            suggestions.map((x) => [
+              x.variantId,
+              Math.max(
+                0,
+                x.targetStock -
+                  x.storeAvailableStock -
+                  x.incomingTransfers -
+                  x.warehouseAvailableStock -
+                  (open[x.variantId] ?? 0)
+              ),
+            ])
+          )
+        );
         setSuppliers(s);
         setWarehouses(w);
         setVariants(v);
         setWarehouseId(w.find((x) => x.type === 'MAIN_WAREHOUSE')?.id ?? '');
       })
       .catch((e) => setError(e.message));
+    // Defaults are computed once, so a parent re-render cannot overwrite typed quantities.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submit = async () => {
@@ -92,20 +125,21 @@ export function ReplenishmentOrderForm({
         </select>
       </FormField>
       <p className="text-slate-500">
-        Miktar, mağaza hedefinden mağazadaki, yoldaki ve ana depodaki stok düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
+        Miktar, mağaza hedefinden mağazadaki, yoldaki, ana depodaki ve açık siparişteki adetler düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
       </p>
       {suggestions.map((s) => (
         <label key={s.variantId} className="flex items-center justify-between gap-3">
           <span>
             <span className="font-bold text-slate-900">{s.productName}</span> ({s.color} - {s.size})
             <span className="block text-slate-500">
-              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}, yolda {s.incomingTransfers}
+              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}, yolda {s.incomingTransfers}, açık sipariş {onOrder?.[s.variantId] ?? '…'}
             </span>
           </span>
           <input
             type="number"
             min={0}
             aria-label={`Sipariş Miktarı: ${s.variantSku}`}
+            disabled={!onOrder}
             value={quantities[s.variantId] ?? 0}
             onChange={(e) => setQuantities({ ...quantities, [s.variantId]: Math.max(0, parseInt(e.target.value) || 0) })}
             className="w-24 border border-slate-300 rounded-lg p-2 font-bold text-slate-900"
@@ -115,7 +149,7 @@ export function ReplenishmentOrderForm({
       <div className="flex justify-end pt-3 border-t border-slate-200">
         <button
           type="button"
-          disabled={submitting}
+          disabled={submitting || !onOrder}
           onClick={submit}
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg disabled:opacity-50"
         >

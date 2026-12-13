@@ -69,6 +69,25 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const validated = createReceiptSchema.parse(body);
 
+    // Completion refuses an over-receipt without this permission, and a draft can be neither edited nor
+    // cancelled while it holds the delivery note number, so such a draft must not be created at all.
+    if (validated.purchaseOrderId && !auth.permissions.includes(PERMISSIONS.PURCHASE_OVER_RECEIVE)) {
+      const orderItems = await prisma.purchaseOrderItem.findMany({
+        where: { purchaseOrderId: validated.purchaseOrderId, purchaseOrder: { tenantId: auth.tenantId } },
+      });
+      for (const orderItem of orderItems) {
+        const receiving = validated.items
+          .filter((i) => i.purchaseOrderItemId === orderItem.id)
+          .reduce((sum, i) => sum + i.acceptedQuantity + (i.damagedAcceptedQuantity ?? 0), 0);
+        const remaining = orderItem.orderedQuantity - orderItem.receivedQuantity;
+        if (receiving > 0 && receiving > remaining) {
+          throw new Error(
+            `Fazla teslimat engellendi: Ürün sipariş kalanı (${remaining}) < Kabul Edilen (${receiving}). Fazla kabul için 'PURCHASE_OVER_RECEIVE' yetkisi gereklidir.`
+          );
+        }
+      }
+    }
+
     const receipt = await createGoodsReceipt(auth.tenantId, auth.userId, validated);
     return NextResponse.json({ success: true, data: receipt }, { status: 201 });
   } catch (error: any) {

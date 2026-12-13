@@ -19,7 +19,8 @@ async function fixtures(api: APIRequestContext) {
   const variant = product.variants.find((v: any) => v.variantSku === SKU);
   const locations = await data(await api.get(`/api/location?warehouseId=${warehouse.id}`));
   const location = locations.find((l: any) => l.code === 'A-01-01-01');
-  return { supplier, warehouse, variant, location };
+  const store = warehouses.find((w: any) => w.code === 'DEPO-STORE');
+  return { supplier, warehouse, store, variant, location };
 }
 
 async function stockOnShelf(api: APIRequestContext, locationId: string) {
@@ -207,6 +208,10 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
   const line = orders[0].items.find((i: any) => i.variantId === variant.id);
   expect(line.orderedQuantity).toBe(20);
   expect(Number(line.unitCost)).toBe(150);
+
+  // The 20 units are now on order, so the same suggestion proposes nothing more.
+  await page.getByRole('button', { name: 'Satın Alma Siparişi Oluştur' }).click();
+  await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('0');
 });
 
 test('replenishment suggestion becomes a draft transfer between real warehouses', async ({ page }) => {
@@ -227,6 +232,7 @@ test('replenishment suggestion becomes a draft transfer between real warehouses'
   const line = movements[0].items.find((i: any) => i.variantId === variant.id);
   expect(line.quantity).toBe(10);
   expect(movements[0].sourceWarehouseId).toBe(f.warehouse.id);
+  expect(movements[0].targetWarehouseId).toBe(f.store.id);
 });
 
 test('purchasing lists stay empty when the API has no records', async ({ page }) => {
