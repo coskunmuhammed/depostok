@@ -17,7 +17,11 @@ async function tenantId() {
   return (await prisma.tenant.findUniqueOrThrow({ where: { code: 'DIDIM-001' } })).id;
 }
 
-/** A warehouse of its own, so a test's count and transfer see only the stock it put there. */
+/**
+ * A warehouse of its own, so a test's count and transfer see only the stock it put there.
+ * `name` must sort after the seeded "Didim Ana Depo": the replenishment page takes the first main
+ * warehouse by name as its transfer source, and purchasing.spec.ts expects that source to be the seeded one.
+ */
 async function makeWarehouse(name: string, shelves: string[]) {
   const tenant = await tenantId();
   const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
@@ -257,8 +261,8 @@ test('mobile drafts: sending and deleting a draft changes it on the server', asy
 
 // Intent: the panel is in Turkish, so the dashboard names recent stock movements by their Turkish type.
 test('dashboard: recent stock movements are named in Turkish', async ({ page, request }) => {
-  const warehouse = await makeWarehouse('AKIS', ['A-01-01-01']);
-  await makeStock(request, 'AKIS', warehouse.locations[0].id, 4);
+  const warehouse = await makeWarehouse('PANO', ['A-01-01-01']);
+  await makeStock(request, 'PANO', warehouse.locations[0].id, 4);
 
   await page.goto('/');
   await expect(page.getByText('Stok Hareketi: Manuel Artış').first()).toBeVisible();
@@ -267,7 +271,7 @@ test('dashboard: recent stock movements are named in Turkish', async ({ page, re
 
 // Intent: the panel is in Turkish, so the product card names its recorded actions in Turkish.
 test('products: the audit tab names recorded actions in Turkish', async ({ page, request }) => {
-  const stock = await makeStock(request, 'DNTM', (await makeWarehouse('DENETIM', ['D-01-01-01'])).locations[0].id, 2);
+  const stock = await makeStock(request, 'DNTM', (await makeWarehouse('KAYIT', ['D-01-01-01'])).locations[0].id, 2);
 
   await page.goto('/products');
   await search(page, stock.name);
