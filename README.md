@@ -12,7 +12,6 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 
 - ÖKC (yazar kasa) ve e-Arşiv bağlantısı
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
-- Stok öneri motorunun uygulama içi bildirimleri
 - Fatura uyuşmazlığını onaylama ya da reddetme akışı
 - Kasada nakit giriş-çıkışı, gün sonu (Z) raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
 
@@ -76,6 +75,17 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 | `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
+
+## Akıllı stok uyarıları
+
+Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında (stok ekranı açıldığında) hesaplanır. Aynı çağrı bildirimleri de yazar; arka planda çalışan bir zamanlayıcı yoktur.
+
+- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde veya altındaysa.
+- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama açık satın alma siparişiyle toplamı yeniden sipariş noktasında veya altındaysa. Nokta, günlük ortalama çıkış × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
+- **Çıkış hızı:** son 30 günün satış, tedarikçi iadesi ve imha hareketleri. Depodan mağazaya taşıma sayılmaz.
+- **Bildirim:** uyarı sürdüğü sürece varyant ve uyarı türü başına bir kez yazılır. Stok düzeldikten sonraki ilk hesaplamada anahtar boşaltılır ve yeni düşüş yeniden bildirilir.
+
+Bu davranışlardaki seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KARARLAR.md) dosyasındadır.
 
 ## Yetki ve satır düzeyi güvenlik
 

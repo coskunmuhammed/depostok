@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 export interface CreateNotificationParams {
@@ -17,35 +18,47 @@ export interface CreateNotificationParams {
 export async function createNotification(params: CreateNotificationParams) {
   const { tenantId, deduplicationKey } = params;
 
-  if (deduplicationKey) {
-    const existing = await prisma.notification.findUnique({
-      where: {
-        tenantId_deduplicationKey: {
-          tenantId,
-          deduplicationKey,
-        },
-      },
-    });
-    if (existing) {
-      return existing; // Return existing notification without duplicating
-    }
+  const findExisting = () =>
+    deduplicationKey
+      ? prisma.notification.findUnique({
+          where: {
+            tenantId_deduplicationKey: {
+              tenantId,
+              deduplicationKey,
+            },
+          },
+        })
+      : null;
+
+  const existing = await findExisting();
+  if (existing) {
+    return existing; // Return existing notification without duplicating
   }
 
-  return prisma.notification.create({
-    data: {
-      tenantId: params.tenantId,
-      userId: params.userId,
-      roleId: params.roleId,
-      type: params.type,
-      severity: params.severity || 'INFO',
-      title: params.title,
-      message: params.message,
-      entityType: params.entityType,
-      entityId: params.entityId,
-      deduplicationKey: params.deduplicationKey,
-      metadata: params.metadata || undefined,
-    },
-  });
+  try {
+    return await prisma.notification.create({
+      data: {
+        tenantId: params.tenantId,
+        userId: params.userId,
+        roleId: params.roleId,
+        type: params.type,
+        severity: params.severity || 'INFO',
+        title: params.title,
+        message: params.message,
+        entityType: params.entityType,
+        entityId: params.entityId,
+        deduplicationKey: params.deduplicationKey,
+        metadata: params.metadata || undefined,
+      },
+    });
+  } catch (error) {
+    // Another request can insert the same key between the lookup and this insert.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const winner = await findExisting();
+      if (winner) return winner;
+    }
+    throw error;
+  }
 }
 
 export async function getNotifications(tenantId: string, userId?: string, isRead?: boolean, limit = 50) {

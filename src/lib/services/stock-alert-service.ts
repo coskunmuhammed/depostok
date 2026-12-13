@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { createNotification } from '@/lib/services/notification-service';
 
 export interface SmartAlertItem {
   variantId: string;
@@ -48,7 +49,8 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
       variant: { product: { isDeleted: false } },
       movement: {
         createdAt: { gte: windowStartDate },
-        type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DEPO_TO_MAGAZA', 'DISPOSAL'] },
+        // No DEPO_TO_MAGAZA: stock moved to a shop is still ours, and its sale would count it a second time.
+        type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DISPOSAL'] },
       },
     },
     _sum: { quantity: true },
@@ -103,6 +105,26 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
         alertType: 'CRITICAL_STOCK',
         explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre ${daysText} tükenecek. Yeniden sipariş önerisi: ${recommendedOrderQuantity} adet.`,
       });
+    } else if (sellableQuantity + openPoQuantity <= reorderPoint) {
+      // Open orders count here so that a variant already ordered in sufficient quantity stays quiet.
+      // Ordering up to one week of sales above the point, so that following the advice ends the alert.
+      // Multiplied before dividing: a rounded daily average would push Math.ceil one unit too high.
+      const weekOfSales = Math.ceil((totalOutflow * supplierLeadTimeDays) / daysWindow);
+      const reorderQuantity = reorderPoint + weekOfSales - sellableQuantity - openPoQuantity;
+      alerts.push({
+        variantId: variant.id,
+        productName: variant.product.name,
+        variantSku: variant.variantSku,
+        barcode,
+        sellableQuantity,
+        openPoQuantity,
+        averageDailyOutflow: Number(averageDailyOutflow.toFixed(2)),
+        daysUntilStockout,
+        reorderPoint,
+        recommendedOrderQuantity: reorderQuantity,
+        alertType: 'REORDER_RECOMMENDED',
+        explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre eldeki ve siparişteki toplam ${sellableQuantity + openPoQuantity} adet, yeniden sipariş noktasında veya altında (${reorderPoint} adet). Yeniden sipariş önerisi: ${reorderQuantity} adet.`,
+      });
     } else if (totalOutflow === 0 && sellableQuantity > 10) {
       alerts.push({
         variantId: variant.id,
@@ -121,5 +143,46 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
     }
   }
 
+  await notifyStockAlerts(tenantId, alerts);
+
   return alerts;
+}
+
+// One notification per variant and alert type for as long as the alert lasts. Once a variant leaves the
+// alert, its old notification gives up the key, so the next drop is announced again.
+async function notifyStockAlerts(tenantId: string, alerts: SmartAlertItem[]) {
+  const pending = alerts
+    .filter((a) => a.alertType === 'CRITICAL_STOCK' || a.alertType === 'REORDER_RECOMMENDED')
+    .map((alert) => ({ alert, deduplicationKey: `SMART_STOCK_${alert.alertType}_${alert.variantId}` }));
+  const keys = pending.map((p) => p.deduplicationKey);
+  await prisma.notification.updateMany({
+    where: { tenantId, deduplicationKey: { startsWith: 'SMART_STOCK_', notIn: keys } },
+    data: { deduplicationKey: null },
+  });
+  if (pending.length === 0) return;
+
+  // This runs on every stock screen load, so already announced variants are skipped with one query.
+  const existing = await prisma.notification.findMany({
+    where: { tenantId, deduplicationKey: { in: keys } },
+    select: { deduplicationKey: true },
+  });
+  const announced = new Set(existing.map((n) => n.deduplicationKey));
+
+  for (const { alert, deduplicationKey } of pending) {
+    if (announced.has(deduplicationKey)) continue;
+    const outOfStock = alert.sellableQuantity <= 0;
+    await createNotification({
+      tenantId,
+      type: alert.alertType,
+      severity: outOfStock ? 'CRITICAL' : 'WARNING',
+      title:
+        alert.alertType === 'REORDER_RECOMMENDED'
+          ? 'YENİDEN SİPARİŞ ÖNERİSİ'
+          : outOfStock ? 'STOK TÜKENDİ' : 'DÜŞÜK STOK UYARISI',
+      message: `${alert.productName} (${alert.variantSku}): ${alert.explanation}`,
+      entityType: 'ProductVariant',
+      entityId: alert.variantId,
+      deduplicationKey,
+    });
+  }
 }
