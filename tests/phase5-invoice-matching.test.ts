@@ -208,5 +208,122 @@ describe('Phase 5 Three-Way Invoice Matching Integration Test Suite', () => {
 
     const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
     expect(result.invoice.status).toBe(InvoiceStatus.PRICE_MISMATCH);
+    // VAT at the agreed 20% on the invoiced 2200.00 base is what the invoice charges, so the price
+    // difference is not also a VAT difference; the bill is 2640.00 against the expected 2160.00.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('480.00');
+  });
+
+  async function approvedOrder(items: Array<{ variantId: string; orderedQuantity: number; unitCost: number; vatRate: number; discountAmount?: number }>) {
+    const po = await createPurchaseOrder(tenantId, userId, { supplierId, warehouseId, items });
+    await approvePurchaseOrder(tenantId, userId, po.id);
+    return po;
+  }
+
+  // Tests 3-6 cover a defect: matching never read VAT or line totals, so an invoice charging the wrong
+  // VAT was MATCHED and its snapshot recorded vatDifference and totalDifference as 0.
+  it('3. Should detect TAX_MISMATCH and record the real VAT and total differences when the invoice charges a different VAT rate', async () => {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20 }]);
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MISMATCH-TAX-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 10, unitPrice: 180.0, vatRate: 10 }],
+    });
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.TAX_MISMATCH);
+    // 180.00 VAT charged against 360.00 at the agreed 20%; 1980.00 billed against 2160.00.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('-180.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('-180.00');
+  });
+
+  it('4. Should report MULTIPLE_MISMATCH when both the VAT rate and the unit price differ', async () => {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20 }]);
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MISMATCH-TAX-PRICE-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 10, unitPrice: 200.0, vatRate: 10 }],
+    });
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.MULTIPLE_MISMATCH);
+    // 200.00 VAT charged against 400.00 at 20% on the invoiced 2000.00 base; 2200.00 billed against 2160.00.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('-200.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('40.00');
+  });
+
+  it('5. Should keep a correct multi-line invoice MATCHED with zero differences despite cent rounding', async () => {
+    const { productId } = await superuserPrisma.productVariant.findUniqueOrThrow({ where: { id: variantId } });
+    const extraVariants = [];
+    for (const size of ['30', '34', '36']) {
+      extraVariants.push(
+        await superuserPrisma.productVariant.create({
+          data: {
+            tenantId,
+            productId,
+            variantSku: `PNT-JEAN-${size}-BLU-${Date.now()}`,
+            size,
+            color: 'Mavi',
+            costPrice: 180.0,
+            salePrice: 399.9,
+          },
+        })
+      );
+    }
+    // Each line's VAT has a third decimal that storage rounds away (46.634, 4.494, 5.434, 7.984): the stored
+    // lines add up to 64.53 while the invoice header holds 64.55.
+    const lines = [
+      { variantId, quantity: 7, price: 33.31, vatRate: 20 },
+      { variantId: extraVariants[0].id, quantity: 3, price: 14.98, vatRate: 10 },
+      { variantId: extraVariants[1].id, quantity: 11, price: 2.47, vatRate: 20 },
+      { variantId: extraVariants[2].id, quantity: 4, price: 9.98, vatRate: 20 },
+    ];
+    const po = await approvedOrder(
+      lines.map((l) => ({ variantId: l.variantId, orderedQuantity: l.quantity, unitCost: l.price, vatRate: l.vatRate }))
+    );
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MATCH-ROUNDING-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: lines.map((l, i) => ({
+        purchaseOrderItemId: po.items[i].id,
+        variantId: l.variantId,
+        invoicedQuantity: l.quantity,
+        unitPrice: l.price,
+        vatRate: l.vatRate,
+      })),
+    });
+    expect(invoice.vatAmount.toFixed(2)).toBe('64.55');
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.MATCHED);
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('0.00');
+  });
+
+  it('6. Should report PRICE_MISMATCH when the invoice drops the discount agreed on the order', async () => {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20, discountAmount: 100 }]);
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MISMATCH-DISCOUNT-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 10, unitPrice: 180.0, vatRate: 20 }],
+    });
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.PRICE_MISMATCH);
+    // 2160.00 billed against (1800.00 - 100.00) * 1.20 = 2040.00.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('120.00');
   });
 });

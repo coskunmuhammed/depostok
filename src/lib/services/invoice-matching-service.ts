@@ -40,6 +40,11 @@ export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
   vatAmountTolerance: 0.01,
 };
 
+// Rounds the way PostgreSQL stores a value into a DECIMAL(12,2) column: to cents, ties away from zero.
+function toCents(value: Prisma.Decimal): Prisma.Decimal {
+  return value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
+
 export async function createInvoiceRecord(
   tenantId: string,
   userId: string,
@@ -139,7 +144,7 @@ export async function matchSupplierInvoice(
         items: {
           include: {
             purchaseOrderItem: true,
-            goodsReceiptItem: true,
+            goodsReceiptItem: { include: { purchaseOrderItem: true } },
           },
         },
         purchaseOrder: {
@@ -157,12 +162,12 @@ export async function matchSupplierInvoice(
 
     let hasQtyMismatch = false;
     let hasPriceMismatch = false;
-    const hasTaxMismatch = false;
+    let hasTaxMismatch = false;
 
     let totalQtyDiff = 0;
     let totalPriceDiff = new Prisma.Decimal(0);
-    const totalVatDiff = new Prisma.Decimal(0);
-    const totalTotalDiff = new Prisma.Decimal(0);
+    let expectedVatSum = new Prisma.Decimal(0);
+    let expectedTotalSum = new Prisma.Decimal(0);
 
     const itemAnalysis: Array<{
       variantId: string;
@@ -172,6 +177,12 @@ export async function matchSupplierInvoice(
       invoicedPrice: number;
       expectedPrice: number;
       priceDiff: number;
+      invoicedVatRate: number;
+      expectedVatRate: number;
+      vatDiff: number;
+      invoicedLineTotal: number;
+      expectedLineTotal: number;
+      lineTotalDiff: number;
     }> = [];
 
     for (const invItem of invoice.items) {
@@ -186,11 +197,20 @@ export async function matchSupplierInvoice(
         : invItem.invoicedQuantity;
 
       // Expected Price: from PO item or GoodsReceiptItem snapshot
-      const expectedPrice = poItem
-        ? Number(poItem.unitCost)
+      const expectedUnitPrice = poItem
+        ? poItem.unitCost
         : grItem
-        ? Number(grItem.unitCostSnapshot)
-        : Number(invItem.unitPrice);
+        ? grItem.unitCostSnapshot
+        : invItem.unitPrice;
+      const expectedPrice = Number(expectedUnitPrice);
+
+      // Only an order line records the agreed VAT rate and discount; a receipt line reaches them through its order line.
+      const orderLine = poItem ?? grItem?.purchaseOrderItem ?? null;
+      const expectedVatRate = orderLine ? orderLine.vatRate : invItem.vatRate;
+      // The order line's discount covers its whole ordered quantity, so it is scaled to the quantity expected on this invoice line.
+      const expectedDiscount = orderLine && orderLine.orderedQuantity > 0
+        ? orderLine.discountAmount.mul(expectedQty).div(orderLine.orderedQuantity)
+        : invItem.discountAmount;
 
       const qtyDiff = invItem.invoicedQuantity - expectedQty;
       const priceDiff = Number(invItem.unitPrice) - expectedPrice;
@@ -203,8 +223,24 @@ export async function matchSupplierInvoice(
         hasPriceMismatch = true;
       }
 
+      // The VAT check applies the agreed rate to the invoice's own taxable base, so a quantity or price
+      // difference is not counted a second time as a VAT difference: only a wrong rate or a miscalculated
+      // VAT amount moves it.
+      const invoicedBase = invItem.unitPrice.mul(invItem.invoicedQuantity).sub(invItem.discountAmount);
+      const expectedVat = invoicedBase.mul(expectedVatRate).div(100);
+      const vatDiff = invItem.vatAmount.sub(toCents(expectedVat));
+      if (vatDiff.abs().greaterThan(policy.vatAmountTolerance)) {
+        hasTaxMismatch = true;
+      }
+
+      const expectedBase = expectedUnitPrice.mul(expectedQty).sub(expectedDiscount);
+      const expectedLineTotal = expectedBase.add(expectedBase.mul(expectedVatRate).div(100));
+      const lineTotalDiff = invItem.lineTotal.sub(toCents(expectedLineTotal));
+
       totalQtyDiff += qtyDiff;
       totalPriceDiff = totalPriceDiff.add(priceDiff);
+      expectedVatSum = expectedVatSum.add(expectedVat);
+      expectedTotalSum = expectedTotalSum.add(expectedLineTotal);
 
       itemAnalysis.push({
         variantId: invItem.variantId,
@@ -214,18 +250,47 @@ export async function matchSupplierInvoice(
         invoicedPrice: Number(invItem.unitPrice),
         expectedPrice,
         priceDiff,
+        invoicedVatRate: Number(invItem.vatRate),
+        expectedVatRate: Number(expectedVatRate),
+        vatDiff: Number(vatDiff),
+        invoicedLineTotal: Number(invItem.lineTotal),
+        expectedLineTotal: Number(toCents(expectedLineTotal)),
+        lineTotalDiff: Number(lineTotalDiff),
       });
     }
 
-    // Determine final InvoiceStatus
-    let status: InvoiceStatus = InvoiceStatus.MATCHED;
-    if (hasQtyMismatch && hasPriceMismatch) {
-      status = InvoiceStatus.MULTIPLE_MISMATCH;
-    } else if (hasQtyMismatch) {
-      status = InvoiceStatus.QUANTITY_MISMATCH;
-    } else if (hasPriceMismatch) {
-      status = InvoiceStatus.PRICE_MISMATCH;
+    // The invoice header is what the supplier bills. Its expected values are summed unrounded and rounded
+    // once, as createInvoiceRecord builds the header, so cents rounded away on single lines do not add up
+    // to a false difference.
+    const vatDifference = invoice.vatAmount.sub(toCents(expectedVatSum));
+    const totalDifference = invoice.totalAmount.sub(toCents(expectedTotalSum));
+
+    if (vatDifference.abs().greaterThan(policy.vatAmountTolerance)) {
+      hasTaxMismatch = true;
     }
+
+    // With quantity and VAT within tolerance, a total still off by more than its tolerance comes from the
+    // net price: a discount that differs from the order, or unit price differences under their own
+    // tolerance that add up over the quantity.
+    if (
+      !hasQtyMismatch &&
+      !hasTaxMismatch &&
+      totalDifference.abs().greaterThan(policy.totalAmountTolerance)
+    ) {
+      hasPriceMismatch = true;
+    }
+
+    const mismatches: InvoiceStatus[] = [];
+    if (hasQtyMismatch) mismatches.push(InvoiceStatus.QUANTITY_MISMATCH);
+    if (hasPriceMismatch) mismatches.push(InvoiceStatus.PRICE_MISMATCH);
+    if (hasTaxMismatch) mismatches.push(InvoiceStatus.TAX_MISMATCH);
+
+    const status: InvoiceStatus =
+      mismatches.length === 0
+        ? InvoiceStatus.MATCHED
+        : mismatches.length === 1
+        ? mismatches[0]
+        : InvoiceStatus.MULTIPLE_MISMATCH;
 
     // Update invoice record status
     const updatedInvoice = await tx.invoiceRecord.update({
@@ -242,8 +307,8 @@ export async function matchSupplierInvoice(
         status,
         quantityDifference: totalQtyDiff,
         priceDifference: totalPriceDiff,
-        vatDifference: totalVatDiff,
-        totalDifference: totalTotalDiff,
+        vatDifference,
+        totalDifference,
         details: JSON.parse(JSON.stringify(itemAnalysis)),
         policySnapshot: JSON.parse(JSON.stringify(policy)),
       },
@@ -254,8 +319,8 @@ export async function matchSupplierInvoice(
         status,
         quantityDifference: totalQtyDiff,
         priceDifference: totalPriceDiff,
-        vatDifference: totalVatDiff,
-        totalDifference: totalTotalDiff,
+        vatDifference,
+        totalDifference,
         details: JSON.parse(JSON.stringify(itemAnalysis)),
         policySnapshot: JSON.parse(JSON.stringify(policy)),
       },
