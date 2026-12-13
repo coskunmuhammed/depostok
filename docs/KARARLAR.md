@@ -71,6 +71,7 @@ Bunlar henüz karara bağlanmadı:
 - ÖKC: gün sonu alınmadan istenen kısmi kart iadesi nasıl ödensin?
 - ÖKC: bir kasanın yazar kasası değişince eski ve yeni cihazın kayıtları nasıl tutulsun?
 - Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
+- Kasaya nakit giriş-çıkışını hangi roller kaydedebilsin?
 - Canlı ortam için alan adı.
 - Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı.
 - Pilot için mağazadan gelecekler: ürün listesi (barkod, beden, renk, fiyat), personel ve görevleri, donanım ve pilot günü.
