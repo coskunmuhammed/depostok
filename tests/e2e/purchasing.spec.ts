@@ -180,8 +180,16 @@ test('supplier return wizard drafts a return that takes stock off the shelf when
   await page.getByLabel('İade Gerekçesi').fill('Dikiş hatası');
   await next(page, 1);
   await page.getByLabel('Stoktan ürün ekle').selectOption(`${f.variant.id}:${f.location.id}`);
+  await page.getByLabel(/^İade Miktarı:/).fill(String(before + 1));
+  await next(page, 1);
+  await page.getByRole('button', { name: 'İade Taslağını Kaydet' }).click();
+  const refusal = page.getByRole('alert').filter({ hasText: 'İade miktarı' });
+  await expect(refusal).toBeVisible();
+  // Going back to correct the quantity must not carry the refusal along.
+  await page.getByRole('button', { name: '← Geri' }).click();
   await page.getByLabel(/^İade Miktarı:/).fill('2');
   await next(page, 1);
+  await expect(refusal).toBeHidden();
   await page.getByRole('button', { name: 'İade Taslağını Kaydet' }).click();
 
   const row = page.getByRole('row').filter({ hasText: f.supplier.company });

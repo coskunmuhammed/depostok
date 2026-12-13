@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { BarcodeInput } from '@/components/ui/ProductAvatar';
 import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
-import { ErrorBanner, WizardFooter, fieldClass } from './wizard';
+import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
 
 interface Line {
   purchaseOrderItemId: string;
@@ -28,7 +28,7 @@ const STEPS: StepItem[] = [
 
 /** `onSaved` closes the wizard; a warning means the draft was kept but stock was not posted. */
 export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) => void }) {
-  const [step, setStep] = useState(1);
+  const { step, goTo, error, setError, setLoadError } = useWizardSteps();
   const [orders, setOrders] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [variants, setVariants] = useState<VariantOption[]>([]);
@@ -40,7 +40,6 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
   const [lines, setLines] = useState<Line[]>([]);
   const [locationId, setLocationId] = useState('');
   const [quarantineId, setQuarantineId] = useState('');
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -52,18 +51,19 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
         setVariants(v);
         setLoaded(true);
       })
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => setLoadError(e.message));
+  }, [setLoadError]);
 
   useEffect(() => {
     setLocations([]);
     setLocationId('');
     setQuarantineId('');
     if (!warehouseId) return;
+    setLoadError('');
     apiRequest<any[]>(`/api/location?warehouseId=${warehouseId}`)
       .then(setLocations)
-      .catch((e) => setError(e.message));
-  }, [warehouseId]);
+      .catch((e) => setLoadError(e.message));
+  }, [warehouseId, setLoadError]);
 
   const selectOrder = (id: string) => {
     const order = orders.find((o) => o.id === id);
@@ -180,7 +180,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
 
   return (
     <div className="space-y-4">
-      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+      <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
       <ErrorBanner message={error} />
 
       {step === 1 && (
@@ -284,7 +284,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
         </div>
       )}
 
-      <WizardFooter step={step} lastStep={6} onStep={setStep} onSubmit={submit} submitLabel="Kesinleştir ve Stoklara Aktar" submitting={submitting} />
+      <WizardFooter step={step} lastStep={6} onStep={goTo} onSubmit={submit} submitLabel="Kesinleştir ve Stoklara Aktar" submitting={submitting} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { apiRequest, postJson, lineTotal } from './api';
-import { ErrorBanner, WizardFooter, fieldClass } from './wizard';
+import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
 
 interface Line {
   goodsReceiptItemId: string;
@@ -27,14 +27,13 @@ const today = () => new Date().toLocaleDateString('en-CA');
 
 /** `onSaved` closes the wizard; a warning means the invoice was saved but not matched. */
 export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void }) {
-  const [step, setStep] = useState(1);
+  const { step, goTo, error, setError, setLoadError } = useWizardSteps();
   const [receipts, setReceipts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [receiptId, setReceiptId] = useState('');
   const [number, setNumber] = useState('');
   const [date, setDate] = useState(today);
   const [lines, setLines] = useState<Line[]>([]);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -45,8 +44,8 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
         setOrders(o);
         setLoaded(true);
       })
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => setLoadError(e.message));
+  }, [setLoadError]);
 
   const receipt = receipts.find((r) => r.id === receiptId);
 
@@ -118,7 +117,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
 
   return (
     <div className="space-y-4">
-      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+      <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
       <ErrorBanner message={error} />
 
       {step === 1 && (
@@ -198,7 +197,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
         </div>
       )}
 
-      <WizardFooter step={step} lastStep={4} onStep={setStep} onSubmit={submit} submitLabel="Kaydet ve Eşleştir" submitting={submitting} />
+      <WizardFooter step={step} lastStep={4} onStep={goTo} onSubmit={submit} submitLabel="Kaydet ve Eşleştir" submitting={submitting} />
     </div>
   );
 }

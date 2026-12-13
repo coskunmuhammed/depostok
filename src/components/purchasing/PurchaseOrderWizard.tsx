@@ -6,7 +6,7 @@ import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs'
 import { BarcodeInput } from '@/components/ui/ProductAvatar';
 import { formatCurrency } from '@/lib/formatters';
 import { apiRequest, postJson, fetchVariantOptions, lineTotal, VariantOption } from './api';
-import { ErrorBanner, WizardFooter, fieldClass } from './wizard';
+import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
 
 interface Line {
   variant: VariantOption;
@@ -26,7 +26,7 @@ const STEPS: StepItem[] = [
 ];
 
 export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
-  const [step, setStep] = useState(1);
+  const { step, goTo, error, setError, setLoadError } = useWizardSteps();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [variants, setVariants] = useState<VariantOption[]>([]);
@@ -34,7 +34,6 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
   const [warehouseId, setWarehouseId] = useState('');
   const [barcode, setBarcode] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -44,8 +43,8 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
         setWarehouses(w);
         setVariants(v);
       })
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => setLoadError(e.message));
+  }, [setLoadError]);
 
   const addVariant = (variant: VariantOption) => {
     setError('');
@@ -123,7 +122,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="space-y-4">
-      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+      <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
       <ErrorBanner message={error} />
 
       {step === 1 && (
@@ -233,7 +232,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
         </div>
       )}
 
-      <WizardFooter step={step} lastStep={6} onStep={setStep} onSubmit={submit} submitLabel="Siparişi Kaydet" submitting={submitting} />
+      <WizardFooter step={step} lastStep={6} onStep={goTo} onSubmit={submit} submitLabel="Siparişi Kaydet" submitting={submitting} />
     </div>
   );
 }

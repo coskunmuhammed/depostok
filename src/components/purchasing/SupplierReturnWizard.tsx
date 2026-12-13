@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
-import { ErrorBanner, WizardFooter, fieldClass } from './wizard';
+import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
 
 interface Line {
   key: string;
@@ -23,7 +23,7 @@ const STEPS: StepItem[] = [
 ];
 
 export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
-  const [step, setStep] = useState(1);
+  const { step, goTo, error, setError, setLoadError } = useWizardSteps();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [variants, setVariants] = useState<VariantOption[]>([]);
@@ -31,7 +31,6 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
   const [warehouseId, setWarehouseId] = useState('');
   const [reason, setReason] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
-  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -41,8 +40,8 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
         setWarehouses(w);
         setVariants(v);
       })
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => setLoadError(e.message));
+  }, [setLoadError]);
 
   // One choice per variant and shelf that still holds stock in the chosen warehouse.
   const choices = variants.flatMap((v) =>
@@ -99,7 +98,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div className="space-y-4">
-      <Stepper steps={STEPS} currentStep={step} onStepClick={setStep} />
+      <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
       <ErrorBanner message={error} />
 
       {step === 1 && (
@@ -211,7 +210,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
         </div>
       )}
 
-      <WizardFooter step={step} lastStep={3} onStep={setStep} onSubmit={submit} submitLabel="İade Taslağını Kaydet" submitting={submitting} />
+      <WizardFooter step={step} lastStep={3} onStep={goTo} onSubmit={submit} submitLabel="İade Taslağını Kaydet" submitting={submitting} />
     </div>
   );
 }
