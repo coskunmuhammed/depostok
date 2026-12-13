@@ -1,10 +1,10 @@
 // Intent: the panel is in Turkish, so the codes behind statuses, types and recorded actions are shown by
 // Turkish names, while the API and the database keep the codes.
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-async function data(response: Awaited<ReturnType<APIRequestContext['get']>>) {
+async function data(response: { json(): Promise<unknown> }) {
   const body: any = await response.json();
   expect(body.success, JSON.stringify(body)).toBe(true);
   return body.data;

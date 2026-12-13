@@ -4,6 +4,7 @@ import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { GOODS_RECEIPT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreateGoodsReceiptItemInput {
   variantId: string;
@@ -162,7 +163,9 @@ export async function completeGoodsReceipt(
     }
 
     if (receipt.status !== GoodsReceiptStatus.DRAFT && receipt.status !== GoodsReceiptStatus.IN_PROGRESS) {
-      throw new AppError(`Yalnızca DRAFT veya IN_PROGRESS durumundaki irsaliyeler tamamlanabilir. (Mevcut: ${receipt.status})`);
+      throw new AppError(
+        `Yalnızca ${GOODS_RECEIPT_STATUS_LABELS.DRAFT} veya ${GOODS_RECEIPT_STATUS_LABELS.IN_PROGRESS} durumundaki irsaliyeler tamamlanabilir. (Mevcut: ${labelFor(GOODS_RECEIPT_STATUS_LABELS, receipt.status)})`
+      );
     }
 
     // 2. Deterministic Row Locking on PurchaseOrderItems

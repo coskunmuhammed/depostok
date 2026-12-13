@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react';
 import { CheckCircle2, Printer, X, ShieldCheck, Download, Copy } from 'lucide-react';
+import { PAYMENT_TYPE_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface ReceiptModalProps {
   isOpen: boolean;
@@ -264,11 +265,7 @@ export function ReceiptPreviewModal({ isOpen, saleData, onClose, onPrint }: Rece
                 </div>
               ) : (
                 payments.map((p: any, idx: number) => {
-                  let pLabel = 'Nakit';
-                  if (p.paymentType === 'CREDIT_CARD') pLabel = 'Kredi Kartı';
-                  else if (p.paymentType === 'DEBIT_CARD') pLabel = 'Banka Kartı';
-                  else if (p.paymentType === 'BANK_TRANSFER') pLabel = 'Havale / EFT';
-                  else if (p.paymentType === 'OTHER') pLabel = 'Diğer';
+                  const pLabel = labelFor(PAYMENT_TYPE_LABELS, p.paymentType) || PAYMENT_TYPE_LABELS.CASH;
 
                   return (
                     <div key={idx} className="flex justify-between text-slate-800 font-medium">

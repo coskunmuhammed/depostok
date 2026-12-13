@@ -107,6 +107,26 @@ export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
   OTHER: 'Diğer',
 };
 
+// Gift card and stock request statuses are plain strings in the schema, so these tables cannot be checked
+// against an enum; the values come from the schema comments.
+export const GIFT_CARD_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Aktif',
+  EXPIRED: 'Süresi Doldu',
+  CANCELLED: 'İptal',
+  FULLY_REDEEMED: 'Tamamı Kullanıldı',
+};
+
+export const STOCK_REQUEST_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Taslak',
+  REQUESTED: 'Talep Edildi',
+  APPROVED: 'Onaylandı',
+  PARTIALLY_APPROVED: 'Kısmen Onaylandı',
+  REJECTED: 'Reddedildi',
+  TRANSFER_CREATED: 'Transfer Oluşturuldu',
+  COMPLETED: 'Tamamlandı',
+  CANCELLED: 'İptal',
+};
+
 export const REPLENISHMENT_STATUS_LABELS: Record<ReplenishmentSuggestion['status'], string> = {
   CRITICAL_STOCKOUT: 'Mağazada Tükendi',
   REPLENISHMENT_NEEDED: 'İkmal Gerekli',

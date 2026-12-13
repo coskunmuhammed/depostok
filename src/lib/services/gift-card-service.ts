@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
+import { GIFT_CARD_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 /**
  * Generate Secure Non-Predictable Gift Card Code
@@ -90,7 +91,7 @@ export async function redeemGiftCard(
     }
 
     if (giftCard.status !== 'ACTIVE') {
-      throw new AppError(`Hediye Çeki aktif durumda değil (${giftCard.status}).`);
+      throw new AppError(`Hediye Çeki aktif durumda değil (${labelFor(GIFT_CARD_STATUS_LABELS, giftCard.status)}).`);
     }
 
     if (giftCard.expiresAt && giftCard.expiresAt < new Date()) {

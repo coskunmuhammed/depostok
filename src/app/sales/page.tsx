@@ -195,7 +195,7 @@ export default function SalesHistoryPage() {
                       {Number(sale.finalAmount).toFixed(2)} ₺
                     </td>
                     <td className="p-4 text-center">
-                      {sale.payments?.map((p: any) => p.paymentType).join(', ') || 'Nakit'}
+                      {sale.payments?.map((p: any) => labelFor(PAYMENT_TYPE_LABELS, p.paymentType)).join(', ') || 'Nakit'}
                     </td>
                     <td className="p-4 text-center">{getStatusBadge(sale.status)}</td>
                     <td className="p-4 text-center space-x-2">

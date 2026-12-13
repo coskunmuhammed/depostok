@@ -228,6 +228,17 @@ test('invoice list names each match outcome in Turkish and colours several diffe
   expect(multiple).not.toBe('rgb(241, 245, 249)');
 });
 
+// Intent: the panel is in Turkish, so refusing an order names its status in Turkish, not by its code.
+test('approving an order that is already approved is refused with the status named in Turkish', async ({ page }) => {
+  const order = await approvedOrder(page.request, await fixtures(page.request));
+
+  const again = await page.request.post(`/api/v1/purchase-orders/${order.id}/approve`);
+  expect(again.ok()).toBe(false);
+  expect((await again.json()).error).toBe(
+    'Yalnızca Taslak veya Onay Bekliyor durumundaki siparişler onaylanabilir. (Mevcut: Onaylandı)'
+  );
+});
+
 test('supplier return wizard drafts a return that takes stock off the shelf when completed', async ({ page }) => {
   const f = await fixtures(page.request);
   const before = await stockOnShelf(page.request, f.location.id);

@@ -4,6 +4,7 @@ import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { SUPPLIER_RETURN_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreateSupplierReturnItemInput {
   variantId: string;
@@ -104,7 +105,9 @@ export async function completeSupplierReturn(
     }
 
     if (srt.status !== SupplierReturnStatus.DRAFT) {
-      throw new AppError(`Yalnızca DRAFT durumundaki iadeler tamamlanabilir. (Mevcut: ${srt.status})`);
+      throw new AppError(
+        `Yalnızca ${SUPPLIER_RETURN_STATUS_LABELS.DRAFT} durumundaki iadeler tamamlanabilir. (Mevcut: ${labelFor(SUPPLIER_RETURN_STATUS_LABELS, srt.status)})`
+      );
     }
 
     // Prepare ledger items for TEDARIKCI_IADE

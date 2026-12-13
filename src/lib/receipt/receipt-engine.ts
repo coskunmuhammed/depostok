@@ -2,6 +2,7 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { PAYMENT_TYPE_LABELS, labelFor } from '@/lib/status-labels';
 
 export type ReceiptWidth = '80mm' | '58mm';
 
@@ -122,14 +123,6 @@ export function generateReceiptHtml(data: SaleReceiptData, width: ReceiptWidth =
     hour: '2-digit',
     minute: '2-digit',
   });
-
-  const paymentLabels: Record<string, string> = {
-    CASH: 'Nakit',
-    CREDIT_CARD: 'Kredi Kartı',
-    DEBIT_CARD: 'Banka Kartı',
-    BANK_TRANSFER: 'Havale/EFT',
-    OTHER: 'Diğer',
-  };
 
   const footerText = data.footerNote || 'Bu çıktı sistem içi satış bilgi belgesidir.';
 
@@ -254,7 +247,7 @@ export function generateReceiptHtml(data: SaleReceiptData, width: ReceiptWidth =
     .map(
       (p) => `
     <div class="flex-row">
-      <span>${paymentLabels[p.paymentType] || p.paymentType}:</span>
+      <span>${labelFor(PAYMENT_TYPE_LABELS, p.paymentType)}:</span>
       <span>${p.amount.toFixed(2)} ₺</span>
     </div>
   `

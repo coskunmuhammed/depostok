@@ -255,6 +255,63 @@ test('mobile drafts: sending and deleting a draft changes it on the server', asy
   expect(await status(deleted.id)).toBe('CANCELLED');
 });
 
+// Intent: the panel is in Turkish, so the dashboard names recent stock movements by their Turkish type.
+test('dashboard: recent stock movements are named in Turkish', async ({ page, request }) => {
+  const warehouse = await makeWarehouse('AKIS', ['A-01-01-01']);
+  await makeStock(request, 'AKIS', warehouse.locations[0].id, 4);
+
+  await page.goto('/');
+  await expect(page.getByText('Stok Hareketi: Manuel Artış').first()).toBeVisible();
+  await expect(page.getByText('MANUEL DÜZELTME (Manuel Artış): Açılış stoğu').first()).toBeVisible();
+});
+
+// Intent: the panel is in Turkish, so the product card names its recorded actions in Turkish.
+test('products: the audit tab names recorded actions in Turkish', async ({ page, request }) => {
+  const stock = await makeStock(request, 'DNTM', (await makeWarehouse('DENETIM', ['D-01-01-01'])).locations[0].id, 2);
+
+  await page.goto('/products');
+  await search(page, stock.name);
+  await page.getByRole('row', { name: new RegExp(stock.name) }).getByRole('button', { name: 'Detay' }).click();
+  await page.getByRole('button', { name: 'Audit Log' }).click();
+  await expect(page.getByText('Ürün Oluşturuldu')).toBeVisible();
+  await expect(page.getByText('PRODUCT_CREATE')).toHaveCount(0);
+});
+
+// Intent: the panel is in Turkish, so the sales list names how a sale was paid in Turkish.
+test('sales: the list names the payment types of a sale in Turkish', async ({ page, request }) => {
+  const body = async (response: Awaited<ReturnType<APIRequestContext['get']>>) => {
+    const json: any = await response.json();
+    expect(json.success, JSON.stringify(json)).toBe(true);
+    return json.data;
+  };
+  const register = (await body(await request.get('/api/v1/registers'))).find((r: any) => r.code === 'KASA-01');
+  const stock = await makeStock(request, 'SATIS', register.defaultLocationId, 1);
+  const session =
+    (await (await request.get(`/api/v1/registers/${register.id}/sessions/active`)).json()).data ??
+    (await body(await request.post(`/api/v1/registers/${register.id}/open`, { data: { openingCash: 500 } })));
+  const sale = await body(
+    await request.post('/api/v1/sales/complete', {
+      headers: { 'x-idempotency-key': `E2E-SALE-${run}` },
+      data: {
+        registerId: register.id,
+        registerSessionId: session.id,
+        items: [{ variantId: stock.variant.id, quantity: 1 }],
+        // makeStock prices the product at 500.
+        payments: [
+          { paymentType: 'CREDIT_CARD', amount: 200 },
+          { paymentType: 'CASH', amount: 300 },
+        ],
+      },
+    })
+  );
+
+  await page.goto('/sales');
+  const row = page.getByRole('row').filter({ hasText: sale.saleNumber });
+  await expect(row).toContainText('Kredi Kartı');
+  await expect(row).not.toContainText('CREDIT_CARD');
+  await expect(row).not.toContainText('CASH');
+});
+
 test('an empty tenant sees empty states and its own name, not another tenant or sample rows', async ({ browser, baseURL }) => {
   const name = `Boş Mağaza ${run}`;
   const email = `bos-${run.toLowerCase()}@example.com`;

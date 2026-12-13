@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma';
+import { MOVEMENT_LABELS } from '@/lib/movement-labels';
+import { labelFor } from '@/lib/status-labels';
 import { Decimal } from '@prisma/client/runtime/library';
 
 export interface DashboardSummaryParams {
@@ -177,7 +179,7 @@ export async function getDashboardSummary({
   const activityStream = recentMovements.map((m) => ({
     id: m.id,
     type: m.type,
-    title: `Stok Hareketi: ${m.type}`,
+    title: `Stok Hareketi: ${labelFor(MOVEMENT_LABELS, m.type)}`,
     description: m.notes || `Belge No: ${m.movementNumber}`,
     user: m.createdBy?.name || 'Sistem',
     date: m.createdAt,

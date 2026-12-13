@@ -1,6 +1,8 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { LedgerError } from '@/lib/errors/ledger-errors';
+import { MOVEMENT_LABELS } from '@/lib/movement-labels';
+import { labelFor } from '@/lib/status-labels';
 import { MovementType, MovementStatus, StockMovement } from '@prisma/client';
 import crypto from 'crypto';
 
@@ -99,7 +101,7 @@ async function executeStockMovementInternal(
       // Validate Movement Rules per MovementType
       if (command.type === MovementType.MAL_KABUL || command.type === MovementType.SATIS_IADE) {
         if (!item.targetLocationId) {
-          throw new LedgerError('INVALID_TARGET_LOCATION', `${command.type} işlemi için hedef lokasyon zorunludur.`);
+          throw new LedgerError('INVALID_TARGET_LOCATION', `${labelFor(MOVEMENT_LABELS, command.type)} işlemi için hedef lokasyon zorunludur.`);
         }
       }
 
@@ -111,7 +113,7 @@ async function executeStockMovementInternal(
         command.type === MovementType.FIRE
       ) {
         if (!item.sourceLocationId) {
-          throw new LedgerError('INVALID_SOURCE_LOCATION', `${command.type} işlemi için kaynak lokasyon zorunludur.`);
+          throw new LedgerError('INVALID_SOURCE_LOCATION', `${labelFor(MOVEMENT_LABELS, command.type)} işlemi için kaynak lokasyon zorunludur.`);
         }
       }
 

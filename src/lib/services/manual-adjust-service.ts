@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { MOVEMENT_LABELS } from '@/lib/movement-labels';
 
 export interface ManualStockAdjustmentParams {
   tenantId: string;
@@ -42,7 +43,7 @@ export async function processManualStockAdjustment(params: ManualStockAdjustment
     type: adjustmentType,
     userId,
     documentNo,
-    notes: `MANUEL DÜZELTME (${adjustmentType}): ${reason}`,
+    notes: `MANUEL DÜZELTME (${MOVEMENT_LABELS[adjustmentType]}): ${reason}`,
     idempotencyKey: idempotencyKey || `ADJ-KEY-${tenantId}-${locationId}-${variantId}-${Date.now()}`,
     sourceWarehouseId: adjustmentType === 'MANUAL_DECREASE' ? location.warehouseId : undefined,
     targetWarehouseId: adjustmentType === 'MANUAL_INCREASE' ? location.warehouseId : undefined,

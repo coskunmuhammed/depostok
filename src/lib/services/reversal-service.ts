@@ -2,6 +2,7 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { LedgerError } from '@/lib/errors/ledger-errors';
+import { MOVEMENT_STATUS_LABELS } from '@/lib/status-labels';
 import { MovementStatus, MovementType, StockMovement } from '@prisma/client';
 
 export interface ReverseMovementInput {
@@ -28,7 +29,10 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
     }
 
     if (originalMovement.status !== MovementStatus.COMPLETED) {
-      throw new LedgerError('MOVEMENT_NOT_REVERSIBLE', 'Yalnızca COMPLETED durumundaki stok hareketleri ters çevrilebilir.');
+      throw new LedgerError(
+        'MOVEMENT_NOT_REVERSIBLE',
+        `Yalnızca ${MOVEMENT_STATUS_LABELS.COMPLETED} durumundaki stok hareketleri ters çevrilebilir.`
+      );
     }
 
     // 2. Check if already reversed
