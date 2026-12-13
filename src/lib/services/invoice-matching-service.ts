@@ -154,11 +154,18 @@ export async function matchSupplierInvoice(
         goodsReceipt: {
           include: { items: true },
         },
+        snapshot: { select: { status: true } },
       },
     });
 
     if (!invoice) {
       throw new AppError('Fatura kaydı bulunamadı.');
+    }
+
+    // A MATCHED result is final: the database refuses to change its snapshot, so the request is turned down
+    // here with a message the person can act on instead of failing inside the transaction.
+    if (invoice.snapshot?.status === InvoiceStatus.MATCHED) {
+      throw new AppError('Eşleşmiş bir fatura yeniden eşleştirilemez; eşleştirme sonucu korunur.', 409);
     }
 
     let hasQtyMismatch = false;

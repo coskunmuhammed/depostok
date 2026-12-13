@@ -410,4 +410,77 @@ describe('Phase 5 Three-Way Invoice Matching Integration Test Suite', () => {
     expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
     expect(result.snapshot.totalDifference.toFixed(2)).toBe('0.00');
   });
+
+  // An invoice of 11 units against an order of 10 at 180.00 with 20% VAT: a quantity mismatch under the
+  // default policy, MATCHED when the quantity tolerance is 1.
+  async function elevenOfTenInvoice(number: string) {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20 }]);
+    return createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: `${number}-${Date.now()}`,
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 11, unitPrice: 180.0, vatRate: 20 }],
+    });
+  }
+  const quantityToleranceOne = { ...DEFAULT_MATCHING_POLICY, quantityTolerance: 1 };
+
+  // Intent: a MATCHED result is final, so matching that invoice again neither moves it to a mismatch nor
+  // overwrites the snapshot it was matched with.
+  it('10. Should refuse to re-match a MATCHED invoice and keep its status and snapshot', async () => {
+    const invoice = await elevenOfTenInvoice('FAT-REMATCH-MATCHED');
+    const matched = await matchSupplierInvoice(tenantId, userId, invoice.id, quantityToleranceOne);
+    expect(matched.invoice.status).toBe(InvoiceStatus.MATCHED);
+
+    await expect(matchSupplierInvoice(tenantId, userId, invoice.id)).rejects.toMatchObject({ name: 'AppError', statusCode: 409 });
+
+    const stored = await superuserPrisma.invoiceRecord.findUniqueOrThrow({ where: { id: invoice.id }, include: { snapshot: true } });
+    expect(stored.status).toBe(InvoiceStatus.MATCHED);
+    expect(stored.snapshot).toEqual(matched.snapshot);
+  });
+
+  // Intent: an invoice under a mismatch can come out MATCHED when it is matched again.
+  it('11. Should let a re-match move an invoice from a mismatch to MATCHED', async () => {
+    const invoice = await elevenOfTenInvoice('FAT-REMATCH-TO-MATCHED');
+    const first = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(first.invoice.status).toBe(InvoiceStatus.QUANTITY_MISMATCH);
+
+    const second = await matchSupplierInvoice(tenantId, userId, invoice.id, quantityToleranceOne);
+    expect(second.invoice.status).toBe(InvoiceStatus.MATCHED);
+
+    const stored = await superuserPrisma.matchResultSnapshot.findUniqueOrThrow({ where: { invoiceId: invoice.id } });
+    expect(stored.status).toBe(InvoiceStatus.MATCHED);
+    expect(stored.policySnapshot).toMatchObject({ quantityTolerance: 1 });
+  });
+
+  // Intent: the database itself keeps a MATCHED snapshot, even in a transaction that first moves its invoice
+  // off MATCHED, which is the order in which matching writes the two rows.
+  it('12. Should keep a MATCHED snapshot in the database after its invoice status is changed in the same transaction', async () => {
+    const invoice = await elevenOfTenInvoice('FAT-SNAPSHOT-GUARD');
+    const matched = await matchSupplierInvoice(tenantId, userId, invoice.id, quantityToleranceOne);
+    expect(matched.snapshot.status).toBe(InvoiceStatus.MATCHED);
+
+    await expect(
+      superuserPrisma.$transaction(async (tx) => {
+        await tx.invoiceRecord.update({ where: { id: invoice.id }, data: { status: InvoiceStatus.QUANTITY_MISMATCH } });
+        await tx.matchResultSnapshot.update({ where: { invoiceId: invoice.id }, data: { status: InvoiceStatus.QUANTITY_MISMATCH } });
+      })
+    ).rejects.toThrow(/MATCHED durumundaki/);
+    await expect(superuserPrisma.matchResultSnapshot.deleteMany({ where: { invoiceId: invoice.id } })).rejects.toThrow(/MATCHED durumundaki/);
+
+    const stored = await superuserPrisma.invoiceRecord.findUniqueOrThrow({ where: { id: invoice.id }, include: { snapshot: true } });
+    expect(stored.status).toBe(InvoiceStatus.MATCHED);
+    expect(stored.snapshot).toEqual(matched.snapshot);
+  });
+
+  // Intent: only a MATCHED snapshot is protected; deleting any other snapshot removes it rather than being
+  // skipped without an error.
+  it('13. Should delete a snapshot that is not MATCHED', async () => {
+    const invoice = await elevenOfTenInvoice('FAT-SNAPSHOT-DELETE');
+    const first = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(first.snapshot.status).toBe(InvoiceStatus.QUANTITY_MISMATCH);
+
+    const { count } = await superuserPrisma.matchResultSnapshot.deleteMany({ where: { invoiceId: invoice.id } });
+    expect(count).toBe(1);
+  });
 });
