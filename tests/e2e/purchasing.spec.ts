@@ -1,5 +1,6 @@
 // Intent: the purchasing screens create real records through the existing APIs and never show sample rows.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const SKU = 'TSH-2026-001-BLK-S'; // seeded variant: cost 180, VAT 20, stock on shelf A-01-01-01
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -124,14 +125,6 @@ async function invoiceWizardAtLines(page: Page, receiptId: string) {
 
 const lineDiscount = (page: Page) => page.getByLabel(/^Satır İskontosu \(₺\):/);
 
-// Under next dev the first call to a route compiles it, which can outlast the 5 s expect wait, so a click
-// that posts stock waits for its own response before the list is checked.
-async function clickAndAwaitPost(page: Page, path: RegExp, click: () => Promise<void>) {
-  const posted = page.waitForResponse((r) => r.request().method() === 'POST' && path.test(new URL(r.url()).pathname));
-  await click();
-  expect((await posted).ok()).toBe(true);
-}
-
 test('purchase order wizard saves a draft order for the chosen supplier and product', async ({ page }) => {
   const f = await fixtures(page.request);
   await page.goto('/purchase-orders');
@@ -169,7 +162,7 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
   await page.getByLabel('Sağlam Ürün Yerleştirilecek Raf').selectOption(f.location.id);
   await page.getByLabel('Hasarlı Ürün Karantina Lokasyonu').selectOption(f.location.id);
   await next(page, 1);
-  await clickAndAwaitPost(page, /^\/api\/v1\/goods-receipts\/[^/]+\/complete$/, () =>
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/goods-receipts\/[^/]+\/complete$/, () =>
     page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click()
   );
 
@@ -336,7 +329,7 @@ test('supplier return wizard drafts a return that takes stock off the shelf when
 
   const row = page.getByRole('row').filter({ hasText: f.supplier.company });
   await expect(row).toContainText('Taslak');
-  await clickAndAwaitPost(page, /^\/api\/v1\/supplier-returns\/[^/]+\/complete$/, () =>
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/supplier-returns\/[^/]+\/complete$/, () =>
     row.getByRole('button', { name: 'İadeyi Tamamla' }).click()
   );
   await expect(row).toContainText('Tamamlandı');
