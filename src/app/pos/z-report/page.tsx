@@ -9,11 +9,9 @@ import { useApi } from '@/lib/client/use-api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 
 const MOVEMENT_TYPES: Record<string, string> = {
-  OPENING_CASH: 'Açılış',
   CASH_IN: 'Nakit girişi',
   CASH_OUT: 'Nakit çıkışı',
   RETURN_CASH_OUT: 'İade ödemesi',
-  CLOSING_CASH: 'Kapanış',
 };
 
 function Line({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) {
@@ -107,6 +105,8 @@ export default function ZReportPage() {
             <section>
               <h3 className="font-extrabold uppercase border-b border-slate-300 pb-1">Kasa nakdi</h3>
               <Line label="Açılış nakdi" value={money(f.openingCash)} />
+              <Line label="Nakit satışlar" value={money(f.cashSalesTotal)} />
+              <Line label="Nakit iadeler" value={money(f.cashReturnsTotal)} />
               <Line label="Nakit girişleri" value={money(f.cashInTotal)} />
               <Line label="Nakit çıkışları" value={money(f.cashOutTotal)} />
               <Line label="Beklenen nakit" value={money(f.expectedCash)} strong />

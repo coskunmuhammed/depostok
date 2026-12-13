@@ -120,6 +120,7 @@ test('the end-of-day report shows the session totals and prints only the report'
   const report = page.locator('#z-report');
   await expect(report).toContainText(till.register.code);
   await expect(report).toContainText(/Net satış\s*500,00/);
+  await expect(report).toContainText(/Nakit satışlar\s*₺?\s*500,00/);
   // 500 opening + 500 cash sale - 100 taken out.
   await expect(report).toContainText(/Beklenen nakit\s*900,00/);
   await expect(report).toContainText('Temizlik malzemesi');
@@ -157,6 +158,9 @@ test('a return taken at another till leaves that till drawer and shows on its re
   const expectedCashOf = async (till: Till) =>
     (await (await request.get(`/api/v1/registers/${till.register.id}/sessions/active`)).json()).data.expectedCash;
   expect([await expectedCashOf(sold), await expectedCashOf(taking)]).toEqual([1000, 0]);
+  await page.goto('/pos/z-report');
+  await page.getByLabel('Kasa oturumu').selectOption(taking.sessionId);
+  await expect(page.locator('#z-report')).toContainText(/Nakit iadeler\s*₺?\s*500,00/);
 });
 
 async function makeUser(role: string, name: string, extra: { password?: string; pin?: string }) {

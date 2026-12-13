@@ -119,6 +119,8 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
       salesCount,
       itemsSoldCount,
       averageBasket,
+      cashSalesTotal: expectedCalc.cashSalesTotal,
+      cashReturnsTotal: expectedCalc.cashReturnsTotal,
       cashInTotal: expectedCalc.cashInTotal,
       cashOutTotal: expectedCalc.cashOutTotal,
       expectedCash,
