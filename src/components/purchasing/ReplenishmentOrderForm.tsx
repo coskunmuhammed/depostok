@@ -132,7 +132,7 @@ export function ReplenishmentOrderForm({
           <span>
             <span className="font-bold text-slate-900">{s.productName}</span> ({s.color} - {s.size})
             <span className="block text-slate-500">
-              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}, yolda {s.incomingTransfers}, açık sipariş {onOrder?.[s.variantId] ?? '…'}
+              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}, yolda {s.incomingTransfers}, açık sipariş {onOrder ? (onOrder[s.variantId] ?? 0) : '…'}
             </span>
           </span>
           <input

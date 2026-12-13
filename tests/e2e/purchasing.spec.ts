@@ -199,6 +199,8 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
   await page.getByLabel(`Seç: ${variant.variantSku}`).check();
   await page.getByRole('button', { name: 'Satın Alma Siparişi Oluştur' }).click();
   await page.getByLabel('Tedarikçi Firma').selectOption(f.supplier.id);
+  const row = page.locator('label').filter({ has: page.locator(`input[aria-label="Sipariş Miktarı: ${variant.variantSku}"]`) });
+  await expect(row).toContainText('açık sipariş 0');
   await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('20');
   await page.getByRole('button', { name: 'Sipariş Taslağını Kaydet' }).click();
   await expect(page.getByRole('status')).toContainText('satın alma siparişi taslağı oluşturuldu');
@@ -212,7 +214,6 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
   // The 20 units are now on order, so the same suggestion proposes nothing more.
   await page.getByRole('button', { name: 'Satın Alma Siparişi Oluştur' }).click();
   // The field reads 0 while orders load, so wait for the loaded open-order count first.
-  const row = page.locator('label').filter({ has: page.locator(`input[aria-label="Sipariş Miktarı: ${variant.variantSku}"]`) });
   await expect(row).toContainText('açık sipariş 20');
   await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('0');
 });
