@@ -1,19 +1,26 @@
 const { PrismaClient } = require('@prisma/client');
 
 async function provisionRuntimeUser() {
-  const prisma = new PrismaClient({
-    datasources: {
-      db: {
-        url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
-      },
-    },
-  });
+  // Checked before the client is built: Prisma rejects a missing URL with an error
+  // that does not name the variable.
+  const databaseUrl = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is not set. Set it in .env before provisioning the runtime role.');
+  }
 
   const username = process.env.APP_DB_USERNAME || 'didim_app_user';
   const password = process.env.APP_DB_PASSWORD;
   if (!password) {
     throw new Error('APP_DB_PASSWORD is not set. Set it in .env before provisioning the runtime role.');
   }
+
+  const prisma = new PrismaClient({
+    datasources: {
+      db: {
+        url: databaseUrl,
+      },
+    },
+  });
 
   try {
     // The migrations grant and attach policies to this exact role name.
