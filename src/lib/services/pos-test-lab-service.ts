@@ -163,7 +163,7 @@ export async function diagnoseBarcode(tenantId: string, barcodeOrSku: string) {
       status: 'FAIL',
       barcode: cleanBarcode,
       variant,
-      messages: [...messages, `Ürün pasif durumda (${variant.status}). Satışa uygun değil!`],
+      messages: [...messages, 'Ürün pasif durumda. Satışa uygun değil!'],
     };
   }
 

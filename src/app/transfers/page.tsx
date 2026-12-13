@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { useApi, matchesSearch } from '@/lib/client/use-api';
 import { FormError } from '@/components/ui/FormError';
-import { MOVEMENT_LABELS, STATUS_LABELS, TRANSFER_TYPES } from '@/lib/movement-labels';
+import { MOVEMENT_LABELS, TRANSFER_TYPES } from '@/lib/movement-labels';
+import { MOVEMENT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { TransferWizard } from './TransferWizard';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -82,7 +83,7 @@ export default function TransfersPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} label={STATUS_LABELS[item.status]} />,
+      accessor: (item) => <StatusBadge status={item.status} label={labelFor(MOVEMENT_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
     {

@@ -24,6 +24,7 @@ export type StatusVariant =
   | 'PRICE_MISMATCH'
   | 'QUANTITY_MISMATCH'
   | 'TAX_MISMATCH'
+  | 'MULTIPLE_MISMATCH'
   | 'MANUAL_REVIEW';
 
 interface StatusBadgeProps {
@@ -70,6 +71,9 @@ export function StatusBadge({ status, label, className, size = 'md' }: StatusBad
         return 'bg-purple-50 text-purple-700 border-purple-200';
       case 'MANUAL_REVIEW':
         return 'bg-orange-50 text-orange-700 border-orange-200';
+      // Several differences at once is the most serious match outcome, so it is filled rather than tinted.
+      case 'MULTIPLE_MISMATCH':
+        return 'bg-rose-600 text-white border-rose-700';
       default:
         return 'bg-slate-100 text-slate-700 border-slate-200';
     }

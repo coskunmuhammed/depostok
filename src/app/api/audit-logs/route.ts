@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
+import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, codesMatchingLabel } from '@/lib/status-labels';
 
 export const GET = apiRoute('REPORT_VIEW', async (request, auth) => {
   const searchParams = request.nextUrl.searchParams;
@@ -23,6 +24,11 @@ export const GET = apiRoute('REPORT_VIEW', async (request, auth) => {
       { entity: { contains: search, mode: 'insensitive' } },
       { entityId: { contains: search, mode: 'insensitive' } },
     ];
+    // The screen shows actions and records by their Turkish names, so those names find them too.
+    const actions = codesMatchingLabel(AUDIT_ACTION_LABELS, search);
+    const entities = codesMatchingLabel(AUDIT_ENTITY_LABELS, search);
+    if (actions.length > 0) where.OR.push({ action: { in: actions } });
+    if (entities.length > 0) where.OR.push({ entity: { in: entities } });
   }
 
   const [logs, total] = await Promise.all([

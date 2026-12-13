@@ -18,6 +18,9 @@ import {
   Activity
 } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
+import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, labelFor } from '@/lib/status-labels';
+
+const ACTION_FILTERS = ['STOCK_MOVEMENT', 'STOCK_TRANSFER', 'SUPPLIER_CREATE', 'USER_CREATE', 'COUNT_START', 'COUNT_APPROVE', 'DRAFT_CREATE'];
 
 interface AuditLogItem {
   id: string;
@@ -71,7 +74,7 @@ export default function AuditLogsPage() {
   const columns: Column<AuditLogItem>[] = [
     {
       key: 'action',
-      header: 'İşlem (Action)',
+      header: 'İşlem',
       sortable: true,
       accessor: (row: AuditLogItem) => (
         <div className="flex items-center gap-2">
@@ -82,8 +85,8 @@ export default function AuditLogsPage() {
             {expandedId === row.id ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
           <div>
-            <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 text-sky-400 border border-slate-800">
-              {row.action}
+            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-sky-400 border border-slate-800">
+              {labelFor(AUDIT_ACTION_LABELS, row.action)}
             </span>
           </div>
         </div>
@@ -94,7 +97,7 @@ export default function AuditLogsPage() {
       header: 'Varlık / Nesne',
       accessor: (row: AuditLogItem) => (
         <div className="text-xs">
-          <div className="font-bold text-slate-800">{row.entity}</div>
+          <div className="font-bold text-slate-800">{labelFor(AUDIT_ENTITY_LABELS, row.entity)}</div>
           {row.entityId && <div className="text-[11px] font-mono text-slate-500">ID: {row.entityId}</div>}
         </div>
       ),
@@ -189,13 +192,9 @@ export default function AuditLogsPage() {
               className="p-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
             >
               <option value="">Tüm İşlem Tipleri</option>
-              <option value="STOCK_MOVEMENT">STOCK_MOVEMENT</option>
-              <option value="STOCK_TRANSFER">STOCK_TRANSFER</option>
-              <option value="SUPPLIER_CREATE">SUPPLIER_CREATE</option>
-              <option value="USER_CREATE">USER_CREATE</option>
-              <option value="COUNT_START">COUNT_START</option>
-              <option value="COUNT_APPROVE">COUNT_APPROVE</option>
-              <option value="DRAFT_CREATE">DRAFT_CREATE</option>
+              {ACTION_FILTERS.map((code) => (
+                <option key={code} value={code}>{labelFor(AUDIT_ACTION_LABELS, code)}</option>
+              ))}
             </select>
           </div>
         </div>

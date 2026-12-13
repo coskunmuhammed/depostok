@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 
 import { ReceiptPreviewModal } from '@/components/pos/receipt-preview-modal';
+import { AUDIT_ACTION_LABELS, PAYMENT_TYPE_LABELS, SALE_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export default function SalesHistoryPage() {
   const [sales, setSales] = useState<any[]>([]);
@@ -101,7 +102,7 @@ export default function SalesHistoryPage() {
       case 'PARTIALLY_RETURNED':
         return <span className="px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/30 text-xs font-bold">Kısmi İade</span>;
       default:
-        return <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 text-xs font-bold">{status}</span>;
+        return <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 text-xs font-bold">{labelFor(SALE_STATUS_LABELS, status)}</span>;
     }
   };
 
@@ -194,7 +195,7 @@ export default function SalesHistoryPage() {
                       {Number(sale.finalAmount).toFixed(2)} ₺
                     </td>
                     <td className="p-4 text-center">
-                      {sale.payments?.map((p: any) => p.paymentType).join(', ') || 'Nakit'}
+                      {sale.payments?.map((p: any) => labelFor(PAYMENT_TYPE_LABELS, p.paymentType)).join(', ') || 'Nakit'}
                     </td>
                     <td className="p-4 text-center">{getStatusBadge(sale.status)}</td>
                     <td className="p-4 text-center space-x-2">
@@ -303,7 +304,7 @@ export default function SalesHistoryPage() {
               <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 divide-y divide-slate-800 text-xs">
                 {selectedSale.payments?.map((p: any) => (
                   <div key={p.id} className="py-1.5 flex justify-between">
-                    <span className="font-bold text-slate-300">{p.paymentType}</span>
+                    <span className="font-bold text-slate-300">{labelFor(PAYMENT_TYPE_LABELS, p.paymentType)}</span>
                     <span className="font-extrabold text-white">{Number(p.amount).toFixed(2)} ₺</span>
                   </div>
                 ))}
@@ -318,7 +319,7 @@ export default function SalesHistoryPage() {
                   {selectedSale.auditLogs.map((log: any) => (
                     <div key={log.id} className="border-b border-slate-800/50 pb-2">
                       <div className="flex justify-between font-bold text-slate-300">
-                        <span>{log.action}</span>
+                        <span>{labelFor(AUDIT_ACTION_LABELS, log.action)}</span>
                         <span className="text-slate-500">{new Date(log.createdAt).toLocaleTimeString('tr-TR')}</span>
                       </div>
                       <div className="text-slate-400">{log.user?.name || 'Sistem'}</div>

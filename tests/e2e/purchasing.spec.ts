@@ -43,6 +43,34 @@ async function approvedOrder(api: APIRequestContext, f: Awaited<ReturnType<typeo
   return order;
 }
 
+// The approved order's 10 units received in full.
+async function completedReceipt(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>, order: any) {
+  const receipt = await data(
+    await api.post('/api/v1/goods-receipts', {
+      data: {
+        supplierId: f.supplier.id,
+        purchaseOrderId: order.id,
+        warehouseId: f.warehouse.id,
+        deliveryNoteNumber: `IRS-${unique()}`,
+        items: [
+          {
+            variantId: f.variant.id,
+            purchaseOrderItemId: order.items[0].id,
+            targetLocationId: f.location.id,
+            deliveredQuantity: 10,
+            acceptedQuantity: 10,
+            unitCostSnapshot: 180,
+          },
+        ],
+      },
+    })
+  );
+  await data(
+    await api.post(`/api/v1/goods-receipts/${receipt.id}/complete`, { headers: { 'x-idempotency-key': `E2E-${receipt.id}` } })
+  );
+  return (await data(await api.get('/api/v1/goods-receipts'))).find((r: any) => r.id === receipt.id);
+}
+
 // Replenishment reads shared stock and pending transfers, so each of its tests brings its own variant:
 // none in the store (target 30 by default) and `mainStock` units in the main warehouse.
 async function freshVariant(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>, mainStock: number) {
@@ -96,7 +124,7 @@ test('purchase order wizard saves a draft order for the chosen supplier and prod
   await page.getByRole('button', { name: 'Siparişi Kaydet' }).click();
 
   const row = page.getByRole('row').filter({ hasText: f.supplier.company });
-  await expect(row).toContainText('DRAFT');
+  await expect(row).toContainText('Taslak');
   await expect(row).toContainText('2.160,00');
 });
 
@@ -120,7 +148,7 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
   await next(page, 1);
   await page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click();
 
-  await expect(page.getByRole('row').filter({ hasText: deliveryNote })).toContainText('COMPLETED');
+  await expect(page.getByRole('row').filter({ hasText: deliveryNote })).toContainText('Tamamlandı');
   expect(await stockOnShelf(page.request, f.location.id)).toBe(before + 5);
   const orders = await data(await page.request.get('/api/v1/purchase-orders'));
   expect(orders.find((o: any) => o.id === order.id).status).toBe('PARTIALLY_RECEIVED');
@@ -129,31 +157,7 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
 test('invoice wizard records the invoice of a goods receipt and matches it', async ({ page }) => {
   const f = await fixtures(page.request);
   const order = await approvedOrder(page.request, f);
-  const receipt = await data(
-    await page.request.post('/api/v1/goods-receipts', {
-      data: {
-        supplierId: f.supplier.id,
-        purchaseOrderId: order.id,
-        warehouseId: f.warehouse.id,
-        deliveryNoteNumber: `IRS-${unique()}`,
-        items: [
-          {
-            variantId: f.variant.id,
-            purchaseOrderItemId: order.items[0].id,
-            targetLocationId: f.location.id,
-            deliveredQuantity: 10,
-            acceptedQuantity: 10,
-            unitCostSnapshot: 180,
-          },
-        ],
-      },
-    })
-  );
-  await data(
-    await page.request.post(`/api/v1/goods-receipts/${receipt.id}/complete`, {
-      headers: { 'x-idempotency-key': `E2E-${receipt.id}` },
-    })
-  );
+  const receipt = await completedReceipt(page.request, f, order);
 
   await page.goto('/invoices');
   await page.getByRole('button', { name: 'Yeni Fatura Kaydet' }).click();
@@ -165,8 +169,74 @@ test('invoice wizard records the invoice of a goods receipt and matches it', asy
   await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
 
   const row = page.getByRole('row').filter({ hasText: invoiceNumber });
-  await expect(row).toContainText('MATCHED');
+  // Exact, because the row's "Yeniden Eşleştir" button also contains the word.
+  await expect(row.getByText('Eşleşti', { exact: true })).toBeVisible();
   await expect(row).toContainText('2.160,00');
+});
+
+// Intent: the panel is in Turkish, so the invoice list names each match outcome in Turkish while the stored
+// codes stay as they are, and an invoice with several differences gets a colour of its own.
+test('invoice list names each match outcome in Turkish and colours several differences apart', async ({ page }) => {
+  const f = await fixtures(page.request);
+  const order = await approvedOrder(page.request, f);
+  const receipt = await completedReceipt(page.request, f, order);
+  // The order is 10 units at 180 with 20% VAT.
+  const outcomes = [
+    { code: 'MATCHED', label: 'Eşleşti', line: { invoicedQuantity: 10, unitPrice: 180, vatRate: 20 } },
+    { code: 'PRICE_MISMATCH', label: 'Fiyat Farkı', line: { invoicedQuantity: 10, unitPrice: 195, vatRate: 20 } },
+    { code: 'TAX_MISMATCH', label: 'KDV Farkı', line: { invoicedQuantity: 10, unitPrice: 180, vatRate: 10 } },
+    { code: 'QUANTITY_MISMATCH', label: 'Miktar Farkı', line: { invoicedQuantity: 12, unitPrice: 180, vatRate: 20 } },
+    { code: 'MULTIPLE_MISMATCH', label: 'Birden Fazla Fark', line: { invoicedQuantity: 10, unitPrice: 195, vatRate: 10 } },
+    { code: 'MANUAL_REVIEW', label: 'İnceleme Bekliyor', line: { invoicedQuantity: 10, unitPrice: 180, vatRate: 20 }, unmatched: true },
+  ].map((o, i) => ({ ...o, number: `FAT-${i + 1}-${unique()}` }));
+
+  for (const o of outcomes) {
+    const invoice = await data(
+      await page.request.post('/api/v1/invoices', {
+        data: {
+          supplierInvoiceNumber: o.number,
+          supplierId: f.supplier.id,
+          purchaseOrderId: order.id,
+          goodsReceiptId: receipt.id,
+          invoiceDate: new Date().toISOString(),
+          items: [
+            { ...o.line, variantId: f.variant.id, purchaseOrderItemId: order.items[0].id, goodsReceiptItemId: receipt.items[0].id },
+          ],
+        },
+      })
+    );
+    if (!o.unmatched) await data(await page.request.post(`/api/v1/invoices/${invoice.id}/match`));
+  }
+
+  const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
+  for (const o of outcomes) {
+    expect(stored.find((i: any) => i.supplierInvoiceNumber === o.number).status).toBe(o.code);
+  }
+
+  await page.goto('/invoices');
+  const colours: Record<string, string> = {};
+  for (const o of outcomes) {
+    const row = page.getByRole('row').filter({ hasText: o.number });
+    const badge = row.getByText(o.label, { exact: true });
+    await expect(badge).toBeVisible();
+    await expect(row).not.toContainText(o.code.replace(/_/g, ' '));
+    colours[o.code] = await badge.evaluate((el) => getComputedStyle(el).backgroundColor);
+  }
+  const { MULTIPLE_MISMATCH: multiple, ...others } = colours;
+  expect(Object.values(others)).not.toContain(multiple);
+  // Slate 100, what the badge falls back to for a status without a colour of its own.
+  expect(multiple).not.toBe('rgb(241, 245, 249)');
+});
+
+// Intent: the panel is in Turkish, so refusing an order names its status in Turkish, not by its code.
+test('approving an order that is already approved is refused with the status named in Turkish', async ({ page }) => {
+  const order = await approvedOrder(page.request, await fixtures(page.request));
+
+  const again = await page.request.post(`/api/v1/purchase-orders/${order.id}/approve`);
+  expect(again.ok()).toBe(false);
+  expect((await again.json()).error).toBe(
+    'Yalnızca Taslak veya Onay Bekliyor durumundaki siparişler onaylanabilir. (Mevcut: Onaylandı)'
+  );
 });
 
 test('supplier return wizard drafts a return that takes stock off the shelf when completed', async ({ page }) => {
@@ -193,9 +263,9 @@ test('supplier return wizard drafts a return that takes stock off the shelf when
   await page.getByRole('button', { name: 'İade Taslağını Kaydet' }).click();
 
   const row = page.getByRole('row').filter({ hasText: f.supplier.company });
-  await expect(row).toContainText('DRAFT');
+  await expect(row).toContainText('Taslak');
   await row.getByRole('button', { name: 'İadeyi Tamamla' }).click();
-  await expect(row).toContainText('COMPLETED');
+  await expect(row).toContainText('Tamamlandı');
   expect(await stockOnShelf(page.request, f.location.id)).toBe(before - 2);
 });
 

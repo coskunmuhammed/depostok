@@ -14,6 +14,7 @@ import {
   Sliders,
   Sparkles,
 } from 'lucide-react';
+import { CAMPAIGN_STATUS_LABELS, CAMPAIGN_TYPE_LABELS, labelFor } from '@/lib/status-labels';
 
 export default function CampaignsPage() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
@@ -160,14 +161,14 @@ export default function CampaignsPage() {
                   <h3 className="text-lg font-bold text-white">{c.name}</h3>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${c.status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
-                  {c.status}
+                  {labelFor(CAMPAIGN_STATUS_LABELS, c.status)}
                 </span>
               </div>
 
               <div className="space-y-2 text-xs text-slate-400 border-t border-slate-800/80 pt-3">
                 <div className="flex justify-between">
                   <span>Kampanya Tipi:</span>
-                  <span className="font-semibold text-slate-200">{c.type}</span>
+                  <span className="font-semibold text-slate-200">{labelFor(CAMPAIGN_TYPE_LABELS, c.type)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Öncelik (Priority):</span>

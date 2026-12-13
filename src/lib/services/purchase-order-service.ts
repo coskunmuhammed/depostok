@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { PURCHASE_ORDER_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreatePOItemInput {
   productId?: string;
@@ -145,7 +146,9 @@ export async function approvePurchaseOrder(tenantId: string, userId: string, poI
     }
 
     if (po.status !== PurchaseOrderStatus.DRAFT && po.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
-      throw new AppError(`Yalnızca DRAFT veya PENDING_APPROVAL durumundaki siparişler onaylanabilir. (Mevcut: ${po.status})`);
+      throw new AppError(
+        `Yalnızca ${PURCHASE_ORDER_STATUS_LABELS.DRAFT} veya ${PURCHASE_ORDER_STATUS_LABELS.PENDING_APPROVAL} durumundaki siparişler onaylanabilir. (Mevcut: ${labelFor(PURCHASE_ORDER_STATUS_LABELS, po.status)})`
+      );
     }
 
     const updated = await tx.purchaseOrder.update({

@@ -17,6 +17,7 @@ import { Modal } from '@/components/ui/Modal';
 import { api } from '@/lib/client/api';
 import { FormError } from '@/components/ui/FormError';
 import { ReplenishmentOrderForm } from '@/components/purchasing/ReplenishmentOrderForm';
+import { REPLENISHMENT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export default function ReplenishmentPage() {
   const [branches, setBranches] = useState<any[]>([]);
@@ -255,7 +256,7 @@ export default function ReplenishmentPage() {
                               : 'bg-emerald-500/20 text-emerald-400'
                           }`}
                         >
-                          {s.status}
+                          {labelFor(REPLENISHMENT_STATUS_LABELS, s.status)}
                         </span>
                       </td>
                     </tr>

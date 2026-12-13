@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SupplierReturnWizard } from '@/components/purchasing/SupplierReturnWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatDate } from '@/lib/formatters';
+import { SUPPLIER_RETURN_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { Plus } from 'lucide-react';
 
 interface SupplierReturnRecordUI {
@@ -96,7 +97,7 @@ export default function SupplierReturnsPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      accessor: (item) => <StatusBadge status={item.status} label={labelFor(SUPPLIER_RETURN_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
     {
@@ -127,7 +128,7 @@ export default function SupplierReturnsPage() {
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
         title="Tedarikçi İade Yönetimi"
-        subtitle="Hasarlı, kusurlu veya yanlış gelen ürünlerin tedarikçiye iadesi ve TEDARIKCI_IADE stok düşüşü."
+        subtitle="Hasarlı, kusurlu veya yanlış gelen ürünlerin tedarikçiye iadesi ve stoktan düşülmesi."
         breadcrumbs={[{ label: 'Tedarikçi İadeleri' }]}
         actions={
           <button

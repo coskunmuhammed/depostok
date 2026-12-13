@@ -3,6 +3,7 @@ import { AuthContext } from '@/lib/auth-context';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { MovementType } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
+import { STOCK_REQUEST_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreateStockRequestInput {
   sourceBranchId: string;
@@ -84,7 +85,7 @@ export async function approveStockRequest(
     }
 
     if (stockRequest.status !== 'REQUESTED') {
-      throw new AppError(`Talep onaylanabilir durumda değil (${stockRequest.status}).`);
+      throw new AppError(`Talep onaylanabilir durumda değil (${labelFor(STOCK_REQUEST_STATUS_LABELS, stockRequest.status)}).`);
     }
 
     // Update item approved quantities

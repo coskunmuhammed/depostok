@@ -18,6 +18,8 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { ROLE_LABELS } from '@/lib/permission-labels';
+import { labelFor } from '@/lib/status-labels';
 
 interface TopbarProps {
   onOpenMobileMenu: () => void;
@@ -185,7 +187,7 @@ export function Topbar({
             </div>
             <div className="text-left hidden xl:block">
               <div className="text-xs font-bold text-slate-900 leading-tight truncate max-w-[130px]">{userEmail}</div>
-              <div className="text-[10px] text-slate-500 font-mono">{roles.join(', ')}</div>
+              <div className="text-[10px] text-slate-500">{roles.map((r) => labelFor(ROLE_LABELS, r)).join(', ')}</div>
             </div>
           </button>
 

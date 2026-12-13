@@ -63,7 +63,7 @@ export function AvenqFooter() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span>didimkiyi.com status: <strong className="text-emerald-400 font-medium">operational</strong></span>
+              <span>didimkiyi.com durumu: <strong className="text-emerald-400 font-medium">çalışıyor</strong></span>
             </div>
           </div>
 

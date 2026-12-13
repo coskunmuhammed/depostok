@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { GoodsReceiptWizard } from '@/components/purchasing/GoodsReceiptWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatDate } from '@/lib/formatters';
+import { GOODS_RECEIPT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { Plus, Eye, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 
@@ -106,7 +107,7 @@ export default function GoodsReceiptsPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      accessor: (item) => <StatusBadge status={item.status} label={labelFor(GOODS_RECEIPT_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
     {

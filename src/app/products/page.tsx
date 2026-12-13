@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApi, matchesSearch } from '@/lib/client/use-api';
 import { FormError } from '@/components/ui/FormError';
 import { MOVEMENT_LABELS, STATUS_LABELS } from '@/lib/movement-labels';
+import { AUDIT_ACTION_LABELS, labelFor } from '@/lib/status-labels';
 import { NewProductModal, VariantForm } from './ProductForms';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -345,7 +346,7 @@ function ProductDetailTab({ productId, tab }: { productId: string; tab: 'stock' 
       empty="Bu ürün için denetim kaydı yok."
       rows={data.auditLogs.map((a: any) => ({
         key: a.id,
-        main: a.action,
+        main: labelFor(AUDIT_ACTION_LABELS, a.action),
         side: `${formatDate(a.createdAt, true)} · ${a.user?.name || '-'}`,
       }))}
     />
