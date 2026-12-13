@@ -22,7 +22,7 @@ function client(): PrismaClient {
   return globalForPrisma.prismaClient;
 }
 
-/** Every query made while `work` runs is limited to this tenant by row level security. */
+/** Row level security limits every query made while `work` runs to this tenant, on the tables that have a tenantId. */
 export function runAsTenant<T>(tenantId: string, work: () => Promise<T>): Promise<T> {
   return tenantStore.run(tenantId, work);
 }

@@ -48,7 +48,7 @@ Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bi
 
 ## Yetki ve satır düzeyi güvenlik
 
-- Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Her sorgu oturumdaki kiracıyla sınırlanır; kiracı bilinmiyorsa hiçbir satır dönmez. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
+- Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
 - API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
 - Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır ve `npm run db:seed` ile veritabanına işlenir. Güncellemeden sonra seed'i çalıştırın.
 - POS test laboratuvarının veri yükleme ve sıfırlama uçları canlı ortamda (`NODE_ENV=production`) kapalıdır.
