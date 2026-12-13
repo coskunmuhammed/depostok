@@ -9,7 +9,7 @@ test.describe('POS Test Lab & Sandbox E2E Automated Test Suite', () => {
 
     // 2. Check Pilot Readiness Tab
     // The readiness tab has two h3 headings; the first one is the overall pilot status.
-    await expect(page.locator('h3').first()).toContainText('STORE PILOT READY');
+    await expect(page.locator('h3').first()).toContainText('Mağaza Pilotuna Hazır');
 
     // 3. Switch to Barcode Test Panel
     await page.click('button:has-text("Barkod Test Paneli")');

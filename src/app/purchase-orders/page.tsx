@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { PurchaseOrderWizard } from '@/components/purchasing/PurchaseOrderWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { PURCHASE_ORDER_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { Plus, Eye } from 'lucide-react';
 
 interface PurchaseOrderRecord {
@@ -97,7 +98,7 @@ export default function PurchaseOrdersPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      accessor: (item) => <StatusBadge status={item.status} label={labelFor(PURCHASE_ORDER_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
     {

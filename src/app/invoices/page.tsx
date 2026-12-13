@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { InvoiceWizard } from '@/components/purchasing/InvoiceWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { INVOICE_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { Plus } from 'lucide-react';
 
 interface InvoiceRecordUI {
@@ -100,8 +101,8 @@ export default function InvoicesPage() {
     },
     {
       key: 'status',
-      header: '3-Way Match Durumu',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      header: 'Eşleştirme Durumu',
+      accessor: (item) => <StatusBadge status={item.status} label={labelFor(INVOICE_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
     {
@@ -113,7 +114,7 @@ export default function InvoicesPage() {
             onClick={() => handleMatch(item.id)}
             className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1 rounded-lg shadow-xs transition-colors cursor-pointer"
           >
-            Yeniden Eşleştir (Match)
+            Yeniden Eşleştir
           </button>
         </div>
       ),
@@ -124,7 +125,7 @@ export default function InvoicesPage() {
   return (
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
-        title="Fatura Eşleştirme (Three-Way Invoice Matching)"
+        title="Fatura Eşleştirme"
         subtitle="Satın Alma Siparişi (PO) ↔ Mal Kabul İrsaliyesi ↔ Tedarikçi Faturası 3 yollu kalem bazlı analiz."
         breadcrumbs={[{ label: 'Faturalar' }]}
         actions={

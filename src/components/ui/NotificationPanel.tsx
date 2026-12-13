@@ -14,6 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
+import { NOTIFICATION_TYPE_LABELS, labelFor } from '@/lib/status-labels';
 import Link from 'next/link';
 import { clsx } from 'clsx';
 
@@ -147,7 +148,7 @@ export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
 
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-400 font-mono">
                     <span>{formatDate(item.createdAt)}</span>
-                    <span className="uppercase text-slate-500 font-bold">{item.type}</span>
+                    <span className="uppercase text-slate-500 font-bold">{labelFor(NOTIFICATION_TYPE_LABELS, item.type)}</span>
                   </div>
                 </div>
               ))

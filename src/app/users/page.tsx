@@ -22,6 +22,8 @@ import { formatDate } from '@/lib/formatters';
 import { PinModal } from './PinModal';
 import Link from 'next/link';
 import { ROLE_LABELS } from '@/lib/permission-labels';
+import { labelFor } from '@/lib/status-labels';
+import { matchesSearch } from '@/lib/client/use-api';
 
 interface UserItem {
   id: string;
@@ -115,7 +117,7 @@ export default function UsersPage() {
     return (
       u.name.toLowerCase().includes(q) ||
       u.email.toLowerCase().includes(q) ||
-      u.roles.some((r) => r.toLowerCase().includes(q))
+      u.roles.some((r) => r.toLowerCase().includes(q) || matchesSearch(searchQuery, labelFor(ROLE_LABELS, r)))
     );
   });
 
@@ -149,7 +151,7 @@ export default function UsersPage() {
                 key={i}
                 className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200 uppercase"
               >
-                {r}
+                {labelFor(ROLE_LABELS, r)}
               </span>
             ))
           ) : (

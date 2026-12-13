@@ -23,6 +23,7 @@ import {
   Activity,
   Award,
 } from 'lucide-react';
+import { POS_CHECK_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export default function PosTestLabPage() {
   // Test Mode
@@ -239,7 +240,7 @@ export default function PosTestLabPage() {
                 : 'bg-slate-800 text-slate-400 hover:text-white'
             }`}
           >
-            SAFE SIMULATION
+            GÜVENLİ SİMÜLASYON
           </button>
           <button
             onClick={() => setTestMode('TRANSACTION_TEST')}
@@ -249,7 +250,7 @@ export default function PosTestLabPage() {
                 : 'bg-slate-800 text-slate-400 hover:text-white'
             }`}
           >
-            TRANSACTION TEST (DEV ONLY)
+            İŞLEM TESTİ (YALNIZCA GELİŞTİRME)
           </button>
         </div>
       </div>
@@ -263,7 +264,7 @@ export default function PosTestLabPage() {
           }`}
         >
           <Activity className="w-4 h-4 text-indigo-400" />
-          Pilot Checklist ({readiness?.overallStatus || 'Kontrol Ediliyor'})
+          Pilot Kontrol Listesi ({labelFor(POS_CHECK_STATUS_LABELS, readiness?.overallStatus) || 'Kontrol Ediliyor'})
         </button>
 
         <button
@@ -334,7 +335,7 @@ export default function PosTestLabPage() {
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Mağaza Pilotu Genel Durum</span>
               <h3 className={`text-2xl font-black ${readiness?.overallStatus === 'STORE PILOT READY' ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {readiness?.overallStatus || 'Yükleniyor...'}
+                {labelFor(POS_CHECK_STATUS_LABELS, readiness?.overallStatus) || 'Yükleniyor...'}
               </h3>
             </div>
             <button
@@ -361,7 +362,7 @@ export default function PosTestLabPage() {
                       : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
                 >
-                  {check.status}
+                  {labelFor(POS_CHECK_STATUS_LABELS, check.status)}
                 </span>
               </div>
             ))}
@@ -519,7 +520,7 @@ export default function PosTestLabPage() {
                         : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                     }`}
                   >
-                    {barcodeDiagnosis.status}
+                    {labelFor(POS_CHECK_STATUS_LABELS, barcodeDiagnosis.status)}
                   </span>
                 </div>
 
@@ -610,7 +611,7 @@ export default function PosTestLabPage() {
                   <div key={res.register} className="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-1">
                     <span className="text-xs font-bold text-white block">{res.register}</span>
                     <span className={`text-xs font-black ${res.status === 'PASS' ? 'text-emerald-400' : 'text-amber-400'}`}>
-                      {res.status}
+                      {labelFor(POS_CHECK_STATUS_LABELS, res.status)}
                     </span>
                     <p className="text-[11px] text-slate-400">{res.message}</p>
                   </div>
