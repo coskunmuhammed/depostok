@@ -146,7 +146,12 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
   await page.getByLabel('Sağlam Ürün Yerleştirilecek Raf').selectOption(f.location.id);
   await page.getByLabel('Hasarlı Ürün Karantina Lokasyonu').selectOption(f.location.id);
   await next(page, 1);
+  // Under next dev the first call to the complete route compiles it, which can outlast the 5 s expect wait.
+  const posted = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && /\/api\/v1\/goods-receipts\/[^/]+\/complete$/.test(new URL(r.url()).pathname)
+  );
   await page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click();
+  expect((await posted).ok()).toBe(true);
 
   await expect(page.getByRole('row').filter({ hasText: deliveryNote })).toContainText('Tamamlandı');
   expect(await stockOnShelf(page.request, f.location.id)).toBe(before + 5);
