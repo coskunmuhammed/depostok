@@ -12,7 +12,7 @@ async function data(response: Awaited<ReturnType<APIRequestContext['get']>>) {
 
 async function fixtures(api: APIRequestContext) {
   const supplier = await data(await api.post('/api/supplier', { data: { company: `Ege Tekstil ${unique()}` } }));
-  const warehouses = await data(await api.get('/api/warehouse'));
+  const warehouses = await data(await api.get('/api/v1/warehouses'));
   const warehouse = warehouses.find((w: any) => w.code === 'DEPO-MAIN');
   const products = await data(await api.get('/api/product'));
   const product = products.find((p: any) => p.mainSku === 'TSH-2026-001');

@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import type { ReplenishmentSuggestion } from '@/lib/services/replenishment-service';
 import { FormField } from '@/components/ui/Tabs';
-import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
-import { ErrorBanner, fieldClass } from './wizard';
+import { api } from '@/lib/client/api';
+import { postJson, fetchVariantOptions, VariantOption } from './api';
+import { fieldClass } from './wizard';
+import { FormError } from '@/components/ui/FormError';
 
 const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
 
@@ -38,10 +40,10 @@ export function ReplenishmentOrderForm({
 
   useEffect(() => {
     Promise.all([
-      apiRequest<any[]>('/api/supplier'),
-      apiRequest<any[]>('/api/warehouse'),
+      api<any[]>('/api/supplier'),
+      api<any[]>('/api/v1/warehouses'),
       fetchVariantOptions(),
-      apiRequest<any[]>('/api/v1/purchase-orders'),
+      api<any[]>('/api/v1/purchase-orders'),
     ])
       .then(([s, w, v, orders]) => {
         const open = openOrderQuantities(orders);
@@ -107,7 +109,7 @@ export function ReplenishmentOrderForm({
 
   return (
     <div className="space-y-3 text-xs">
-      <ErrorBanner message={error} />
+      <FormError message={error} />
       <FormField label="Tedarikçi Firma" required>
         <select aria-label="Tedarikçi Firma" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={fieldClass}>
           <option value="">-- Tedarikçi seçiniz --</option>

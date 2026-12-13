@@ -7,7 +7,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { PurchaseOrderWizard } from '@/components/purchasing/PurchaseOrderWizard';
-import { ErrorBanner } from '@/components/purchasing/wizard';
+import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Plus, Eye } from 'lucide-react';
 
@@ -154,7 +154,7 @@ export default function PurchaseOrdersPage() {
         }
       />
 
-      <ErrorBanner message={loadError} />
+      <FormError message={loadError} />
 
       <DataTable
         columns={columns}

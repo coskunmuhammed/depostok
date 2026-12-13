@@ -7,7 +7,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { SupplierReturnWizard } from '@/components/purchasing/SupplierReturnWizard';
-import { ErrorBanner } from '@/components/purchasing/wizard';
+import { FormError } from '@/components/ui/FormError';
 import { formatDate } from '@/lib/formatters';
 import { Plus } from 'lucide-react';
 
@@ -140,7 +140,7 @@ export default function SupplierReturnsPage() {
         }
       />
 
-      <ErrorBanner message={loadError} />
+      <FormError message={loadError} />
 
       <DataTable
         columns={columns}

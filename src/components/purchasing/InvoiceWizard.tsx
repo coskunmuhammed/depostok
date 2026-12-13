@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { apiRequest, postJson, lineTotal } from './api';
-import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { api } from '@/lib/client/api';
+import { postJson, lineTotal } from './api';
+import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { FormError } from '@/components/ui/FormError';
 
 interface Line {
   goodsReceiptItemId: string;
@@ -38,7 +40,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    Promise.all([apiRequest<any[]>('/api/v1/goods-receipts?status=COMPLETED'), apiRequest<any[]>('/api/v1/purchase-orders')])
+    Promise.all([api<any[]>('/api/v1/goods-receipts?status=COMPLETED'), api<any[]>('/api/v1/purchase-orders')])
       .then(([r, o]) => {
         setReceipts(r);
         setOrders(o);
@@ -118,7 +120,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
   return (
     <div className="space-y-4">
       <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
-      <ErrorBanner message={error} />
+      <FormError message={error} />
 
       {step === 1 && (
         <FormSection title="1. Faturalanan Mal Kabul">

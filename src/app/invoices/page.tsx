@@ -9,7 +9,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { InvoiceWizard } from '@/components/purchasing/InvoiceWizard';
-import { ErrorBanner } from '@/components/purchasing/wizard';
+import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { Plus } from 'lucide-react';
 
@@ -141,7 +141,7 @@ export default function InvoicesPage() {
         }
       />
 
-      <ErrorBanner message={loadError || warning} />
+      <FormError message={loadError || warning} />
 
       <Suspense fallback={<div className="p-8 text-center text-xs">Yükleniyor...</div>}>
         <DataTable

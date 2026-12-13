@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { BarcodeInput } from '@/components/ui/ProductAvatar';
-import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
-import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { api } from '@/lib/client/api';
+import { postJson, fetchVariantOptions, VariantOption } from './api';
+import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { FormError } from '@/components/ui/FormError';
 
 interface Line {
   purchaseOrderItemId: string;
@@ -44,7 +46,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    Promise.all([apiRequest<any[]>('/api/v1/purchase-orders'), apiRequest<any[]>('/api/warehouse'), fetchVariantOptions()])
+    Promise.all([api<any[]>('/api/v1/purchase-orders'), api<any[]>('/api/v1/warehouses'), fetchVariantOptions()])
       .then(([o, w, v]) => {
         setOrders(o.filter((po) => po.status === 'APPROVED' || po.status === 'PARTIALLY_RECEIVED'));
         setWarehouses(w);
@@ -60,7 +62,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
     setQuarantineId('');
     if (!warehouseId) return;
     setLoadError('');
-    apiRequest<any[]>(`/api/location?warehouseId=${warehouseId}`)
+    api<any[]>(`/api/location?warehouseId=${warehouseId}`)
       .then(setLocations)
       .catch((e) => setLoadError(e.message));
   }, [warehouseId, setLoadError]);
@@ -181,7 +183,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
   return (
     <div className="space-y-4">
       <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
-      <ErrorBanner message={error} />
+      <FormError message={error} />
 
       {step === 1 && (
         <FormSection title="1. İlgili Satın Alma Siparişi (PO)">

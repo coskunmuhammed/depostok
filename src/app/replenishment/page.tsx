@@ -14,8 +14,8 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
-import { apiRequest } from '@/components/purchasing/api';
-import { ErrorBanner } from '@/components/purchasing/wizard';
+import { api } from '@/lib/client/api';
+import { FormError } from '@/components/ui/FormError';
 import { ReplenishmentOrderForm } from '@/components/purchasing/ReplenishmentOrderForm';
 
 export default function ReplenishmentPage() {
@@ -35,7 +35,7 @@ export default function ReplenishmentPage() {
 
   const fetchBranches = async () => {
     try {
-      const registers = await apiRequest<any[]>('/api/v1/registers');
+      const registers = await api<any[]>('/api/v1/registers');
       const unique = Array.from(new Map(registers.map((r) => [r.branch.id, r.branch])).values());
       setBranches(unique);
       if (unique.length > 0) {
@@ -94,7 +94,7 @@ export default function ReplenishmentPage() {
 
     setIsCreatingDraft(true);
     try {
-      const warehouses = await apiRequest<any[]>('/api/warehouse');
+      const warehouses = await api<any[]>('/api/v1/warehouses');
       const source = warehouses.find((w) => w.type === 'MAIN_WAREHOUSE');
       const target = warehouses.find((w) => w.type === 'STORE' && w.branchId === selectedBranchId);
       if (!source || !target) {
@@ -179,7 +179,7 @@ export default function ReplenishmentPage() {
         </div>
       </div>
 
-      <ErrorBanner message={error} />
+      <FormError message={error} />
       {createdOrderNumber && (
         <div role="status" className="mb-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-semibold">
           {createdOrderNumber} numaralı satın alma siparişi taslağı oluşturuldu.{' '}

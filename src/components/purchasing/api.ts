@@ -1,17 +1,9 @@
-// The API answers failures as { error } with or without success:false, so both are checked.
-export async function apiRequest<T = any>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) {
-    throw new Error(body?.error || `İstek başarısız oldu (HTTP ${res.status}).`);
-  }
-  return body.data as T;
-}
+import { api } from '@/lib/client/api';
 
 export function postJson<T = any>(url: string, payload?: unknown, headers?: Record<string, string>) {
-  return apiRequest<T>(url, {
+  return api<T>(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers,
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
 }
@@ -28,7 +20,7 @@ export interface VariantOption {
 }
 
 export async function fetchVariantOptions(): Promise<VariantOption[]> {
-  const products = await apiRequest<any[]>('/api/product');
+  const products = await api<any[]>('/api/product');
   return products.flatMap((product) =>
     product.variants
       .filter((v: any) => v.status === 'ACTIVE')

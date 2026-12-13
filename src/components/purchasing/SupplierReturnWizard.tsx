@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
-import { apiRequest, postJson, fetchVariantOptions, VariantOption } from './api';
-import { ErrorBanner, WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { api } from '@/lib/client/api';
+import { postJson, fetchVariantOptions, VariantOption } from './api';
+import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import { FormError } from '@/components/ui/FormError';
 
 interface Line {
   key: string;
@@ -34,7 +36,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    Promise.all([apiRequest<any[]>('/api/supplier'), apiRequest<any[]>('/api/warehouse'), fetchVariantOptions()])
+    Promise.all([api<any[]>('/api/supplier'), api<any[]>('/api/v1/warehouses'), fetchVariantOptions()])
       .then(([s, w, v]) => {
         setSuppliers(s);
         setWarehouses(w);
@@ -99,7 +101,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
   return (
     <div className="space-y-4">
       <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
-      <ErrorBanner message={error} />
+      <FormError message={error} />
 
       {step === 1 && (
         <FormSection title="1. Tedarikçi, Depo ve Gerekçe">

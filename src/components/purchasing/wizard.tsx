@@ -14,15 +14,6 @@ export function useWizardSteps() {
   return { step, goTo, error: loadError || error, setError, setLoadError };
 }
 
-export function ErrorBanner({ message }: { message: string }) {
-  if (!message) return null;
-  return (
-    <div role="alert" className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-xs font-semibold">
-      {message}
-    </div>
-  );
-}
-
 export function WizardFooter({
   step,
   lastStep,

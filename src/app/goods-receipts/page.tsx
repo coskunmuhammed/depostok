@@ -7,7 +7,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
 import { GoodsReceiptWizard } from '@/components/purchasing/GoodsReceiptWizard';
-import { ErrorBanner } from '@/components/purchasing/wizard';
+import { FormError } from '@/components/ui/FormError';
 import { formatDate } from '@/lib/formatters';
 import { Plus, Eye, Smartphone } from 'lucide-react';
 import Link from 'next/link';
@@ -168,7 +168,7 @@ export default function GoodsReceiptsPage() {
         }
       />
 
-      <ErrorBanner message={loadError || warning} />
+      <FormError message={loadError || warning} />
 
       <DataTable
         columns={columns}
