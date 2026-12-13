@@ -109,7 +109,7 @@ export default function ReplenishmentPage() {
           sourceWarehouseId: source.id,
           targetWarehouseId: target.id,
           items,
-          notes: 'Mağaza Otomatik Replenishment Motoru Transfer Taslağı',
+          notes: 'Mağaza Otomatik İkmal Motoru Transfer Taslağı',
         }),
       });
 
@@ -134,7 +134,7 @@ export default function ReplenishmentPage() {
         <div>
           <h1 className="text-2xl font-black flex items-center gap-3 tracking-tight text-white">
             <RefreshCw className="w-8 h-8 text-emerald-400" />
-            OTOMATİK MAĞAZA STOK REPLENISHMENT MOTORU
+            OTOMATİK MAĞAZA STOK İKMAL MOTORU
           </h1>
           <p className="text-slate-400 text-sm mt-1">
             Satış hızına ve hedef stok seviyelerine göre ana depodan mağazaya otomatik transfer önerileri üretin.
@@ -210,7 +210,7 @@ export default function ReplenishmentPage() {
               {loading ? (
                 <tr>
                   <td colSpan={10} className="p-8 text-center text-slate-500 font-medium">
-                    Replenishment önerileri hesaplanıyor...
+                    İkmal önerileri hesaplanıyor...
                   </td>
                 </tr>
               ) : suggestions.length === 0 ? (

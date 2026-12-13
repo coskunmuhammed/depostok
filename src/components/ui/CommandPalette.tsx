@@ -259,7 +259,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-300 text-slate-700 font-bold">↑↓</span> Gezin
             <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-300 text-slate-700 font-bold ml-2">↵</span> Seç
           </span>
-          <span className="font-semibold text-slate-600">PostgreSQL Live Global Search</span>
+          <span className="font-semibold text-slate-600">Tüm kayıtlarda canlı arama</span>
         </div>
       </div>
     </div>

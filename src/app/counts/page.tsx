@@ -58,7 +58,7 @@ export default function CountsPage() {
       header: 'Kör Sayım',
       accessor: (item) => (
         <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-          {item.isBlindCount ? 'Evet (Blind)' : 'Hayır'}
+          {item.isBlindCount ? 'Evet' : 'Hayır'}
         </span>
       ),
       align: 'center',
@@ -112,7 +112,7 @@ export default function CountsPage() {
     <AppShell>
       <PageHeader
         title="Stok Sayım Oturumları"
-        subtitle="Masaüstü sayım takibi, kör sayım (blind count) modu ve sayım farkı onay ekranı."
+        subtitle="Masaüstü sayım takibi, kör sayım modu ve sayım farkı onay ekranı."
         breadcrumbs={[{ label: 'Sayım' }]}
         actions={
           <div className="flex items-center gap-2">

@@ -57,7 +57,7 @@ export default function AuditLogsPage() {
         setLogs(data.data);
       }
     } catch (err) {
-      console.error('Audit logları yüklenirken hata:', err);
+      console.error('Denetim kayıtları yüklenirken hata:', err);
     } finally {
       setIsLoading(false);
     }
@@ -131,7 +131,7 @@ export default function AuditLogsPage() {
   return (
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
-        title="Sistem & Operasyon Denetim Logları"
+        title="Sistem & Operasyon Denetim Kayıtları"
         subtitle="Veritabanında gerçekleşen tüm mal kabul, stok transferi, sayım ve kullanıcı işlemlerinin silinemez güvenlik kayıtları."
         actions={
           <button
@@ -155,15 +155,15 @@ export default function AuditLogsPage() {
         />
         <MetricCard
           title="Kayıt Bütünlüğü"
-          value="İmzalı (Immutable)"
-          subtext="PostgreSQL Audit Trigger Guarded"
+          value="Değiştirilemez"
+          subtext="Tetikleyiciyle korunur"
           icon={ShieldCheck}
           variant="success"
         />
         <MetricCard
           title="Son İşlem Zamanı"
           value={logs.length > 0 ? formatDate(logs[0].createdAt, true) : 'Kayıt Yok'}
-          subtext="Gerçek Zamanlı Log Akışı"
+          subtext="Gerçek zamanlı kayıt akışı"
           icon={Clock}
           variant="default"
         />
@@ -211,9 +211,9 @@ export default function AuditLogsPage() {
           <div className="p-4 bg-slate-900 text-slate-100 rounded-xl space-y-2 font-mono text-xs overflow-x-auto shadow-inner border border-slate-800">
             <div className="flex items-center justify-between text-slate-400 border-b border-slate-800 pb-2">
               <span className="flex items-center gap-2 text-sky-400 font-bold">
-                <FileCode className="w-4 h-4" /> Detaylı JSON Payload
+                <FileCode className="w-4 h-4" /> Ayrıntılı JSON Verisi
               </span>
-              <span>LOG ID: {expandedId}</span>
+              <span>KAYIT ID: {expandedId}</span>
             </div>
             <pre className="text-emerald-400 leading-relaxed">
               {JSON.stringify(logs.find((l) => l.id === expandedId)?.details, null, 2)}

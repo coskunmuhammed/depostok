@@ -106,7 +106,7 @@ export default function MobileTerminalHubPage() {
           <div>
             <h1 className="text-xs font-black tracking-wider text-white uppercase">DİDİM EL TERMİNALİ</h1>
             <p className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-              <Clock className="w-3 h-3 text-sky-400" /> Sync: {formatDate(lastSync, true)}
+              <Clock className="w-3 h-3 text-sky-400" /> Son eşitleme: {formatDate(lastSync, true)}
             </p>
           </div>
         </div>
@@ -118,7 +118,7 @@ export default function MobileTerminalHubPage() {
             }`}
           >
             {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-            <span>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+            <span>{isOnline ? 'ÇEVRİMİÇİ' : 'ÇEVRİMDIŞI'}</span>
           </div>
         </div>
       </div>

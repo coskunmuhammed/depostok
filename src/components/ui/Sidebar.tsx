@@ -57,8 +57,8 @@ export function Sidebar({
 
   const MENU_ITEMS = [
     { label: 'Genel Bakış', href: '/', icon: LayoutDashboard, permission: undefined },
-    { label: 'Kasa (POS Terminal)', href: '/pos', icon: Store, isHighlight: true, permission: 'RETAIL_POS_ACCESS' },
-    { label: 'Kasa Dashboard', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
+    { label: 'Kasa (POS Terminali)', href: '/pos', icon: Store, isHighlight: true, permission: 'RETAIL_POS_ACCESS' },
+    { label: 'Kasa Paneli', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
     { label: 'Satış Geçmişi', href: '/sales', icon: Receipt, permission: 'RETAIL_SALE_VIEW' },
     { label: 'Ürünler', href: '/products', icon: Package, permission: 'PRODUCT_VIEW' },
     { label: 'İçe Aktarma', href: '/import', icon: Upload, permission: 'PRODUCT_CREATE' },
@@ -166,7 +166,7 @@ export function Sidebar({
         <button
           onClick={onToggleCollapse}
           className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer flex-shrink-0"
-          title={isCollapsed ? 'Sidebar Genişlet' : 'Sidebar Daralt'}
+          title={isCollapsed ? 'Menüyü Genişlet' : 'Menüyü Daralt'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>

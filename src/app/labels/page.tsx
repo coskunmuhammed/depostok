@@ -118,7 +118,7 @@ export default function ThermalLabelPage() {
             <label className="block text-xs font-semibold text-slate-700 mb-1">Şablon Ölçüsü</label>
             <div className="grid grid-cols-2 gap-2">
               {[
-                { w: 50, h: 30, label: '50x30 mm (Std)' },
+                { w: 50, h: 30, label: '50x30 mm (Standart)' },
                 { w: 40, h: 20, label: '40x20 mm' },
                 { w: 40, h: 30, label: '40x30 mm' },
                 { w: 50, h: 40, label: '50x40 mm' },
@@ -156,7 +156,7 @@ export default function ThermalLabelPage() {
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  {d} DPI ({d === 203 ? '8 dot/mm' : '12 dot/mm'})
+                  {d} DPI ({d === 203 ? '8 nokta/mm' : '12 nokta/mm'})
                 </button>
               ))}
             </div>
@@ -181,7 +181,7 @@ export default function ThermalLabelPage() {
               onChange={(e) => setPrinterFormat(e.target.value as any)}
               className="w-full bg-white border border-slate-300 rounded-xl p-2 text-xs font-semibold text-slate-900 outline-none"
             >
-              <option value="HTML_SVG">HTML/SVG Tarayıcı Spooler (Xprinter/TSC/Zebra)</option>
+              <option value="HTML_SVG">HTML/SVG Tarayıcı Yazdırma (Xprinter/TSC/Zebra)</option>
               <option value="ZPL">Zebra ZPL II Ham Kod Çıktısı</option>
             </select>
           </div>

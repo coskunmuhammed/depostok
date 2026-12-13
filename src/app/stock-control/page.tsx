@@ -255,7 +255,7 @@ export default function StockControlPage() {
         <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 mb-6 shadow-xs">
           <div className="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider mb-2">
             <Zap className="w-4 h-4 text-amber-600" />
-            <span>Akıllı Stok Öneri Engine Bildirimleri</span>
+            <span>Akıllı Stok Öneri Motoru Bildirimleri</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-amber-900">
             {criticalAlerts.map((alert) => (
@@ -384,7 +384,7 @@ function AdjustModal({ item, onClose, onSaved }: { item: StockControlItem; onClo
 
         <label className="block space-y-1">
           <span className="block text-xs font-bold text-slate-700">Açıklama / Sebep</span>
-          <textarea rows={3} required minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Düzeltme gerekçesini yazınız (Audit log için zorunlu)..." className="w-full text-xs border border-slate-300 rounded-lg p-2" />
+          <textarea rows={3} required minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Düzeltme gerekçesini yazınız (denetim kaydı için zorunlu)..." className="w-full text-xs border border-slate-300 rounded-lg p-2" />
         </label>
 
         <FormError message={error} />

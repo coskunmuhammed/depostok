@@ -57,10 +57,10 @@ export default function RetailDashboardPage() {
         <div>
           <h1 className="text-2xl font-black flex items-center gap-3 tracking-tight text-white">
             <BarChart3 className="w-8 h-8 text-indigo-400" />
-            RETAIL MANAGEMENT DASHBOARD 2.0
+            PERAKENDE YÖNETİM PANELİ
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Perakende satış performansı, beden eğrisi, sell-through analizi ve formül tabanlı markdown önerileri.
+            Perakende satış performansı, beden eğrisi, satış oranı analizi ve formül tabanlı indirim önerileri.
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export default function RetailDashboardPage() {
         {/* ABV */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
           <div className="flex justify-between items-start text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Ort. Sepet (ABV)</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Ort. Sepet Tutarı</span>
             <ShoppingCart className="w-4 h-4 text-amber-400" />
           </div>
           <p className="text-2xl font-black text-white">{metrics?.averageBasketValue || 0} ₺</p>
@@ -100,7 +100,7 @@ export default function RetailDashboardPage() {
         {/* UPT */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
           <div className="flex justify-between items-start text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Sepet Başı Adet (UPT)</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Sepet Başı Adet</span>
             <Layers className="w-4 h-4 text-sky-400" />
           </div>
           <p className="text-2xl font-black text-sky-400">{metrics?.unitsPerTransaction || 0}</p>
@@ -130,7 +130,7 @@ export default function RetailDashboardPage() {
         {/* Sell-Through */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
           <div className="flex justify-between items-start text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Sell-Through Rate</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Satış Oranı</span>
             <ArrowUpRight className="w-4 h-4 text-emerald-400" />
           </div>
           <p className="text-2xl font-black text-emerald-400">%{metrics?.overallSellThroughPercent || 0}</p>
@@ -154,7 +154,7 @@ export default function RetailDashboardPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
           <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
             <Layers className="w-5 h-5 text-indigo-400" />
-            Size Curve Analysis (Beden Dağılım Performansı)
+            Beden Dağılım Performansı
           </h3>
 
           <div className="space-y-4">
@@ -179,7 +179,7 @@ export default function RetailDashboardPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
           <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
-            Markdown & İndirim Değerlendirme Önerileri
+            İndirim Değerlendirme Önerileri
           </h3>
 
           <div className="space-y-3 max-h-[320px] overflow-y-auto pr-2">
@@ -195,7 +195,7 @@ export default function RetailDashboardPage() {
                   <p className="text-slate-400 text-[11px]">{m.recommendationReason}</p>
                   <div className="flex justify-between text-[10px] text-slate-500 pt-1">
                     <span>Mevcut Stok: {m.currentStock} Adet</span>
-                    <span>Sell-Through: %{m.sellThroughPercent}</span>
+                    <span>Satış Oranı: %{m.sellThroughPercent}</span>
                   </div>
                 </div>
               ))

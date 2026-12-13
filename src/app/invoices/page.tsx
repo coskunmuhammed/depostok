@@ -126,7 +126,7 @@ export default function InvoicesPage() {
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
         title="Fatura Eşleştirme"
-        subtitle="Satın Alma Siparişi (PO) ↔ Mal Kabul İrsaliyesi ↔ Tedarikçi Faturası 3 yollu kalem bazlı analiz."
+        subtitle="Satın Alma Siparişi ↔ Mal Kabul İrsaliyesi ↔ Tedarikçi Faturası 3 yollu kalem bazlı analiz."
         breadcrumbs={[{ label: 'Faturalar' }]}
         actions={
           <button

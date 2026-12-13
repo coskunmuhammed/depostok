@@ -64,7 +64,7 @@ export default async function DashboardPage() {
     <AppShell tenantId={session.tenantCode} tenantName={session.tenantName} userEmail={session.email} roles={session.roles}>
       <PageHeader
         title="Operasyon Komuta Merkezi"
-        subtitle={`${session.tenantName} depo, stok, mal kabul ve operasyonel canlı performans özeti (PostgreSQL Real-Time Data).`}
+        subtitle={`${session.tenantName} depo, stok, mal kabul ve operasyonel canlı performans özeti.`}
         actions={
           <div className="flex items-center gap-2">
             <Link
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
         </div>
 
         <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3 text-indigo-900">
-          <div className="text-[11px] font-bold uppercase text-indigo-700">Bekleyen PO</div>
+          <div className="text-[11px] font-bold uppercase text-indigo-700">Bekleyen Sipariş</div>
           <div className="text-xl font-black mt-1 text-indigo-900">{kpiData.pendingPO} Sipariş</div>
           <Link href="/purchase-orders" className="text-[10px] font-bold underline mt-1 block">Onayla →</Link>
         </div>
@@ -204,7 +204,7 @@ export default async function DashboardPage() {
             <div>
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Clock className="w-4 h-4 text-slate-700" />
-                Operasyon Aktivite Akışı (Canlı Ledger)
+                Operasyon Aktivite Akışı (Canlı Stok Hareketleri)
               </h3>
               <p className="text-xs text-slate-500">Son stok hareketleri</p>
             </div>

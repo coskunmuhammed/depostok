@@ -95,7 +95,7 @@ export default function ChangePasswordPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Yeni Şifre (Min 8 Karakter)</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">Yeni Şifre (en az 8 karakter)</label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                 <input

@@ -263,8 +263,8 @@ export default function UsersPage() {
         />
         <MetricCard
           title="Güvenlik & Rol Uyumu"
-          value="RBAC OK"
-          subtext="JWT Session Guarded"
+          value="Rol Denetimi Etkin"
+          subtext="Oturumlar imzayla korunur"
           icon={ShieldCheck}
           variant="default"
         />

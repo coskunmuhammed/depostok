@@ -12,6 +12,7 @@ import type {
   SupplierReturnStatus,
 } from '@prisma/client';
 import type { ReplenishmentSuggestion } from '@/lib/services/replenishment-service';
+import type { ResolvedPriceResult } from '@/lib/services/price-service';
 
 /** The Turkish name of a code, or the code itself when no name is known yet. */
 export function labelFor(labels: Record<string, string>, code: string | null | undefined): string {
@@ -125,6 +126,13 @@ export const STOCK_REQUEST_STATUS_LABELS: Record<string, string> = {
   TRANSFER_CREATED: 'Transfer Oluşturuldu',
   COMPLETED: 'Tamamlandı',
   CANCELLED: 'İptal',
+};
+
+export const PRICE_SOURCE_LABELS: Record<ResolvedPriceResult['source'], string> = {
+  CUSTOMER_GROUP: 'Müşteri grubu fiyat listesi',
+  BRANCH: 'Şube fiyat listesi',
+  TENANT_DEFAULT: 'Varsayılan fiyat listesi',
+  VARIANT_DEFAULT: 'Ürünün satış fiyatı',
 };
 
 export const REPLENISHMENT_STATUS_LABELS: Record<ReplenishmentSuggestion['status'], string> = {

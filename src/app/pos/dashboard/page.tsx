@@ -70,7 +70,7 @@ export default function PosDashboardPage() {
             <BarChart3 className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-white tracking-wide uppercase">MAĞAZA KASA DASHBOARD</h1>
+            <h1 className="text-xl font-black text-white tracking-wide uppercase">MAĞAZA KASA PANELİ</h1>
             <p className="text-xs text-slate-400">Gerçek zamanlı kasa satış, ciro, iade ve performans analizleri</p>
           </div>
         </div>
@@ -120,7 +120,7 @@ export default function PosDashboardPage() {
       </div>
 
       {isLoading || !stats ? (
-        <div className="p-12 text-center text-slate-500 font-bold text-sm">Dashboard verileri hesaplanıyor...</div>
+        <div className="p-12 text-center text-slate-500 font-bold text-sm">Panel verileri hesaplanıyor...</div>
       ) : (
         <>
           {/* KPI CARDS GRID */}
@@ -186,7 +186,7 @@ export default function PosDashboardPage() {
             <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 className="font-extrabold text-sm text-white flex items-center gap-2">
-                  <Award className="w-5 h-5 text-amber-400" /> EN ÇOK SATILAN ÜRÜNLER (TOP 10)
+                  <Award className="w-5 h-5 text-amber-400" /> EN ÇOK SATILAN 10 ÜRÜN
                 </h3>
                 <span className="text-xs text-slate-500 font-bold">Toplam: {stats.totalItemsSold} Ürün</span>
               </div>
