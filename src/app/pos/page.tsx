@@ -143,7 +143,7 @@ export default function PosTerminalPage() {
   const dialogOwnsCart = useRef(false);
   const [wantsInvoice, setWantsInvoice] = useState(false);
   const [invoiceCustomer, setInvoiceCustomer] = useState(NO_BUYER);
-  const [fiscalSale, setFiscalSale] = useState<FiscalState | null>(null);
+  const [fiscalSale, setFiscalSale] = useState<(FiscalState & { notice?: string }) | null>(null);
   const [showFiscalDialog, setShowFiscalDialog] = useState(false);
   const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
   const [hasFiscalDevice, setHasFiscalDevice] = useState(false);
@@ -258,6 +258,7 @@ export default function PosTerminalPage() {
   };
 
   const handleRegisterChange = (regId: string) => {
+    saleKey.current = null;
     setSelectedRegisterId(regId);
     // Until the new till's session arrives, the previous till's must not take a sale or a cash movement.
     setActiveSession(null);
@@ -752,7 +753,9 @@ export default function PosTerminalPage() {
       });
 
       const data = await res.json();
-      if (res.status < 500) saleKey.current = null;
+      // A changed cart under the same key stays refused until it is cleared, or what was sold would be sold again.
+      const cartChanged = data.code === 'IDEMPOTENCY_PAYLOAD_MISMATCH';
+      if (res.status < 500 && !cartChanged) saleKey.current = null;
       if (data.success && data.fiscal) {
         dialogOwnsCart.current = true;
         // The receipt is the device's, so no preview here; the cart stays until the receipt is out.
@@ -775,7 +778,13 @@ export default function PosTerminalPage() {
         setApprovalPercent((totalDiscount / subtotal) * 100);
       } else {
         showToast(data.error || 'Satış tamamlanamadı', 'error');
-        if (data.code === 'FISCAL_SALE_PENDING') {
+        if (cartChanged && data.fiscal) {
+          // Shown without owning the cart: finishing that sale must not empty what is being rung up now.
+          dialogOwnsCart.current = false;
+          setShowPaymentModal(false);
+          setFiscalSale({ ...data.fiscal, notice: data.error });
+          setShowFiscalDialog(true);
+        } else if (data.code === 'FISCAL_SALE_PENDING') {
           setShowPaymentModal(false);
           await openWaitingSale(selectedRegisterId);
         }

@@ -6,7 +6,7 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { reversePointsInTx } from '@/lib/services/loyalty-service';
 import { MovementType, SaleStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
-import { queueCardRefund } from '@/lib/services/fiscal-service';
+import { invoiceLines, queueCardRefund, receiptRequest } from '@/lib/services/fiscal-service';
 
 export interface SalesReturnItemInput {
   saleItemId: string;
@@ -99,10 +99,10 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       }
     }
 
-    // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid.
-    const beforeCartDiscount = sale.items.reduce((sum, i) => sum + Number(i.lineTotal), 0);
+    // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid:
+    // each line's share of it, to the kuruş, as the invoice splits it.
     const fiscal = await tx.fiscalJob.count({ where: { saleId: sale.id } });
-    const paidShare = fiscal && beforeCartDiscount ? Number(sale.finalAmount) / beforeCartDiscount : 1;
+    const paid = fiscal ? invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null })) : null;
 
     let totalRefundAmount = 0;
     const validatedReturnItems: any[] = [];
@@ -128,26 +128,41 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       }
 
       const listRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
-      const unitRefundPrice = fiscal ? Math.round(listRefundPrice * paidShare * 100) / 100 : listRefundPrice;
-      const lineRefundTotal = unitRefundPrice * itemInput.quantity;
-      totalRefundAmount += lineRefundTotal;
+      // One [quantity, unit price] per distinct price: a line's kuruş do not always divide evenly by its pieces.
+      let priced: Array<[number, number]> = [[itemInput.quantity, listRefundPrice]];
+      if (paid) {
+        const linePaid = Math.round(paid[sale.items.indexOf(saleItem)].paid * 100);
+        // Counted cumulatively, so returns in any number of steps add up to exactly what the line cost.
+        const upTo = (pieces: number) => Math.round((linePaid * pieces) / saleItem.quantity);
+        const kurus = upTo(previouslyReturned + itemInput.quantity) - upTo(previouslyReturned);
+        const unit = Math.floor(kurus / itemInput.quantity);
+        const extra = kurus - unit * itemInput.quantity;
+        priced = [
+          [itemInput.quantity - extra, unit / 100],
+          [extra, (unit + 1) / 100],
+        ];
+      }
 
       const targetLocationId = itemInput.isDamaged ? targetQuarantineLocationId : targetSellableLocationId;
 
-      validatedReturnItems.push({
-        variantId: saleItem.variantId,
-        quantity: itemInput.quantity,
-        refundPrice: unitRefundPrice,
-        isDamaged: itemInput.isDamaged || false,
-        reason: itemInput.reason || input.reason || null,
-        targetLocationId,
-      });
+      for (const [quantity, refundPrice] of priced) {
+        if (!quantity) continue;
+        totalRefundAmount = Math.round((totalRefundAmount + refundPrice * quantity) * 100) / 100;
+        validatedReturnItems.push({
+          variantId: saleItem.variantId,
+          quantity,
+          refundPrice,
+          isDamaged: itemInput.isDamaged || false,
+          reason: itemInput.reason || input.reason || null,
+          targetLocationId,
+        });
+      }
 
       stockMovementItems.push({
         variantId: saleItem.variantId,
         targetLocationId,
         quantity: itemInput.quantity,
-        unitPrice: unitRefundPrice,
+        unitPrice: priced[0][1],
       });
     }
 

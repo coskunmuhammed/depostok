@@ -5,7 +5,8 @@ import { RefreshCw } from 'lucide-react';
 import type { FiscalState } from '@/lib/services/fiscal-service';
 
 interface Props {
-  state: FiscalState;
+  /** `notice` is why an earlier sale is being shown; the next answer about it drops it. */
+  state: FiscalState & { notice?: string };
   onChange: (state: FiscalState) => void;
   onClose: () => void;
 }
@@ -69,6 +70,7 @@ export function FiscalSaleDialog({ state, onChange, onClose }: Props) {
           </p>
         </div>
 
+        {state.notice && <p className="text-sm text-amber-300">{state.notice}</p>}
         {state.receiptNo && <p className="text-sm">Fiş numarası: <strong>{state.receiptNo}</strong></p>}
         {state.invoiceNo && state.saleStatus !== 'CANCELLED' && (
           <p className="text-sm">

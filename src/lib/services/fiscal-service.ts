@@ -106,7 +106,9 @@ async function loadSale(tx: Tx, saleId: string) {
 
 type LoadedSale = Awaited<ReturnType<typeof loadSale>>;
 
-function receiptRequest(sale: LoadedSale): FiscalSaleRequest {
+export function receiptRequest(
+  sale: Pick<LoadedSale, 'items' | 'discount' | 'finalAmount' | 'payments' | 'eInvoice'>
+): FiscalSaleRequest {
   const lines = sale.items.map((item) => ({
     name: [item.productNameSnapshot, item.sizeSnapshot, item.colorSnapshot].filter(Boolean).join(' '),
     quantity: item.quantity,

@@ -497,6 +497,26 @@ describe('Till sales on a fiscal device', () => {
     expect(await expenseVoucherHtml(auth, salesReturn.id)).toContain('<td>375.00 ₺</td><td>75.00 ₺</td><td>450.00 ₺</td>');
   });
 
+  it('gives back exactly what was paid when a cart discount does not divide by the pieces', async () => {
+    // 3 x 499,90 less 0,01: 1499,69 was paid.
+    const sale = (await sell(card(1499.69), { quantity: 3, cartDiscount: 0.01 }))!;
+    await sendSaleToDevice(auth, sale.id);
+    const row = await saleRow(sale.id);
+    const back = (quantity: number) =>
+      processSalesReturn(auth, {
+        saleId: sale.id,
+        reason: 'Beden uymadı',
+        items: [{ saleItemId: row.items[0].id, variantId, quantity, isDamaged: false }],
+      });
+
+    const first = (await back(2))!;
+    const rest = (await back(1))!;
+
+    expect(Number(first.refundAmount) * 100 + Number(rest.refundAmount) * 100).toBeCloseTo(149969, 6);
+    const voucher = await expenseVoucherHtml(auth, first.id);
+    expect(voucher).toContain(`${Number(first.refundAmount).toFixed(2)} ₺</th></tr></table>`);
+  });
+
   // Prisma does not know this index, so a generated migration can drop it unnoticed.
   it('has the database index that allows one waiting sale per register', async () => {
     const found = await prisma.$queryRaw<unknown[]>`

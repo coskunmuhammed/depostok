@@ -35,10 +35,10 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 13 Aralık 2026 | Hedef mağaza pilotudur; işler parçalar hâlinde yürür (temel, güvenlik, yetki, ekranlar, kurulum ve veri aktarımı, kasa, canlıya alma, ÖKC, pilot). | Onaylanan 8–13 haftalık plan. | Sürüyor |
 | 13 Aralık 2026 | ~~Pilot ÖKC bağlantısını beklemez; ÖKC işi pilotun yanında yürür.~~ **Aşağıdaki kararla değişti.** | Pilot gecikmesin. | Geçersiz |
-| 13 Aralık 2026 | Pilot, ÖKC bağlantısıyla birlikte başlar. | Araştırmaya göre satış yazılımının ödeme kaydedici cihaza bağlı olması zorunlu (VUK 483) ve aykırılık cezaya yol açıyor. Kesin yorum için mali müşavire danışılmalı. | Henüz yok |
-| 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Henüz yok |
-| 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Henüz yok |
-| 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Henüz yok |
+| 13 Aralık 2026 | Pilot, ÖKC bağlantısıyla birlikte başlar. | Araştırmaya göre satış yazılımının ödeme kaydedici cihaza bağlı olması zorunlu (VUK 483) ve aykırılık cezaya yol açıyor. Kesin yorum için mali müşavire danışılmalı. | Bağlantı yazıldı; pilot henüz başlamadı |
+| 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Uygulandı; gerçek cihazda denenmedi |
+| 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Uygulandı |
+| 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Uygulandı; gerçek hesapla denenmedi |
 | 13 Aralık 2026 | Pilot sunucusu (VPS) dışarıdan sağlanır, satın alma yapılmaz; demo pilot hazır olunca kurulur. | Sunucu dışarıdan sağlanacağı için satın alma gerekmiyor. | Henüz yok |
 
 ## Stok bildirimleri

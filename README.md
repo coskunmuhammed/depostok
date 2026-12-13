@@ -10,10 +10,9 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 
 `development` dalında henüz olmayanlar:
 
-- ÖKC (yazar kasa) ve e-Arşiv bağlantısı
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
 - Fatura uyuşmazlığını onaylama ya da reddetme akışı
-- Kasada nakit giriş-çıkışı, gün sonu (Z) raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
+- Kasada nakit giriş-çıkışı, gün sonu (Z) raporu (yazar kasanın Z raporu **Yazar Kasa** ekranındadır), müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
 
 ## Fatura eşleştirme
 

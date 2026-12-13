@@ -218,7 +218,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
     if (existingSale) {
       if (existingSale.payloadHash && existingSale.payloadHash !== payloadHash) {
-        throw new AppError('IDEMPOTENCY_PAYLOAD_MISMATCH: Aynı işlem anahtarı farklı ödeme veya ürün grubu ile tekrar gönderilemez.', 409);
+        throw new AppError(
+          `Sepet değişmiş. Önceki basış ${existingSale.saleNumber} numaralı satışı kaydetti; onu kontrol edin, sonra sepeti temizleyip yalnız kalan ürünleri satın.`,
+          409,
+          'IDEMPOTENCY_PAYLOAD_MISMATCH'
+        );
       }
       return existingSale;
     }
