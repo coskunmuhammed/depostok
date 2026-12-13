@@ -121,8 +121,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Bu işlem için '${permission}' yetkisi gereklidir.` }, { status: 403 });
     }
 
-    // The permission follows the type, so an inbound type must not take stock out, nor the reverse.
+    // The permission follows the type, so an inbound type must not take stock out, nor the reverse,
+    // and a transfer must move stock rather than create or drop it. Not a ledger rule: reversals reuse
+    // the original type with the ends swapped.
     if (
+      (permission === 'STOCK_TRANSFER' && body.items.some((i) => !i.sourceLocationId || !i.targetLocationId)) ||
       (INBOUND.includes(body.type) && body.items.some((i) => i.sourceLocationId)) ||
       (OUTBOUND.includes(body.type) && body.items.some((i) => i.targetLocationId))
     ) {

@@ -3,7 +3,8 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { RegisterStatus, RegisterSessionStatus } from '@prisma/client';
-import { isManagerUser, managerCandidateInclude } from '@/lib/manager';
+import { userAccessInclude } from '@/lib/auth-context';
+import { isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 
 export interface CreateRegisterInput {
@@ -281,7 +282,7 @@ export async function closeRegisterSession(
           email: managerOverride.managerEmail.trim().toLowerCase(),
           status: 'ACTIVE',
         },
-        include: managerCandidateInclude,
+        include: userAccessInclude,
       });
 
       // One message for a wrong address, a wrong password and a non-manager: none of them is confirmed.

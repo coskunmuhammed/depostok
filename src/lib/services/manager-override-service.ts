@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
-import { isManager, isManagerUser, managerCandidateInclude } from '@/lib/manager';
+import { userAccessInclude } from '@/lib/auth-context';
+import { isManager, isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 import bcrypt from 'bcryptjs';
 
@@ -28,7 +29,7 @@ async function findPinOwner(auth: AuthContext, pin: string): Promise<string> {
 
   const candidates = await prisma.user.findMany({
     where: { tenantId: auth.tenantId, status: 'ACTIVE', pinHash: { not: null } },
-    include: managerCandidateInclude,
+    include: userAccessInclude,
   });
 
   const owners: string[] = [];

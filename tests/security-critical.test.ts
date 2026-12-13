@@ -1,5 +1,4 @@
-// Intent: the captain-approved plan's "critical security" part (SCR-187 findings plus the
-// pre-filled login password). Each block fails against the code as it was before that fix.
+// Guards the stock endpoint, session key, manager approvals, discount limit and login page.
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import React from 'react';
@@ -230,6 +229,21 @@ describe('POST /api/v1/stock/movements', () => {
     expect(await stockAt(shelfId)).toBe(before);
   });
 
+  it('does not let a transfer permission create or drop stock with a one-ended transfer', async () => {
+    const staff = await createUser('reyoncu', 'STORE_STAFF', DEFAULT_ROLE_PERMISSIONS.STORE_STAFF, {
+      password: PASSWORD.cashier,
+    });
+    const before = await stockAt(shelfId);
+    for (const [type, item] of [
+      ['DEPO_TO_MAGAZA', { variantId, targetLocationId: shelfId, quantity: 5 }],
+      ['MAGAZA_TO_DEPO', { variantId, sourceLocationId: shelfId, quantity: 5 }],
+    ] as const) {
+      const res = await call(postMovement, staff, { type, idempotencyKey: `sec-${Math.random()}`, items: [item] });
+      expect(res.status).toBe(400);
+    }
+    expect(await stockAt(shelfId)).toBe(before);
+  });
+
   it('does not let a receive permission take stock out', async () => {
     const receiver = await createUser('kabulcu', 'RECEIVER', ['STOCK_RECEIVE'], { password: PASSWORD.cashier });
     const before = await stockAt(shelfId);
@@ -296,6 +310,20 @@ describe('without JWT_SECRET', () => {
         })()
       ).rejects.toThrow(/JWT_SECRET/);
     });
+  });
+
+  it('the .env.example placeholder is refused like a missing key', async () => {
+    vi.stubEnv('JWT_SECRET', 'CHANGE_ME');
+    vi.resetModules();
+    const { register } = await import('@/instrumentation');
+    expect(() => register()).toThrow(/JWT_SECRET/);
+    const auth = await import('@/lib/auth');
+    const forged = await new SignJWT({ userId: 'u', tenantId: 't', roles: ['ADMIN'], permissions: [] })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode('CHANGE_ME'));
+    expect(await auth.verifyJWTToken(forged)).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it('exits the Node server instead of leaving it answering', async () => {
@@ -384,6 +412,13 @@ describe('manager PIN', () => {
     const res = await override(cashier, '000000');
     expect(res.status).toBe(400);
     expect(await prisma.auditLog.count({ where: { tenantId, userId: cashier.id } })).toBe(0);
+  });
+
+  it('gives an active cashier no approval without a PIN', async () => {
+    const cashier = await createCashier();
+    const res = await override(cashier, '');
+    expect(res.status).toBe(400);
+    expect(await approvalsBy(cashier.id)).toBe(0);
   });
 
   it('records the owner of the PIN as approver', async () => {

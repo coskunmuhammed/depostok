@@ -2,6 +2,25 @@ import { NextRequest } from 'next/server';
 import { verifyJWTToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { PERMISSIONS } from '@/lib/permissions';
+import type { Prisma } from '@prisma/client';
+
+export const userAccessInclude = {
+  userRoles: { include: { role: { include: { rolePermissions: { include: { permission: true } } } } } },
+  userPermissions: { include: { permission: true } },
+} satisfies Prisma.UserInclude;
+
+/** Role names and effective permissions: the roles' permissions, then per-user grants and revocations. */
+export function resolveAccess(user: Prisma.UserGetPayload<{ include: typeof userAccessInclude }>) {
+  const roles = user.userRoles.map((ur) => ur.role.name);
+  const permissions = new Set(
+    user.userRoles.flatMap((ur) => ur.role.rolePermissions.map((rp) => rp.permission.code))
+  );
+  for (const up of user.userPermissions) {
+    if (up.isGranted) permissions.add(up.permission.code);
+    else permissions.delete(up.permission.code);
+  }
+  return { roles, permissions: Array.from(permissions) };
+}
 
 export interface AuthContext {
   userId: string;
@@ -74,26 +93,7 @@ export async function requireAuthContext(
       tenantId: payload.tenantId,
       status: 'ACTIVE',
     },
-    include: {
-      userRoles: {
-        include: {
-          role: {
-            include: {
-              rolePermissions: {
-                include: {
-                  permission: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      userPermissions: {
-        include: {
-          permission: true,
-        },
-      },
-    },
+    include: userAccessInclude,
   });
 
   if (!user) {
@@ -101,24 +101,7 @@ export async function requireAuthContext(
   }
 
   // 3. Resolve Real-time Server Permissions from DB
-  const roleNames = user.userRoles.map((ur) => ur.role.name);
-  const permissionSet = new Set<string>();
-
-  for (const ur of user.userRoles) {
-    for (const rp of ur.role.rolePermissions) {
-      permissionSet.add(rp.permission.code);
-    }
-  }
-
-  for (const up of user.userPermissions) {
-    if (up.isGranted) {
-      permissionSet.add(up.permission.code);
-    } else {
-      permissionSet.delete(up.permission.code);
-    }
-  }
-
-  const permissions = Array.from(permissionSet);
+  const { roles: roleNames, permissions } = resolveAccess(user);
 
   // 4. Check Required Permission (if specified)
   if (requiredPermission && !permissions.includes(requiredPermission) && !roleNames.includes('ADMIN')) {

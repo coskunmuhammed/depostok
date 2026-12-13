@@ -354,7 +354,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
           })
         : null;
       const approvedPercent = Number((approval?.metadata as { discountPercent?: unknown } | null)?.discountPercent);
-      // The half-kuruş slack absorbs a percentage the till rounded to two decimals.
+      // 0.005 percentage points of slack for an approved percentage that was rounded to two decimals.
       if (!approval || !(discountPercent <= approvedPercent + 0.005)) {
         throw new Error(
           `Uygulanan indirim (%${discountPercent.toFixed(1)}) kasiyer indirim limitini (%${maxCashierDiscountPercent}) aşmaktadır. Yönetici onayı gereklidir.`
