@@ -28,7 +28,7 @@ Kurulumdan sonra uygulamayı başlatın:
 npm run dev
 ```
 
-Tarayıcıdan `http://localhost:3000` adresine gidin. Yönetici e-postası `admin@didimkiyi.com`'dur; şifre `.env` dosyasındaki `ADMIN_SEED_PASSWORD` değeridir.
+Tarayıcıdan `http://localhost:3000` adresine gidin. Yönetici e-postası `admin@didimkiyi.com`'dur; ilk şifre `.env` dosyasındaki `ADMIN_SEED_PASSWORD` değeridir ve ilk girişte değiştirmeniz istenir. Seed'i tekrar çalıştırmak seçtiğiniz şifreyi geri almaz.
 
 Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldurun ve `docker compose up -d postgres`, `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npx prisma db seed` komutlarını sırayla çalıştırın.
 
@@ -38,14 +38,24 @@ Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldu
 | --- | --- |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Docker Compose'daki PostgreSQL ayarları |
 | `DATABASE_URL` | Migration, seed ve yönetim betikleri için süper kullanıcı bağlantısı |
-| `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı. Rol hazırlanır ama uygulama henüz bu rolle bağlanmaz |
-| `RUNTIME_DATABASE_URL` | Çalışma zamanı rolüyle bağlantı; yalnızca RLS testleri bunu kullanır |
+| `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı |
+| `RUNTIME_DATABASE_URL` | Uygulamanın çalışırken kullandığı bağlantı; boşsa uygulama açılmaz |
 | `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı. Yerleşik bir yedek anahtar yoktur; boşsa ya da `CHANGE_ME` ise uygulama açılmaz |
-| `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının şifresi |
+| `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının ilk şifresi |
+| `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
 
-Bugün uygulama `DATABASE_URL` ile süper kullanıcı olarak bağlanır. Bu yüzden RLS politikaları, uygulamanın kendisini değil, çalışma zamanı rolünü bağlayan testleri ve doğrudan rol bağlantılarını korur. Uygulamanın çalışma zamanı rolüne geçmesi ayrı bir iştir.
+## Yetki ve satır düzeyi güvenlik
+
+- Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
+- API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
+- Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır ve `npm run db:seed` ile veritabanına işlenir. Güncellemeden sonra seed'i çalıştırın.
+- POS test laboratuvarının veri yükleme ve sıfırlama uçları canlı ortamda (`NODE_ENV=production`) kapalıdır.
+
+### Mevcut kurulumu güncelleme
+
+`.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npm run db:seed` çalıştırın.
 
 ## Yönetici onayı
 
@@ -58,6 +68,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 ## Veritabanı ve migration'lar
 
 - `prisma/migrations/20260726120000_baseline`: `prisma/schema.prisma` dosyasının tamamı.
+- `prisma/migrations/20261213180000_runtime_role_login_lookup`: giriş sırasında e-postadan kiracıyı bulan işlev.
 - `prisma/migrations/20260726120100_rls_and_immutability`: satır bazlı güvenlik (RLS) politikaları, çalışma zamanı rolü için yetkiler ve değiştirilemezlik tetikleyicileri (tamamlanmış stok hareketleri, satışlar, mal kabul, tedarikçi iadesi, kapatılmış satın alma siparişleri, denetim kayıtları).
 
 Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.

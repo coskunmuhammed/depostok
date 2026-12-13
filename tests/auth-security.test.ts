@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect } from 'vitest';
 import { checkRateLimit, clearRateLimit } from '../src/lib/rate-limit';
 import { signJWTToken, verifyJWTToken } from '../src/lib/auth';

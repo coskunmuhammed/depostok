@@ -6,6 +6,7 @@ import { ActivityTimeline } from '@/components/ui/ActivityTimeline';
 import { formatCurrency, formatNumber } from '@/lib/formatters';
 import { getDashboardSummary } from '@/lib/services/dashboard-service';
 import { getPageSession } from '@/lib/page-auth';
+import { runAsTenant } from '@/lib/prisma';
 import { 
   Package, 
   Layers, 
@@ -35,7 +36,7 @@ export default async function DashboardPage() {
 
   let kpiData;
   try {
-    kpiData = await getDashboardSummary({ tenantId });
+    kpiData = await runAsTenant(tenantId, () => getDashboardSummary({ tenantId }));
   } catch (e) {
     kpiData = {
       totalPhysicalStock: 0,

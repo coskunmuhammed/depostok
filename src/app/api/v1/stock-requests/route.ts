@@ -1,73 +1,36 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import { createStockRequest, approveStockRequest } from '@/lib/services/stock-request-service';
 
-export async function GET(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const requests = await prisma.stockRequest.findMany({
-      where: { tenantId },
-      include: {
-        sourceBranch: { select: { name: true, code: true } },
-        destinationBranch: { select: { name: true, code: true } },
-        requestedBy: { select: { name: true, email: true } },
-        items: { include: { variant: { include: { product: true } } } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+export const GET = apiRoute('STOCK_VIEW', async (req, auth) => {
+  const { tenantId } = auth;
+  const requests = await prisma.stockRequest.findMany({
+    where: { tenantId },
+    include: {
+      sourceBranch: { select: { name: true, code: true } },
+      destinationBranch: { select: { name: true, code: true } },
+      requestedBy: { select: { name: true, email: true } },
+      items: { include: { variant: { include: { product: true } } } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
 
-    return NextResponse.json({ success: true, data: requests });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: requests });
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const userId = req.headers.get('x-user-id') || 'user-default';
-    const roles = (req.headers.get('x-user-roles') || 'MANAGER').split(',');
+export const POST = apiRoute('STOCK_REQUEST_CREATE', async (req, auth) => {
+  const body = await req.json();
 
-    const body = await req.json();
+  const stockRequest = await createStockRequest(auth, body);
 
-    const auth = {
-      userId,
-      tenantId,
-      name: 'Manager',
-      email: 'manager@didim.com',
-      roles,
-      permissions: ['STOCK_REQUEST_CREATE'],
-    };
+  return NextResponse.json({ success: true, data: stockRequest });
+});
 
-    const stockRequest = await createStockRequest(auth, body);
+export const PATCH = apiRoute('STOCK_REQUEST_APPROVE', async (req, auth) => {
+  const body = await req.json();
 
-    return NextResponse.json({ success: true, data: stockRequest });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+  const result = await approveStockRequest(auth, body.requestId, body.approvedItems);
 
-export async function PATCH(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const userId = req.headers.get('x-user-id') || 'user-default';
-    const roles = (req.headers.get('x-user-roles') || 'MANAGER').split(',');
-
-    const body = await req.json();
-
-    const auth = {
-      userId,
-      tenantId,
-      name: 'Manager',
-      email: 'manager@didim.com',
-      roles,
-      permissions: ['STOCK_REQUEST_APPROVE'],
-    };
-
-    const result = await approveStockRequest(auth, body.requestId, body.approvedItems);
-
-    return NextResponse.json({ success: true, data: result });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: result });
+});

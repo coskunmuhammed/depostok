@@ -1,12 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthContext } from '@/lib/auth-context';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
-import { comparePassword, hashPassword } from '@/lib/auth';
+import { comparePassword, hashPassword, signJWTToken } from '@/lib/auth';
 import { createAuditLog } from '@/lib/audit';
+import { setSessionCookie } from '@/lib/session-cookie';
 
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await requireAuthContext(request);
+export const POST = apiRoute(
+  null,
+  async (request, auth) => {
     const body = await request.json();
     const { currentPassword, newPassword } = body;
 
@@ -66,17 +67,23 @@ export async function POST(request: NextRequest) {
       details: { email: user.email },
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Şifreniz başarıyla değiştirildi. Ana sayfaya yönlendiriliyorsunuz.',
     });
-  } catch (error: any) {
-    if (error.statusCode) {
-      return NextResponse.json({ error: error.message }, { status: error.statusCode });
-    }
-    return NextResponse.json(
-      { error: 'Şifre değiştirme işlemi sırasında hata oluştu.' },
-      { status: 500 }
+    // The old session still says the password must change, and the middleware believes it.
+    setSessionCookie(
+      response,
+      await signJWTToken({
+        userId: auth.userId,
+        tenantId: auth.tenantId,
+        email: auth.email,
+        name: auth.name,
+        roles: auth.roles,
+        permissions: auth.permissions,
+      })
     );
-  }
-}
+    return response;
+  },
+  { allowPasswordChange: true }
+);

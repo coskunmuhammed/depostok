@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma, withTenantTransaction } from '../src/lib/prisma';
 import { AuthContext } from '../src/lib/auth-context';

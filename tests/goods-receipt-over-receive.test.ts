@@ -29,7 +29,7 @@ describe('Goods receipt draft over-receive check', () => {
       data: { tenantId, productId: product.id, variantSku: `PNT-${stamp}-38`, size: '38', color: 'Bej' },
     });
     const user = await db.user.create({
-      data: { tenantId, name: 'Depo Görevlisi', email: `depo-${stamp}@example.com`, passwordHash: 'unused' },
+      data: { tenantId, name: 'Depo Görevlisi', email: `depo-${stamp}@example.com`, passwordHash: 'unused', mustChangePassword: false },
     });
     const receive = await db.permission.upsert({
       where: { code: 'STOCK_RECEIVE' },
@@ -81,7 +81,8 @@ describe('Goods receipt draft over-receive check', () => {
             },
           ],
         }),
-      })
+      }),
+      { params: Promise.resolve({}) }
     );
 
   it('creates no draft for more than the order remainder, and accepts the same note at the remainder', async () => {

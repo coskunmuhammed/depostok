@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateGoodsReceiptItemInput {
   variantId: string;
@@ -33,7 +34,7 @@ export async function createGoodsReceipt(
   input: CreateGoodsReceiptInput
 ) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('İrsaliye mal kabulü en az 1 kalem ürün içermelidir.');
+    throw new AppError('İrsaliye mal kabulü en az 1 kalem ürün içermelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -46,7 +47,7 @@ export async function createGoodsReceipt(
       },
     });
     if (existing) {
-      throw new Error(`Aynı tedarikçi için '${input.deliveryNoteNumber}' numaralı irsaliye kaydı zaten mevcut.`);
+      throw new AppError(`Aynı tedarikçi için '${input.deliveryNoteNumber}' numaralı irsaliye kaydı zaten mevcut.`);
     }
 
     // 2. Verify PurchaseOrder if specified
@@ -55,10 +56,10 @@ export async function createGoodsReceipt(
         where: { id: input.purchaseOrderId, tenantId },
       });
       if (!po) {
-        throw new Error('İlişkilendirilen satın alma siparişi bulunamadı.');
+        throw new AppError('İlişkilendirilen satın alma siparişi bulunamadı.');
       }
       if (po.status === PurchaseOrderStatus.CANCELLED) {
-        throw new Error('İptal edilmiş satın alma siparişinden mal kabul yapılamaz.');
+        throw new AppError('İptal edilmiş satın alma siparişinden mal kabul yapılamaz.');
       }
     }
 
@@ -72,11 +73,11 @@ export async function createGoodsReceipt(
       const rejected = item.rejectedQuantity || 0;
 
       if (delivered < 0 || accepted < 0 || damaged < 0 || rejected < 0) {
-        throw new Error('Miktarlar negatif olamaz.');
+        throw new AppError('Miktarlar negatif olamaz.');
       }
 
       if (delivered !== accepted + damaged + rejected) {
-        throw new Error(`Teslimat miktar dengesizliği: Teslim Edilen (${delivered}) != Kabul (${accepted}) + Hasarlı (${damaged}) + Red (${rejected})`);
+        throw new AppError(`Teslimat miktar dengesizliği: Teslim Edilen (${delivered}) != Kabul (${accepted}) + Hasarlı (${damaged}) + Red (${rejected})`);
       }
 
       return {
@@ -152,7 +153,7 @@ export async function completeGoodsReceipt(
     });
 
     if (!receipt) {
-      throw new Error('Mal kabul kaydı bulunamadı.');
+      throw new AppError('Mal kabul kaydı bulunamadı.');
     }
 
     if (receipt.status === GoodsReceiptStatus.COMPLETED) {
@@ -161,7 +162,7 @@ export async function completeGoodsReceipt(
     }
 
     if (receipt.status !== GoodsReceiptStatus.DRAFT && receipt.status !== GoodsReceiptStatus.IN_PROGRESS) {
-      throw new Error(`Yalnızca DRAFT veya IN_PROGRESS durumundaki irsaliyeler tamamlanabilir. (Mevcut: ${receipt.status})`);
+      throw new AppError(`Yalnızca DRAFT veya IN_PROGRESS durumundaki irsaliyeler tamamlanabilir. (Mevcut: ${receipt.status})`);
     }
 
     // 2. Deterministic Row Locking on PurchaseOrderItems
@@ -190,7 +191,7 @@ export async function completeGoodsReceipt(
             const remaining = poItem.orderedQuantity - currentReceived;
 
             if (newlyReceiving > remaining && !input.hasOverReceivePermission) {
-              throw new Error(
+              throw new AppError(
                 `Fazla teslimat engellendi: Ürün sipariş kalanı (${remaining}) < Kabul Edilen (${newlyReceiving}). Fazla kabul için 'PURCHASE_OVER_RECEIVE' yetkisi gereklidir.`
               );
             }
@@ -214,7 +215,7 @@ export async function completeGoodsReceipt(
     });
 
     if (!defaultLocation && !input.quarantineLocationId) {
-      throw new Error('Depo için raflı hedef lokasyon bulunamadı.');
+      throw new AppError('Depo için raflı hedef lokasyon bulunamadı.');
     }
 
     for (const item of receipt.items) {
@@ -224,7 +225,7 @@ export async function completeGoodsReceipt(
       const locId = item.targetLocationId || defaultLocation?.id;
       if (normalQty > 0) {
         if (!locId) {
-          throw new Error('Kabul edilen stok için hedef lokasyon gereklidir.');
+          throw new AppError('Kabul edilen stok için hedef lokasyon gereklidir.');
         }
         ledgerItems.push({
           variantId: item.variantId,
@@ -237,7 +238,7 @@ export async function completeGoodsReceipt(
       if (damagedQty > 0) {
         const qLocId = input.quarantineLocationId || locId;
         if (!qLocId) {
-          throw new Error('Hasarlı kabul edilen stok için karantina lokasyonu gereklidir.');
+          throw new AppError('Hasarlı kabul edilen stok için karantina lokasyonu gereklidir.');
         }
         ledgerItems.push({
           variantId: item.variantId,

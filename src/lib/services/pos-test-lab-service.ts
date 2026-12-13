@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { resolveRetailPrice } from '@/lib/services/price-service';
 import { calculateRetailCart } from '@/lib/services/campaign-service';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface DiagnosticItem {
   key: string;
@@ -19,6 +20,12 @@ export interface ReadinessCheckResult {
 /**
  * 1. Device Readiness Checklist Engine
  */
+// The readiness report is read in the browser, so the database's own message stays in the server log.
+function checkFailed(error: unknown): string {
+  console.error('Readiness check failed:', error);
+  return 'Kontrol tamamlanamadı. Ayrıntı sunucu günlüğünde.';
+}
+
 export async function runDeviceReadinessCheck(auth: AuthContext): Promise<ReadinessCheckResult> {
   const checks: DiagnosticItem[] = [];
 
@@ -27,7 +34,7 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
     await prisma.$queryRaw`SELECT 1`;
     checks.push({ key: 'db', label: 'Veritabanı Bağlantısı', status: 'READY', details: 'PostgreSQL sunucusuna erişim sağlandı.' });
   } catch (e: any) {
-    checks.push({ key: 'db', label: 'Veritabanı Bağlantısı', status: 'NOT_READY', details: `Hata: ${e.message}` });
+    checks.push({ key: 'db', label: 'Veritabanı Bağlantısı', status: 'NOT_READY', details: checkFailed(e) });
   }
 
   // Register check
@@ -39,7 +46,7 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
       checks.push({ key: 'register', label: 'Aktif Kasa Tanımı', status: 'WARNING', details: 'Henüz aktif kasa tanımı bulunmamaktadır.' });
     }
   } catch (e: any) {
-    checks.push({ key: 'register', label: 'Aktif Kasa Tanımı', status: 'NOT_READY', details: e.message });
+    checks.push({ key: 'register', label: 'Aktif Kasa Tanımı', status: 'NOT_READY', details: checkFailed(e) });
   }
 
   // Active Register Session check
@@ -51,7 +58,7 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
       checks.push({ key: 'session', label: 'Kasa Oturumu (Session)', status: 'WARNING', details: 'Şu an açık kasa oturumu yok (Yeni oturum açılabilir).' });
     }
   } catch (e: any) {
-    checks.push({ key: 'session', label: 'Kasa Oturumu', status: 'NOT_READY', details: e.message });
+    checks.push({ key: 'session', label: 'Kasa Oturumu', status: 'NOT_READY', details: checkFailed(e) });
   }
 
   // Test Product & Barcode check
@@ -63,7 +70,7 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
       checks.push({ key: 'products', label: 'Ürün ve Barkod Kataloğu', status: 'NOT_READY', details: 'Veritabanında aktif ürün varyantı bulunamadı.' });
     }
   } catch (e: any) {
-    checks.push({ key: 'products', label: 'Ürün Kataloğu', status: 'NOT_READY', details: e.message });
+    checks.push({ key: 'products', label: 'Ürün Kataloğu', status: 'NOT_READY', details: checkFailed(e) });
   }
 
   // Campaign Engine check
@@ -71,7 +78,7 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
     const activeCampaigns = await prisma.campaign.count({ where: { tenantId: auth.tenantId, status: 'ACTIVE' } });
     checks.push({ key: 'campaign', label: 'Kampanya Motoru', status: 'READY', details: `${activeCampaigns} adet aktif kampanya yüklü.` });
   } catch (e: any) {
-    checks.push({ key: 'campaign', label: 'Kampanya Motoru', status: 'NOT_READY', details: e.message });
+    checks.push({ key: 'campaign', label: 'Kampanya Motoru', status: 'NOT_READY', details: checkFailed(e) });
   }
 
   // Printer Configuration check
@@ -235,7 +242,7 @@ export async function simulateDualRegisterConcurrency(
   });
 
   if (!variant) {
-    throw new Error('Varyant bulunamadı');
+    throw new AppError('Varyant bulunamadı');
   }
 
   const initialStock = variant.stockBalances.reduce((acc, b) => acc + Math.max(0, b.quantity - b.reservedQty), 0);

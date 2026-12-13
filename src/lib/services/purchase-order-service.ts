@@ -2,6 +2,7 @@ import { Prisma, PurchaseOrderStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreatePOItemInput {
   productId?: string;
@@ -28,7 +29,7 @@ export async function createPurchaseOrder(
   input: CreatePOInput
 ) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('Satın alma siparişi en az 1 kalem ürün içermelidir.');
+    throw new AppError('Satın alma siparişi en az 1 kalem ürün içermelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -37,7 +38,7 @@ export async function createPurchaseOrder(
       where: { id: input.supplierId, tenantId },
     });
     if (!supplier) {
-      throw new Error('Geçersiz tedarikçi veya tedarikçi farklı tenanta ait.');
+      throw new AppError('Geçersiz tedarikçi veya tedarikçi farklı tenanta ait.');
     }
 
     if (input.warehouseId) {
@@ -45,7 +46,7 @@ export async function createPurchaseOrder(
         where: { id: input.warehouseId, tenantId },
       });
       if (!warehouse) {
-        throw new Error('Geçersiz depo veya depo farklı tenanta ait.');
+        throw new AppError('Geçersiz depo veya depo farklı tenanta ait.');
       }
     }
 
@@ -59,7 +60,7 @@ export async function createPurchaseOrder(
 
     const preparedItems = input.items.map((item) => {
       if (item.orderedQuantity <= 0) {
-        throw new Error('Sipariş miktarı pozitif bir sayı olmalıdır.');
+        throw new AppError('Sipariş miktarı pozitif bir sayı olmalıdır.');
       }
       const qty = item.orderedQuantity;
       const unitCost = new Prisma.Decimal(item.unitCost);
@@ -140,11 +141,11 @@ export async function approvePurchaseOrder(tenantId: string, userId: string, poI
     });
 
     if (!po) {
-      throw new Error('Satın alma siparişi bulunamadı.');
+      throw new AppError('Satın alma siparişi bulunamadı.');
     }
 
     if (po.status !== PurchaseOrderStatus.DRAFT && po.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
-      throw new Error(`Yalnızca DRAFT veya PENDING_APPROVAL durumundaki siparişler onaylanabilir. (Mevcut: ${po.status})`);
+      throw new AppError(`Yalnızca DRAFT veya PENDING_APPROVAL durumundaki siparişler onaylanabilir. (Mevcut: ${po.status})`);
     }
 
     const updated = await tx.purchaseOrder.update({
@@ -177,16 +178,16 @@ export async function cancelPurchaseOrder(tenantId: string, userId: string, poId
     });
 
     if (!po) {
-      throw new Error('Satın alma siparişi bulunamadı.');
+      throw new AppError('Satın alma siparişi bulunamadı.');
     }
 
     if (po.status === PurchaseOrderStatus.CANCELLED) {
-      throw new Error('Sipariş zaten iptal edilmiş.');
+      throw new AppError('Sipariş zaten iptal edilmiş.');
     }
 
     const hasReceivedItems = po.items.some((item) => item.receivedQuantity > 0);
     if (hasReceivedItems) {
-      throw new Error('Teslimat alınmış (kısmi kabul yapılmış) siparişler iptal edilemez. Kapatma veya iade prosedürü uygulayınız.');
+      throw new AppError('Teslimat alınmış (kısmi kabul yapılmış) siparişler iptal edilemez. Kapatma veya iade prosedürü uygulayınız.');
     }
 
     const updated = await tx.purchaseOrder.update({

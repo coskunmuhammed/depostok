@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface LoyaltyPolicyConfig {
   earnRate: number; // e.g. 0.01 = 1 point per 100 TRY
@@ -150,7 +151,7 @@ export async function redeemLoyaltyPoints(
   saleId?: string
 ) {
   if (pointsToRedeem <= 0) {
-    throw new Error('Kullanılacak puan 0 veya daha küçük olamaz.');
+    throw new AppError('Kullanılacak puan 0 veya daha küçük olamaz.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -159,7 +160,7 @@ export async function redeemLoyaltyPoints(
     });
 
     if (!account || Number(account.pointsBalance) < pointsToRedeem) {
-      throw new Error(`Yetersiz puan bakiyesi. Mevcut: ${account ? Number(account.pointsBalance) : 0}`);
+      throw new AppError(`Yetersiz puan bakiyesi. Mevcut: ${account ? Number(account.pointsBalance) : 0}`);
     }
 
     const transaction = await tx.loyaltyTransaction.create({

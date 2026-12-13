@@ -187,13 +187,14 @@ async function main() {
 
   const adminUser = await prisma.user.upsert({
     where: { tenantId_email: { tenantId: tenant.id, email: 'admin@didimkiyi.com' } },
-    update: { name: 'Didim Sistem Yöneticisi', passwordHash },
+    // Seeding again must not bring the seed password back over the one chosen at first sign-in.
+    update: { name: 'Didim Sistem Yöneticisi' },
     create: {
       tenantId: tenant.id,
       name: 'Didim Sistem Yöneticisi',
       email: 'admin@didimkiyi.com',
       passwordHash,
-      mustChangePassword: false,
+      mustChangePassword: true,
       status: 'ACTIVE',
     },
   });
@@ -340,7 +341,7 @@ async function main() {
 
   console.log('✅ Seed completed successfully!');
   console.log('👤 Admin Email: admin@didimkiyi.com');
-  console.log(`🔑 Admin Password: ${adminPassword}`);
+  console.log('🔑 Yeni hesabın ilk şifresi ADMIN_SEED_PASSWORD değeridir; ilk girişte değiştirmeniz istenir.');
 }
 
 main()

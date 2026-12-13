@@ -6,6 +6,7 @@ import { RegisterStatus, RegisterSessionStatus } from '@prisma/client';
 import { userAccessInclude } from '@/lib/auth-context';
 import { isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateRegisterInput {
   branchId: string;
@@ -45,7 +46,7 @@ export async function createRegister(auth: AuthContext, input: CreateRegisterInp
   return withTenantTransaction(auth.tenantId, async (tx) => {
     // 1. Check permissions
     if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('RETAIL_REGISTER_VIEW')) {
-      throw new Error('Kasa oluşturma yetkiniz bulunmamaktadır.');
+      throw new AppError('Kasa oluşturma yetkiniz bulunmamaktadır.', 403);
     }
 
     // 2. Check duplicate code
@@ -53,7 +54,7 @@ export async function createRegister(auth: AuthContext, input: CreateRegisterInp
       where: { tenantId: auth.tenantId, code: input.code },
     });
     if (existing) {
-      throw new Error(`'${input.code}' kodlu kasa zaten mevcut.`);
+      throw new AppError(`'${input.code}' kodlu kasa zaten mevcut.`);
     }
 
     // 3. Create register
@@ -119,7 +120,7 @@ export async function openRegisterSession(
       !auth.roles.includes('ADMIN') &&
       !auth.permissions.includes('RETAIL_REGISTER_OPEN')
     ) {
-      throw new Error('Kasa oturumu açma yetkiniz bulunmamaktadır.');
+      throw new AppError('Kasa oturumu açma yetkiniz bulunmamaktadır.', 403);
     }
 
     // Check register exists
@@ -127,11 +128,11 @@ export async function openRegisterSession(
       where: { id: registerId, tenantId: auth.tenantId },
     });
     if (!register) {
-      throw new Error('Kasa bulunamadı.');
+      throw new AppError('Kasa bulunamadı.');
     }
 
     if (register.status !== RegisterStatus.ACTIVE) {
-      throw new Error('Bu kasa aktif durumda değil.');
+      throw new AppError('Bu kasa aktif durumda değil.');
     }
 
     // Check if session is already open on this register
@@ -144,11 +145,11 @@ export async function openRegisterSession(
     });
 
     if (existingOpenSession) {
-      throw new Error('Bu kasada halihazırda açık bir oturum bulunmaktadır.');
+      throw new AppError('Bu kasada halihazırda açık bir oturum bulunmaktadır.');
     }
 
     if (openingCash < 0) {
-      throw new Error('Açılış nakit tutarı negatif olamaz.');
+      throw new AppError('Açılış nakit tutarı negatif olamaz.');
     }
 
     // Create session
@@ -202,7 +203,7 @@ export async function closeRegisterSession(
       !auth.roles.includes('ADMIN') &&
       !auth.permissions.includes('RETAIL_REGISTER_CLOSE')
     ) {
-      throw new Error('Kasa oturumu kapatma yetkiniz bulunmamaktadır.');
+      throw new AppError('Kasa oturumu kapatma yetkiniz bulunmamaktadır.', 403);
     }
 
     const session = await tx.registerSession.findFirst({
@@ -211,11 +212,11 @@ export async function closeRegisterSession(
     });
 
     if (!session) {
-      throw new Error('Açık kasa oturumu bulunamadı.');
+      throw new AppError('Açık kasa oturumu bulunamadı.');
     }
 
     if (closingCash < 0) {
-      throw new Error('Kapanış nakit tutarı negatif olamaz.');
+      throw new AppError('Kapanış nakit tutarı negatif olamaz.');
     }
 
     // Calculate total completed cash payments during this session
@@ -262,18 +263,18 @@ export async function closeRegisterSession(
 
     if (absDifference > managerThreshold) {
       if (!managerOverride || !managerOverride.managerEmail || !managerOverride.managerPassword) {
-        throw new Error(
+        throw new AppError(
           `Kasa farkı (${difference > 0 ? '+' : ''}${difference.toFixed(2)} ₺) yönetici onay eşiğini (${managerThreshold.toFixed(2)} ₺) aştığı için YÖNETİCİ ONAYI gereklidir.`
         );
       }
 
       if (!managerOverride.managerReason || !managerOverride.managerReason.trim()) {
-        throw new Error('Yönetici onay açıklaması (sebep) girilmesi zorunludur.');
+        throw new AppError('Yönetici onay açıklaması (sebep) girilmesi zorunludur.');
       }
 
       const attemptKey = `register-close:${auth.tenantId}:${auth.userId}`;
       if (!checkRateLimit(attemptKey).allowed) {
-        throw new Error('Çok fazla hatalı yönetici onayı denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
+        throw new AppError('Çok fazla hatalı yönetici onayı denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
       }
 
       const managerUser = await tx.user.findFirst({
@@ -291,7 +292,7 @@ export async function closeRegisterSession(
         !(await bcrypt.compare(managerOverride.managerPassword, managerUser.passwordHash)) ||
         !isManagerUser(managerUser)
       ) {
-        throw new Error('Yönetici e-postası veya şifresi hatalı ya da bu hesap yönetici değil.');
+        throw new AppError('Yönetici e-postası veya şifresi hatalı ya da bu hesap yönetici değil.');
       }
       clearRateLimit(attemptKey);
 

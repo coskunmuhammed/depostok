@@ -1,5 +1,6 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+import { AppError } from '@/lib/errors/app-error';
 
 export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: string) {
   return withTenantTransaction(auth.tenantId, async (tx) => {
@@ -33,7 +34,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
     });
 
     if (!barcodeRecord || !barcodeRecord.variant || barcodeRecord.variant.product.isDeleted) {
-      throw new Error(`'${cleanCode}' barkodlu ürün bulunamadı veya silinmiş.`);
+      throw new AppError(`'${cleanCode}' barkodlu ürün bulunamadı veya silinmiş.`);
     }
 
     const variant = barcodeRecord.variant;

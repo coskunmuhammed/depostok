@@ -1,27 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { verifyJWTToken } from '@/lib/auth';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 
-export async function GET(request: NextRequest) {
-  const token = request.cookies.get('didim_session')?.value || request.headers.get('Authorization')?.replace('Bearer ', '');
-
-  if (!token) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
-  }
-
-  const payload = await verifyJWTToken(token);
-  if (!payload) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
-  }
-
-  return NextResponse.json({
-    authenticated: true,
-    user: {
-      id: payload.userId,
-      tenantId: payload.tenantId,
-      name: payload.name,
-      email: payload.email,
-      roles: payload.roles,
-      permissions: payload.permissions,
-    },
-  });
-}
+// Reads the user from the database, so a disabled account stops counting as signed in at once.
+export const GET = apiRoute(
+  null,
+  async (_request, auth) =>
+    NextResponse.json({
+      authenticated: true,
+      user: {
+        id: auth.userId,
+        tenantId: auth.tenantId,
+        name: auth.name,
+        email: auth.email,
+        roles: auth.roles,
+        permissions: auth.permissions,
+      },
+    }),
+  { allowPasswordChange: true }
+);

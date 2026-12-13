@@ -1,5 +1,6 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateCategoryInput {
   tenantId: string;
@@ -21,7 +22,7 @@ export async function createCategory(input: CreateCategoryInput) {
       where: { tenantId_code: { tenantId: input.tenantId, code: input.code } },
     });
     if (existing) {
-      throw new Error(`'${input.code}' kodlu kategori zaten mevcut.`);
+      throw new AppError(`'${input.code}' kodlu kategori zaten mevcut.`);
     }
 
     const category = await tx.category.create({
@@ -53,7 +54,7 @@ export async function deleteCategory(tenantId: string, userId: string, categoryI
       where: { tenantId, categoryId, isDeleted: false },
     });
     if (productCount > 0) {
-      throw new Error(`Bu kategori ${productCount} adet ürün tarafından kullanıldığı için silinemez.`);
+      throw new AppError(`Bu kategori ${productCount} adet ürün tarafından kullanıldığı için silinemez.`);
     }
 
     const category = await tx.category.delete({
@@ -79,7 +80,7 @@ export async function createBrand(input: CreateBrandInput) {
       where: { tenantId_name: { tenantId: input.tenantId, name: input.name } },
     });
     if (existing) {
-      throw new Error(`'${input.name}' isimli marka zaten mevcut.`);
+      throw new AppError(`'${input.name}' isimli marka zaten mevcut.`);
     }
 
     const brand = await tx.brand.create({

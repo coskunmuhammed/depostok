@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import {
   getRetailKpiMetrics,
   getSizeCurveAnalysis,
@@ -6,30 +7,13 @@ import {
   getMarkdownSuggestions,
 } from '@/lib/services/retail-analytics-service';
 
-export async function GET(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const userId = req.headers.get('x-user-id') || 'user-default';
-    const roles = (req.headers.get('x-user-roles') || 'MANAGER').split(',');
+export const GET = apiRoute('RETAIL_ANALYTICS_VIEW', async (req, auth) => {
+  const { searchParams } = new URL(req.url);
+  const startDate = searchParams.get('startDate') ? new Date(searchParams.get('startDate')!) : undefined;
+  const endDate = searchParams.get('endDate') ? new Date(searchParams.get('endDate')!) : undefined;
+  const branchId = searchParams.get('branchId') || undefined;
 
-    const { searchParams } = new URL(req.url);
-    const startDate = searchParams.get('startDate') ? new Date(searchParams.get('startDate')!) : undefined;
-    const endDate = searchParams.get('endDate') ? new Date(searchParams.get('endDate')!) : undefined;
-    const branchId = searchParams.get('branchId') || undefined;
+  const metrics = await getRetailKpiMetrics(auth, startDate, endDate, branchId);
 
-    const auth = {
-      userId,
-      tenantId,
-      name: 'Manager',
-      email: 'manager@didim.com',
-      roles,
-      permissions: ['RETAIL_ANALYTICS_VIEW'],
-    };
-
-    const metrics = await getRetailKpiMetrics(auth, startDate, endDate, branchId);
-
-    return NextResponse.json({ success: true, data: metrics });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: metrics });
+});

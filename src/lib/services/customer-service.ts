@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateCustomerInput {
   firstName: string;
@@ -64,7 +65,7 @@ export async function getCustomerHistory(auth: AuthContext, customerId: string) 
   });
 
   if (!customer) {
-    throw new Error('Müşteri bulunamadı.');
+    throw new AppError('Müşteri bulunamadı.');
   }
 
   const sales = await prisma.sale.findMany({

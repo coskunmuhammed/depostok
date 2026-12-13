@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export type ReceiptWidth = '80mm' | '58mm';
 
@@ -302,14 +303,14 @@ export class ReceiptPrintEngine {
         },
       });
 
-      if (!sale) throw new Error('Satış kaydı bulunamadı.');
+      if (!sale) throw new AppError('Satış kaydı bulunamadı.');
 
       const isReprint = sale.receiptLogs.length > 0;
       const copyNumber = sale.receiptLogs.length + 1;
       const printType = isReprint ? 'REPRINT' : 'INITIAL';
 
       if (isReprint && !auth.roles.includes('ADMIN') && !auth.permissions.includes('RETAIL_RECEIPT_REPRINT')) {
-        throw new Error('Fişi tekrar basma yetkiniz bulunmamaktadır.');
+        throw new AppError('Fişi tekrar basma yetkiniz bulunmamaktadır.', 403);
       }
 
       // Fetch footer note setting from SystemSetting

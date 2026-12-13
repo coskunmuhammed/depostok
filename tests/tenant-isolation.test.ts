@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '../src/lib/permissions';
 

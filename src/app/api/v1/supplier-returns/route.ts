@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthContext } from '@/lib/auth-context';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/permissions';
 import { createSupplierReturn } from '@/lib/services/supplier-return-service';
 import { prisma } from '@/lib/prisma';
@@ -22,47 +22,37 @@ const createSRTSchema = z.object({
   ).min(1, 'En az 1 iade kalemi gereklidir.'),
 });
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.SUPPLIER_RETURN_MANAGE);
-    const { searchParams } = new URL(req.url);
-    const supplierId = searchParams.get('supplierId');
-    const status = searchParams.get('status');
+export const GET = apiRoute(PERMISSIONS.SUPPLIER_RETURN_MANAGE, async (req, auth) => {
+  const { searchParams } = new URL(req.url);
+  const supplierId = searchParams.get('supplierId');
+  const status = searchParams.get('status');
 
-    const where: any = { tenantId: auth.tenantId };
-    if (supplierId) where.supplierId = supplierId;
-    if (status) where.status = status;
+  const where: any = { tenantId: auth.tenantId };
+  if (supplierId) where.supplierId = supplierId;
+  if (status) where.status = status;
 
-    const returns = await prisma.supplierReturn.findMany({
-      where,
-      include: {
-        supplier: true,
-        warehouse: true,
-        items: {
-          include: {
-            variant: { include: { product: true } },
-            sourceLocation: true,
-          },
+  const returns = await prisma.supplierReturn.findMany({
+    where,
+    include: {
+      supplier: true,
+      warehouse: true,
+      items: {
+        include: {
+          variant: { include: { product: true } },
+          sourceLocation: true,
         },
       },
-      orderBy: { createdAt: 'desc' },
-    });
+    },
+    orderBy: { createdAt: 'desc' },
+  });
 
-    return NextResponse.json({ success: true, data: returns });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: returns });
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.SUPPLIER_RETURN_MANAGE);
-    const body = await req.json();
-    const validated = createSRTSchema.parse(body);
+export const POST = apiRoute(PERMISSIONS.SUPPLIER_RETURN_MANAGE, async (req, auth) => {
+  const body = await req.json();
+  const validated = createSRTSchema.parse(body);
 
-    const srt = await createSupplierReturn(auth.tenantId, auth.userId, validated);
-    return NextResponse.json({ success: true, data: srt }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  const srt = await createSupplierReturn(auth.tenantId, auth.userId, validated);
+  return NextResponse.json({ success: true, data: srt }, { status: 201 });
+});

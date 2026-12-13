@@ -1,5 +1,6 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateWarehouseInput {
   tenantId: string;
@@ -30,7 +31,7 @@ export async function createWarehouse(input: CreateWarehouseInput) {
       where: { id: input.branchId, tenantId: input.tenantId },
     });
     if (!branch) {
-      throw new Error('Geçersiz şube veya yetkisiz tenant erişimi.');
+      throw new AppError('Geçersiz şube veya yetkisiz tenant erişimi.');
     }
 
     const warehouse = await tx.warehouse.create({
@@ -64,7 +65,7 @@ export async function createShelfLocation(input: CreateLocationInput) {
       where: { id: input.warehouseId, tenantId: input.tenantId },
     });
     if (!warehouse) {
-      throw new Error('Geçersiz depo veya yetkisiz tenant erişimi.');
+      throw new AppError('Geçersiz depo veya yetkisiz tenant erişimi.');
     }
 
     const code = `${input.zone}-${input.aisle}-${input.rack}-${input.shelf}${input.bin ? '-' + input.bin : ''}`;
@@ -75,7 +76,7 @@ export async function createShelfLocation(input: CreateLocationInput) {
       where: { warehouseId: input.warehouseId, code },
     });
     if (existing) {
-      throw new Error(`Bu depoda '${code}' kodlu raf zaten mevcut.`);
+      throw new AppError(`Bu depoda '${code}' kodlu raf zaten mevcut.`);
     }
 
     const location = await tx.location.create({

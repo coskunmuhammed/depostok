@@ -4,6 +4,7 @@ import { createAuditLog } from '@/lib/audit';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { MovementType, SaleStatus } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface SalesReturnItemInput {
   saleItemId: string;
@@ -24,7 +25,7 @@ export interface ProcessSalesReturnInput {
 
 export async function processSalesReturn(auth: AuthContext, input: ProcessSalesReturnInput) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('İade edilecek en az bir ürün seçilmelidir.');
+    throw new AppError('İade edilecek en az bir ürün seçilmelidir.');
   }
 
   return withTenantTransaction(auth.tenantId, async (tx) => {
@@ -34,7 +35,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       auth.permissions.includes('RETAIL_SALE_RETURN') ||
       auth.permissions.includes('SALE_RETURN');
     if (!canReturn) {
-      throw new Error("Satış iadesi yapmak için 'RETAIL_SALE_RETURN' yetkisi gereklidir.");
+      throw new AppError("Satış iadesi yapmak için 'RETAIL_SALE_RETURN' yetkisi gereklidir.", 403);
     }
 
     // 2. Fetch original Sale with items & previous returns
@@ -49,11 +50,11 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
     });
 
     if (!sale) {
-      throw new Error('İade edilecek satış kaydı bulunamadı.');
+      throw new AppError('İade edilecek satış kaydı bulunamadı.');
     }
 
     if (sale.status === SaleStatus.CANCELLED || sale.status === SaleStatus.RETURNED) {
-      throw new Error('Bu satış zaten tamamen iptal veya iade edilmiş.');
+      throw new AppError('Bu satış zaten tamamen iptal veya iade edilmiş.');
     }
 
     // 3. Find default location & quarantine location
@@ -68,7 +69,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
     }
 
     if (!targetSellableLocationId) {
-      throw new Error('İade için uygun satılabilir lokasyon bulunamadı.');
+      throw new AppError('İade için uygun satılabilir lokasyon bulunamadı.');
     }
 
     // Find Quarantine Location for Damaged items
@@ -97,19 +98,19 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
 
     for (const itemInput of input.items) {
       if (itemInput.quantity <= 0) {
-        throw new Error('İade miktarı 1 veya daha fazla olmalıdır.');
+        throw new AppError('İade miktarı 1 veya daha fazla olmalıdır.');
       }
 
       const saleItem = sale.items.find((i) => i.id === itemInput.saleItemId || i.variantId === itemInput.variantId);
       if (!saleItem) {
-        throw new Error(`Satış kalemlerinde seçilen ürün (ID: ${itemInput.variantId}) bulunamadı.`);
+        throw new AppError(`Satış kalemlerinde seçilen ürün (ID: ${itemInput.variantId}) bulunamadı.`);
       }
 
       const previouslyReturned = previousReturnedQtyMap[saleItem.variantId] || 0;
       const maxReturnable = saleItem.quantity - previouslyReturned;
 
       if (itemInput.quantity > maxReturnable) {
-        throw new Error(
+        throw new AppError(
           `İade miktarı (${itemInput.quantity}), kalan iade edilebilir miktarı (${maxReturnable}) aşamaz.`
         );
       }
