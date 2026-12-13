@@ -95,7 +95,7 @@ export default function PosTerminalPage() {
   // Register Session Closure State
   const [closureData, setClosureData] = useState<any>(null);
   const [showClosureModal, setShowClosureModal] = useState<boolean>(false);
-  const [managerEmailInput, setManagerEmailInput] = useState<string>('kasiyer@didim.com');
+  const [managerEmailInput, setManagerEmailInput] = useState<string>('');
   const [managerPasswordInput, setManagerPasswordInput] = useState<string>('');
   const [managerReasonInput, setManagerReasonInput] = useState<string>('');
 
@@ -1551,12 +1551,12 @@ export default function PosTerminalPage() {
                           </div>
 
                           <div>
-                            <label className="text-[10px] font-bold text-slate-400 uppercase">Yönetici Şifresi / PIN</label>
+                            <label className="text-[10px] font-bold text-slate-400 uppercase">Yönetici Şifresi</label>
                             <input
                               type="password"
                               value={managerPasswordInput}
                               onChange={(e) => setManagerPasswordInput(e.target.value)}
-                              placeholder="Yönetici şifresi (örn: manager123)..."
+                              placeholder="Yönetici hesabının şifresi..."
                               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold text-xs"
                             />
                           </div>

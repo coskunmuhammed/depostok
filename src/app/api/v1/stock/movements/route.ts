@@ -1,7 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthContext } from '@/lib/auth-context';
+import { MovementType } from '@prisma/client';
+import { z } from 'zod';
+import { AuthError, requireAuthContext } from '@/lib/auth-context';
+import { LedgerError } from '@/lib/errors/ledger-errors';
+import type { PermissionCode } from '@/lib/permissions';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { prisma } from '@/lib/prisma';
+
+const MOVEMENT_PERMISSION: Record<MovementType, PermissionCode> = {
+  MAL_KABUL: 'STOCK_RECEIVE',
+  SATIS_IADE: 'STOCK_RECEIVE',
+  SATIS: 'STOCK_DISPATCH',
+  TEDARIKCI_IADE: 'STOCK_DISPATCH',
+  DEPO_TO_MAGAZA: 'STOCK_TRANSFER',
+  MAGAZA_TO_DEPO: 'STOCK_TRANSFER',
+  INTER_LOCATION_TRANSFER: 'STOCK_TRANSFER',
+  HASARLI: 'STOCK_ADJUST',
+  KAYIP: 'STOCK_ADJUST',
+  FIRE: 'STOCK_ADJUST',
+  DISPOSAL: 'STOCK_ADJUST',
+  SAYIM_DUZELTME: 'STOCK_ADJUST',
+  MANUAL_ADJUSTMENT: 'STOCK_ADJUST',
+  MANUAL_INCREASE: 'STOCK_ADJUST',
+  MANUAL_DECREASE: 'STOCK_ADJUST',
+  DAMAGE_TO_QUARANTINE: 'STOCK_ADJUST',
+  RELEASE_FROM_QUARANTINE: 'STOCK_ADJUST',
+};
+
+const INBOUND: MovementType[] = ['MAL_KABUL', 'SATIS_IADE'];
+const OUTBOUND: MovementType[] = ['SATIS', 'TEDARIKCI_IADE', 'HASARLI', 'KAYIP', 'FIRE'];
+
+const id = z.string().min(1);
+const movementSchema = z.object({
+  type: z.nativeEnum(MovementType),
+  sourceWarehouseId: id.optional(),
+  targetWarehouseId: id.optional(),
+  documentNo: z.string().optional(),
+  notes: z.string().optional(),
+  idempotencyKey: id.optional(),
+  items: z
+    .array(
+      z.object({
+        variantId: id,
+        sourceLocationId: id.optional(),
+        targetLocationId: id.optional(),
+        quantity: z.number().int().positive(),
+        unitPrice: z.union([z.number().nonnegative(), z.string().regex(/^\d+(\.\d{1,2})?$/)]).optional(),
+      })
+    )
+    .min(1),
+});
 
 export async function GET(request: NextRequest) {
   try {
@@ -62,7 +110,24 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const auth = await requireAuthContext(request);
-    const body = await request.json();
+    const parsed = movementSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Geçersiz stok hareketi isteği.' }, { status: 400 });
+    }
+    const body = parsed.data;
+
+    const permission = MOVEMENT_PERMISSION[body.type];
+    if (!auth.roles.includes('ADMIN') && !auth.permissions.includes(permission)) {
+      return NextResponse.json({ error: `Bu işlem için '${permission}' yetkisi gereklidir.` }, { status: 403 });
+    }
+
+    // The permission follows the type, so an inbound type must not take stock out, nor the reverse.
+    if (
+      (INBOUND.includes(body.type) && body.items.some((i) => i.sourceLocationId)) ||
+      (OUTBOUND.includes(body.type) && body.items.some((i) => i.targetLocationId))
+    ) {
+      return NextResponse.json({ error: 'Hareket türü verilen lokasyonlarla uyuşmuyor.' }, { status: 400 });
+    }
 
     const movement = await executeStockMovement({
       tenantId: auth.tenantId,
@@ -72,12 +137,18 @@ export async function POST(request: NextRequest) {
       targetWarehouseId: body.targetWarehouseId,
       documentNo: body.documentNo,
       notes: body.notes,
-      idempotencyKey: body.idempotencyKey || `IDEM-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      idempotencyKey: body.idempotencyKey || `IDEM-${crypto.randomUUID()}`,
       items: body.items,
     });
 
     return NextResponse.json({ success: true, data: movement });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message, code: error.code }, { status: error.statusCode || 400 });
+    // Only our own messages reach the client; anything else may carry queries, paths or data.
+    if (error instanceof LedgerError || error instanceof AuthError) {
+      const code = error instanceof LedgerError ? error.code : undefined;
+      return NextResponse.json({ error: error.message, code }, { status: error.statusCode });
+    }
+    console.error('Stock movement failed:', error);
+    return NextResponse.json({ error: 'Stok hareketi kaydedilemedi.' }, { status: 500 });
   }
 }

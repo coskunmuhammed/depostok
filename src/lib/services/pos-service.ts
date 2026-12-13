@@ -2,9 +2,12 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { executeStockMovement } from '@/lib/services/ledger-service';
+import { isManager } from '@/lib/manager';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
+
+const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
 export interface PosItemInput {
   variantId: string;
@@ -30,7 +33,8 @@ export interface CompleteSaleInput {
   customerId?: string;
   notes?: string;
   idempotencyKey: string;
-  hasManagerOverride?: boolean;
+  /** Id of a MAX_DISCOUNT_OVERRIDE approval from the manager-override endpoint. */
+  managerApprovalId?: string;
 }
 
 export interface HoldSaleInput {
@@ -335,16 +339,28 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     const totalOriginalAmount = calculatedSubtotal;
     const discountPercent = totalOriginalAmount > 0 ? (calculatedDiscountTotal / totalOriginalAmount) * 100 : 0;
 
-    if (discountPercent > maxCashierDiscountPercent) {
-      const hasManagerOverride =
-        input.hasManagerOverride ||
-        auth.roles.includes('ADMIN') ||
-        auth.permissions.includes('RETAIL_MANAGER_OVERRIDE');
-      if (!hasManagerOverride) {
+    let spentApprovalId: string | null = null;
+    if (discountPercent > maxCashierDiscountPercent && !isManager(auth.roles, auth.permissions)) {
+      const approval = input.managerApprovalId
+        ? await tx.managerApproval.findFirst({
+            where: {
+              id: String(input.managerApprovalId),
+              tenantId: auth.tenantId,
+              actionType: 'MAX_DISCOUNT_OVERRIDE',
+              requestedById: auth.userId,
+              consumedAt: null,
+              createdAt: { gte: new Date(Date.now() - DISCOUNT_APPROVAL_TTL_MS) },
+            },
+          })
+        : null;
+      const approvedPercent = Number((approval?.metadata as { discountPercent?: unknown } | null)?.discountPercent);
+      // The half-kuruş slack absorbs a percentage the till rounded to two decimals.
+      if (!approval || !(discountPercent <= approvedPercent + 0.005)) {
         throw new Error(
           `Uygulanan indirim (%${discountPercent.toFixed(1)}) kasiyer indirim limitini (%${maxCashierDiscountPercent}) aşmaktadır. Yönetici onayı gereklidir.`
         );
       }
+      spentApprovalId = approval.id;
     }
 
     // 5. Payment Total Verification
@@ -393,6 +409,17 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         status: SaleStatus.DRAFT,
       },
     });
+
+    // Spent in the sale's own transaction; the consumedAt filter lets only one of two racing sales win.
+    if (spentApprovalId) {
+      const spent = await tx.managerApproval.updateMany({
+        where: { id: spentApprovalId, consumedAt: null },
+        data: { consumedAt: new Date(), targetEntity: 'Sale', targetEntityId: sale.id },
+      });
+      if (spent.count !== 1) {
+        throw new Error('Bu yönetici onayı başka bir satışta kullanıldı.');
+      }
+    }
 
     // 8. Execute Stock Deduction via Ledger Service (Atomic Lock, Available Stock Check & Link to Sale)
     await executeStockMovement(tx, {

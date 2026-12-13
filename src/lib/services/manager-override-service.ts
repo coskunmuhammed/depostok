@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
-import { hasPermission } from '@/lib/permissions';
+import { isManager, isManagerUser, managerCandidateInclude } from '@/lib/manager';
+import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
+import bcrypt from 'bcryptjs';
 
 export interface ManagerOverrideInput {
   actionType:
@@ -17,31 +19,42 @@ export interface ManagerOverrideInput {
   metadata?: any;
 }
 
+async function findPinOwner(auth: AuthContext, pin: string): Promise<string> {
+  // A PIN is a few digits, so guessing has to be cut off.
+  const attemptKey = `manager-pin:${auth.tenantId}:${auth.userId}`;
+  if (!checkRateLimit(attemptKey).allowed) {
+    throw new Error('Çok fazla hatalı PIN denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
+  }
+
+  const candidates = await prisma.user.findMany({
+    where: { tenantId: auth.tenantId, status: 'ACTIVE', pinHash: { not: null } },
+    include: managerCandidateInclude,
+  });
+
+  const owners: string[] = [];
+  for (const user of candidates.filter(isManagerUser)) {
+    if (await bcrypt.compare(String(pin), user.pinHash!)) owners.push(user.id);
+  }
+
+  // Two managers with one PIN cannot be told apart, so neither is recorded.
+  if (owners.length !== 1) {
+    throw new Error('Yönetici PIN kodu hatalı.');
+  }
+  clearRateLimit(attemptKey);
+  return owners[0];
+}
+
 export async function verifyAndRecordManagerOverride(auth: AuthContext, input: ManagerOverrideInput) {
   if (!input.reason || input.reason.trim().length === 0) {
     throw new Error('Yönetici onayı için açıklama/gerekçe belirtilmesi zorunludur.');
   }
 
-  // Check if current user is Manager/Admin or if valid Manager PIN was passed
-  const isManager = auth.roles.includes('ADMIN') || auth.roles.includes('MANAGER') || hasPermission('RETAIL_MANAGER_OVERRIDE', auth.roles);
+  // A typed PIN names its owner as approver; without one only a signed-in manager approves.
   let approverUserId = auth.userId;
-
-  if (!isManager) {
-    if (!input.approverPin) {
-      throw new Error('Bu işlem için yönetici PIN veya onay yetkisi gereklidir (RETAIL_MANAGER_OVERRIDE).');
-    }
-
-    // Verify Manager PIN against system users
-    const managerUser = await prisma.user.findFirst({
-      where: {
-        tenantId: auth.tenantId,
-      },
-    });
-
-    if (!managerUser) {
-      throw new Error('Geçerli bir yönetici onay kullanıcısı bulunamadı.');
-    }
-    approverUserId = managerUser.id;
+  if (input.approverPin) {
+    approverUserId = await findPinOwner(auth, input.approverPin);
+  } else if (!isManager(auth.roles, auth.permissions)) {
+    throw new Error('Bu işlem için yönetici PIN veya onay yetkisi gereklidir (RETAIL_MANAGER_OVERRIDE).');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -50,6 +63,7 @@ export async function verifyAndRecordManagerOverride(auth: AuthContext, input: M
         tenantId: auth.tenantId,
         actionType: input.actionType,
         approverUserId,
+        requestedById: auth.userId,
         targetEntity: input.targetEntity || null,
         targetEntityId: input.targetEntityId || null,
         reason: input.reason,

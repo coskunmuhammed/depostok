@@ -40,12 +40,20 @@ Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldu
 | `DATABASE_URL` | Migration, seed ve yönetim betikleri için süper kullanıcı bağlantısı |
 | `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı. Rol hazırlanır ama uygulama henüz bu rolle bağlanmaz |
 | `RUNTIME_DATABASE_URL` | Çalışma zamanı rolüyle bağlantı; yalnızca RLS testleri bunu kullanır |
-| `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı |
+| `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı. Yerleşik bir yedek anahtar yoktur; boşsa ya da `CHANGE_ME` ise uygulama açılmaz |
 | `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının şifresi |
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
 
 Bugün uygulama `DATABASE_URL` ile süper kullanıcı olarak bağlanır. Bu yüzden RLS politikaları, uygulamanın kendisini değil, çalışma zamanı rolünü bağlayan testleri ve doğrudan rol bağlantılarını korur. Uygulamanın çalışma zamanı rolüne geçmesi ayrı bir iştir.
+
+## Yönetici onayı
+
+Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kullanıcıdır.
+
+- Eşiği aşan kasa farkında yöneticinin kendi e-postası ve şifresi istenir.
+- Kasiyerin indirim sınırını (%10) aşan satış, `POST /api/v1/pos/manager-override` ile alınmış bir onay kimliği (`managerApprovalId`) ister. Onay 15 dakika geçerlidir, bir kez ve onaylanan yüzdeye kadar kullanılır.
+- PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN atayan bir ekran henüz yoktur.
 
 ## Veritabanı ve migration'lar
 

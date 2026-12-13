@@ -227,6 +227,7 @@ model User {
   email              String
   passwordHash       String
   mustChangePassword Boolean    @default(true)
+  pinHash            String?
   status             UserStatus @default(ACTIVE)
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
@@ -1073,6 +1074,9 @@ model ManagerApproval {
   targetEntityId String?
   reason         String
   metadata       Json?
+  // Who asked for the approval; a sale may only spend an approval its own cashier asked for.
+  requestedById  String?
+  consumedAt     DateTime?
   createdAt      DateTime @default(now())
 
   @@index([tenantId])
