@@ -81,7 +81,8 @@ describe('Goods receipt draft over-receive check', () => {
             },
           ],
         }),
-      })
+      }),
+      { params: Promise.resolve({}) }
     );
 
   it('creates no draft for more than the order remainder, and accepts the same note at the remainder', async () => {
