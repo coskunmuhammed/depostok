@@ -1,6 +1,9 @@
 // Intent: the panel is in Turkish, so the codes behind statuses, types and recorded actions are shown by
 // Turkish names, while the API and the database keep the codes.
 import { test, expect } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
@@ -52,4 +55,33 @@ test('audit log names an action in Turkish, finds it by that name and filters by
   await page.getByRole('combobox').filter({ hasText: 'Tüm İşlem Tipleri' }).selectOption({ label: 'Tedarikçi Oluşturuldu' });
   expect(new URL((await filtered).url()).searchParams.get('action')).toBe('SUPPLIER_CREATE');
   await expect(row).toBeVisible();
+});
+
+// One role keeps one name: the top bar and the users screen read the same table the role permissions screen uses.
+test('a role has the same Turkish name in the top bar and on the users screen', async ({ page, browser, baseURL }) => {
+  const name = `Selin Kaya ${unique()}`;
+  const email = `mudur-${unique()}@example.com`;
+  const password = `Ilk-Sifre-${unique()}`;
+  const user = await data(await page.request.post('/api/users', { data: { name, email, password, roleName: 'MANAGER' } }));
+
+  await page.goto('/users');
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).toContainText('Mağaza müdürü');
+  await expect(row).not.toContainText('MANAGER');
+
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+    const changed = await context.request.post('/api/auth/change-password', {
+      data: { currentPassword: password, newPassword: `Yeni-Sifre-${unique()}` },
+    });
+    expect(changed.ok(), await changed.text()).toBeTruthy();
+
+    const own = await context.newPage();
+    await own.goto('/');
+    await expect(own.locator('header').getByText('Mağaza müdürü', { exact: true })).toBeVisible();
+  } finally {
+    await context.close();
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
+  }
 });
