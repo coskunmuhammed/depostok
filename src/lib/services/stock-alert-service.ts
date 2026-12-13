@@ -106,7 +106,10 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
       });
     } else if (sellableQuantity + openPoQuantity <= reorderPoint) {
       // Open orders count here so that a variant already ordered in sufficient quantity stays quiet.
-      const suggestion = recommendedOrderQuantity > 0 ? ` Yeniden sipariş önerisi: ${recommendedOrderQuantity} adet.` : '';
+      // Ordering up to one week of sales above the point, so that following the advice ends the alert.
+      // Multiplied before dividing: a rounded daily average would push Math.ceil one unit too high.
+      const weekOfSales = Math.ceil((totalOutflow * supplierLeadTimeDays) / daysWindow);
+      const reorderQuantity = reorderPoint + weekOfSales - sellableQuantity - openPoQuantity;
       alerts.push({
         variantId: variant.id,
         productName: variant.product.name,
@@ -117,9 +120,9 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
         averageDailyOutflow: Number(averageDailyOutflow.toFixed(2)),
         daysUntilStockout,
         reorderPoint,
-        recommendedOrderQuantity,
+        recommendedOrderQuantity: reorderQuantity,
         alertType: 'REORDER_RECOMMENDED',
-        explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre eldeki ve siparişteki toplam ${sellableQuantity + openPoQuantity} adet, yeniden sipariş noktasında veya altında (${reorderPoint} adet).${suggestion}`,
+        explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre eldeki ve siparişteki toplam ${sellableQuantity + openPoQuantity} adet, yeniden sipariş noktasında veya altında (${reorderPoint} adet). Yeniden sipariş önerisi: ${reorderQuantity} adet.`,
       });
     } else if (totalOutflow === 0 && sellableQuantity > 10) {
       alerts.push({
@@ -144,17 +147,22 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
   return alerts;
 }
 
-// One notification per variant and alert type, ever: the key carries no date, so a variant that is
-// restocked and runs low again is not announced a second time by this engine.
+// One notification per variant and alert type for as long as the alert lasts. Once a variant leaves the
+// alert, its old notification gives up the key, so the next drop is announced again.
 async function notifyStockAlerts(tenantId: string, alerts: SmartAlertItem[]) {
   const pending = alerts
     .filter((a) => a.alertType === 'CRITICAL_STOCK' || a.alertType === 'REORDER_RECOMMENDED')
     .map((alert) => ({ alert, deduplicationKey: `SMART_STOCK_${alert.alertType}_${alert.variantId}` }));
+  const keys = pending.map((p) => p.deduplicationKey);
+  await prisma.notification.updateMany({
+    where: { tenantId, deduplicationKey: { startsWith: 'SMART_STOCK_', notIn: keys } },
+    data: { deduplicationKey: null },
+  });
   if (pending.length === 0) return;
 
   // This runs on every stock screen load, so already announced variants are skipped with one query.
   const existing = await prisma.notification.findMany({
-    where: { tenantId, deduplicationKey: { in: pending.map((p) => p.deduplicationKey) } },
+    where: { tenantId, deduplicationKey: { in: keys } },
     select: { deduplicationKey: true },
   });
   const announced = new Set(existing.map((n) => n.deduplicationKey));

@@ -5,7 +5,8 @@ import { calculateSmartStockAlerts } from '@/lib/services/stock-alert-service';
 
 // Intent: the smart stock recommendation engine creates notifications, and a repeat of the same
 // alert is not duplicated. A variant above its critical level but, with open orders, at or below its
-// reorder point is announced too.
+// reorder point is announced too, with a quantity that lifts it a week of sales above that point.
+// A variant that recovers and drops again is announced again.
 describe('Smart stock engine notifications', () => {
   const tenantId = `tenant_stock_notify_${Date.now()}`;
   let lowVariantId: string;
@@ -108,5 +109,24 @@ describe('Smart stock engine notifications', () => {
       { entityId: emptyVariantId, type: 'CRITICAL_STOCK', title: 'STOK TÜKENDİ', severity: 'CRITICAL', isRead: false },
       { entityId: reorderVariantId, type: 'REORDER_RECOMMENDED', title: 'YENİDEN SİPARİŞ ÖNERİSİ', severity: 'WARNING', isRead: false },
     ]);
+    // Point 12 plus 7 sold in a week is 19; 8 are on hand.
+    const reorder = await prisma.notification.findFirstOrThrow({ where: { tenantId, entityId: reorderVariantId } });
+    expect(reorder.message).toContain('Yeniden sipariş önerisi: 11 adet.');
+  });
+
+  it('announces a variant again after its stock recovered and dropped once more', async () => {
+    const setStock = (quantity: number) =>
+      prisma.stockBalance.updateMany({ where: { tenantId, variantId: lowVariantId }, data: { quantity } });
+    const announced = () => prisma.notification.count({ where: { tenantId, entityId: lowVariantId } });
+
+    await calculateSmartStockAlerts(tenantId);
+    await setStock(40);
+    await calculateSmartStockAlerts(tenantId);
+    expect(await announced()).toBe(1); // recovering keeps the old notification and adds none
+
+    await setStock(2);
+    await calculateSmartStockAlerts(tenantId);
+    await calculateSmartStockAlerts(tenantId);
+    expect(await announced()).toBe(2);
   });
 });
