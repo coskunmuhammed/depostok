@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
+import { formatZValue } from '@/lib/formatters';
 import type { FiscalState } from '@/lib/services/fiscal-service';
 
 const BUTTON = 'px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50';
@@ -198,13 +199,14 @@ export default function FiscalPage() {
                   ))}
                   {device.zReports.map((report: any) => (
                     <div key={report.id} className="text-sm border-t border-slate-800 pt-2">
-                      Z {report.zNo} ·{' '}
+                      Z {report.zNo}
+                      {report.serialNo !== device.serialNo && ` (eski cihaz ${report.serialNo})`} ·{' '}
                       <span className={report.matched ? 'text-emerald-300' : 'text-rose-300'}>
                         {report.matched ? 'tuttu' : 'tutmuyor'}
                       </span>
                       {report.differences.map((d: any) => (
                         <span key={d.field} className="block text-xs text-slate-400">
-                          {d.field}: yazar kasa {d.device}, depostok {d.own}
+                          {d.field}: yazar kasa {formatZValue(d.field, d.device)}, depostok {formatZValue(d.field, d.own)}
                         </span>
                       ))}
                     </div>

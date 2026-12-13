@@ -902,7 +902,7 @@ export default function PosTerminalPage() {
       {/* Toast Notification Banner */}
       {toastMessage && (
         <div
-          className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-2xl shadow-2xl border text-sm font-bold flex items-center gap-3 animate-bounce ${
+          className={`fixed top-4 right-4 z-[60] px-6 py-3 rounded-2xl shadow-2xl border text-sm font-bold flex items-center gap-3 animate-bounce ${
             toastMessage.type === 'success'
               ? 'bg-emerald-600 border-emerald-400 text-white'
               : toastMessage.type === 'error'

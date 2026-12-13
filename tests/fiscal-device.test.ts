@@ -649,7 +649,12 @@ describe('Till sales on a fiscal device', () => {
       { field: 'Satış toplamı', device: 599.9, own: 499.9 },
       { field: 'Nakit', device: 100, own: 0 },
     ]);
-    expect(await prisma.notification.count({ where: { tenantId, type: 'FISCAL_Z_MISMATCH', entityId: off.id } })).toBe(1);
+    const [warning, ...more] = await prisma.notification.findMany({ where: { tenantId, type: 'FISCAL_Z_MISMATCH', entityId: off.id } });
+    expect(more).toEqual([]);
+    // The warning is read by a person: counts stay counts, amounts are Turkish money.
+    expect(warning.message).toBe(
+      'Fiş sayısı: yazar kasa 2, depostok 1; Satış toplamı: yazar kasa 599,90 ₺, depostok 499,90 ₺; Nakit: yazar kasa 100,00 ₺, depostok 0,00 ₺'
+    );
     await expect(closeFiscalDay(auth, deviceId, { zNo: off.zNo, total: 1, cash: 1, card: 0 })).rejects.toThrow('zaten kayıtlı');
   });
 
@@ -673,6 +678,9 @@ describe('Till sales on a fiscal device', () => {
     expect(await closeFiscalDay(auth, replacement.id)).toMatchObject({ zNo: last.zNo, matched: true });
     const [listed] = await listDevices(auth);
     expect(listed.fiscalDevice).toMatchObject({ serialNo: 'FU00005678', replaced: [{ id: deviceId, serialNo: 'FU00001234' }] });
+    // Both registers' Z reports are listed together, so each says which register printed it.
+    expect(listed.fiscalDevice!.zReports[0]).toMatchObject({ zNo: last.zNo, serialNo: 'FU00005678' });
+    expect(listed.fiscalDevice!.zReports.filter((report) => report.serialNo === 'FU00001234')).not.toHaveLength(0);
     // Plugged back in, the old register is the same record again.
     expect((await saveDevice(auth, { registerId, serialNo: 'FU00001234', isActive: true })).id).toBe(deviceId);
     expect(await prisma.fiscalDevice.count({ where: { registerId, isActive: true } })).toBe(1);

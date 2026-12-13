@@ -10,6 +10,7 @@ import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
 import { isManager } from '@/lib/manager';
+import { formatZValue } from '@/lib/formatters';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { earnPointsInTx } from '@/lib/services/loyalty-service';
 import { fiscalProvider } from '@/lib/fiscal';
@@ -849,7 +850,7 @@ export function listDevices(auth: AuthContext) {
               serialNo: current.serialNo,
               isActive: current.isActive,
               zReports: fiscalDevices
-                .flatMap((d) => d.zReports)
+                .flatMap((d) => d.zReports.map((report) => ({ ...report, serialNo: d.serialNo })))
                 .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
                 .slice(0, 10),
               // A replaced register whose last day is not in the app yet: its Z is typed from paper.
@@ -986,7 +987,9 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
           type: 'FISCAL_Z_MISMATCH',
           severity: 'WARNING',
           title: `Z raporu tutmuyor (Z ${z.zNo})`,
-          message: differences.map((d) => `${d.field}: yazar kasa ${d.device}, depostok ${d.own}`).join('; '),
+          message: differences
+            .map((d) => `${d.field}: yazar kasa ${formatZValue(d.field, d.device)}, depostok ${formatZValue(d.field, d.own)}`)
+            .join('; '),
           entityType: 'FiscalZReport',
           entityId: report.id,
           deduplicationKey: `FISCAL_Z_${report.id}`,
