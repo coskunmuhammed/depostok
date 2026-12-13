@@ -45,10 +45,11 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 | Tarih | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- |
-| 13 Aralık 2026 | Akıllı stok öneri motoru uyarılarını uygulama içi bildirim olarak da üretir. | Uyarılar diğer bildirimler gibi görülsün. | Henüz yok |
-| 13 Aralık 2026 | Yeniden sipariş uyarısı: stok kritik seviyenin üstünde, ama eldeki ile açık siparişlerin toplamı yeniden sipariş noktasında ya da altındaysa uyarılır. Nokta = son 30 günün günlük ortalama çıkışı × 7 gün + kritik seviye. | Stok kritik seviyeye inmeden sipariş verilebilsin. | Henüz yok |
-| 13 Aralık 2026 | Stok düzelip yeniden düşerse bildirim yeniden açılır; her yeni düşüş bir kez bildirilir. | İlk düşüşten sonra motor o ürün için susmasın. | Henüz yok |
-| 13 Aralık 2026 | Yeniden sipariş bildiriminde, toplamı noktanın bir haftalık satış üstüne çıkaracak miktar önerilir. | Öneri uygulandığında uyarı kapansın. Bedeli daha fazla mal alınması. | Henüz yok |
+| 13 Aralık 2026 | Akıllı stok öneri motoru uyarılarını uygulama içi bildirim olarak da üretir. | Uyarılar diğer bildirimler gibi görülsün. | Uygulandı |
+| 13 Aralık 2026 | Yeniden sipariş uyarısı: stok kritik seviyenin üstünde, ama eldeki ile açık siparişlerin toplamı yeniden sipariş noktasında ya da altındaysa uyarılır. Nokta = son 30 günün günlük ortalama çıkışı × 7 gün + kritik seviye. | Stok kritik seviyeye inmeden sipariş verilebilsin. | Uygulandı |
+| 13 Aralık 2026 | Stok düzelip yeniden düşerse bildirim yeniden açılır; her yeni düşüş bir kez bildirilir. | İlk düşüşten sonra motor o ürün için susmasın. | Uygulandı |
+| 13 Aralık 2026 | Yeniden sipariş bildiriminde, toplamı noktanın bir haftalık satış üstüne çıkaracak miktar önerilir. | Öneri uygulandığında uyarı kapansın. Bedeli daha fazla mal alınması. | Uygulandı |
+| 13 Aralık 2026 | Depodan mağazaya taşıma satış hızına katılmaz; satış, tedarikçi iadesi ve imha sayılır. | Taşınan ürün mağazada satılınca ikinci kez sayılıyor, satış hızı yaklaşık iki kat görünüyordu. Stok ekranındaki adet/gün ve tükenme süresi de buna göre değişir. | Uygulandı |
 
 ## Fatura eşleştirme ve uyuşmazlık
 
@@ -67,7 +68,6 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 Bunlar henüz karara bağlanmadı:
 
-- Depodan mağazaya taşınan ürün, stok motorunda satış sayılsın mı?
 - ÖKC: gün sonu alınmadan istenen kısmi kart iadesi nasıl ödensin?
 - ÖKC: bir kasanın yazar kasası değişince eski ve yeni cihazın kayıtları nasıl tutulsun?
 - Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
