@@ -29,7 +29,11 @@ import {
   Calculator,
   X,
   ShieldCheck,
-  Upload
+  Upload,
+  FileText,
+  Contact,
+  Tag,
+  Gift
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { PermissionGuard } from './PermissionGuard';
@@ -60,6 +64,10 @@ export function Sidebar({
     { label: 'Kasa (POS Terminali)', href: '/pos', icon: Store, isHighlight: true, permission: 'RETAIL_POS_ACCESS' },
     { label: 'Kasa Paneli', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
     { label: 'Satış Geçmişi', href: '/sales', icon: Receipt, permission: 'RETAIL_SALE_VIEW' },
+    { label: 'Gün Sonu Raporu', href: '/pos/z-report', icon: FileText, permission: 'RETAIL_CLOSE_REPORT_VIEW' },
+    { label: 'Müşteriler', href: '/customers', icon: Contact, permission: 'RETAIL_CUSTOMER_VIEW' },
+    { label: 'Fiyat Listeleri', href: '/price-lists', icon: Tag, permission: 'PRICE_LIST_VIEW' },
+    { label: 'Hediye Kartları', href: '/gift-cards', icon: Gift, permission: 'GIFT_CARD_ISSUE' },
     { label: 'Ürünler', href: '/products', icon: Package, permission: 'PRODUCT_VIEW' },
     { label: 'İçe Aktarma', href: '/import', icon: Upload, permission: 'PRODUCT_CREATE' },
     { label: 'Barkod ve Etiket', href: '/labels', icon: Barcode, permission: 'LABEL_PRINT' },
@@ -129,7 +137,10 @@ export function Sidebar({
       <div className="flex-1 overflow-y-auto py-3 px-2 space-y-1 no-scrollbar">
         {MENU_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+          // A page with its own menu entry, such as /pos/z-report, does not also light up its parent's.
+          const isActive =
+            pathname === item.href ||
+            (item.href !== '/' && pathname.startsWith(item.href) && !MENU_ITEMS.some((other) => other.href === pathname));
 
           return (
             <PermissionGuard key={item.href} permission={item.permission as any} roles={roles}>

@@ -3,6 +3,7 @@ import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { reversePointsInTx } from '@/lib/services/loyalty-service';
 import { MovementType, SaleStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
 
@@ -43,6 +44,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       where: { id: input.saleId, tenantId: auth.tenantId },
       include: {
         items: true,
+        payments: true,
         returns: { include: { items: true } },
         register: true,
         warehouse: true,
@@ -191,6 +193,39 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       where: { id: sale.id },
       data: { status: newSaleStatus },
     });
+
+    await reversePointsInTx(tx, auth.tenantId, salesReturn.id, totalRefundAmount);
+
+    // The cash part of the refund leaves the drawer of the till that takes the return, or of the sale's
+    // register when that till has no open session; without this entry the expected cash still counts
+    // money the customer took back.
+    const paid = sale.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const paidCash = sale.payments
+      .filter((p) => p.paymentType === 'CASH')
+      .reduce((sum, p) => sum + Number(p.amount), 0);
+    const cashRefund = paid > 0 ? Math.round(((totalRefundAmount * paidCash) / paid) * 100) / 100 : 0;
+    let openSession = null;
+    for (const registerId of [input.registerId, sale.registerId]) {
+      if (cashRefund > 0 && registerId && !openSession) {
+        openSession = await tx.registerSession.findFirst({
+          where: { tenantId: auth.tenantId, registerId, status: 'OPEN' },
+        });
+      }
+    }
+    if (openSession) {
+      await tx.cashMovement.create({
+        data: {
+          tenantId: auth.tenantId,
+          registerSessionId: openSession.id,
+          type: 'RETURN_CASH_OUT',
+          amount: cashRefund,
+          reason: `İade ${returnNumber} (${sale.saleNumber})`,
+          referenceType: 'SalesReturn',
+          referenceId: salesReturn.id,
+          createdById: auth.userId,
+        },
+      });
+    }
 
     // 9. Audit Log
     await createAuditLog(

@@ -104,6 +104,7 @@ export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
   BANK_TRANSFER: 'Havale / EFT',
   TRANSFER: 'Havale / EFT',
   GIFT_CARD: 'Hediye Kartı',
+  LOYALTY_POINTS: 'Sadakat Puanı',
   MIXED: 'Karma Ödeme',
   OTHER: 'Diğer',
 };

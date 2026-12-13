@@ -321,7 +321,16 @@ export default function StockControlPage() {
         />
       )}
 
-      {historyItem && <HistoryDrawer item={historyItem} onClose={() => setHistoryId(null)} />}
+      {historyItem && (
+        <HistoryDrawer
+          item={historyItem}
+          onClose={() => setHistoryId(null)}
+          onChanged={() => {
+            balances.reload();
+            alerts.reload();
+          }}
+        />
+      )}
     </AppShell>
   );
 }
@@ -402,10 +411,41 @@ function AdjustModal({ item, onClose, onSaved }: { item: StockControlItem; onClo
   );
 }
 
-function HistoryDrawer({ item, onClose }: { item: StockControlItem; onClose: () => void }) {
-  const { data, error, isLoading } = useApi<any[]>(
+function HistoryDrawer({ item, onClose, onChanged }: { item: StockControlItem; onClose: () => void; onChanged: () => void }) {
+  const { data, error, isLoading, reload } = useApi<any[]>(
     `/api/v1/stock/movements?variantId=${item.variantId}&locationId=${item.locationId}&limit=50`
   );
+  const [reversing, setReversing] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [reverseError, setReverseError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const reverse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setReverseError('');
+    try {
+      await api(`/api/v1/stock/movements/${reversing}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) });
+      setReversing(null);
+      setReason('');
+      reload();
+      onChanged();
+    } catch (err: any) {
+      setReverseError(err.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // A movement that a sale, return or goods receipt booked is undone on that document, not here:
+  // reversing only the stock would leave the document saying it still happened.
+  const canReverse = (movement: any) =>
+    !movement.isReversal &&
+    !movement.reversedByMovement &&
+    !movement.saleId &&
+    !movement.salesReturnId &&
+    !movement.purchaseOrderId &&
+    !['MAL_KABUL', 'SATIS', 'SATIS_IADE', 'TEDARIKCI_IADE', 'SAYIM_DUZELTME'].includes(movement.type);
 
   return (
     <Drawer isOpen onClose={onClose} title={`Hareket Geçmişi — ${item.variantSku}`}>
@@ -437,6 +477,46 @@ function HistoryDrawer({ item, onClose }: { item: StockControlItem; onClose: () 
                   <div className="text-[11px] text-slate-500 mt-0.5">
                     Belge: {movement.documentNo || movement.movementNumber} · {movement.createdBy?.name}
                   </div>
+                  {movement.reversedByMovement && (
+                    <div className="mt-1 text-[11px] font-bold text-amber-700">Geri alındı</div>
+                  )}
+                  {movement.isReversal && <div className="mt-1 text-[11px] font-bold text-slate-500">Geri alma hareketi</div>}
+                  {canReverse(movement) && reversing !== movement.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReversing(movement.id);
+                        setReason('');
+                        setReverseError('');
+                      }}
+                      className="mt-1.5 text-[11px] font-bold text-rose-700 border border-rose-200 rounded-lg px-2 py-1 hover:bg-rose-50"
+                    >
+                      Geri Al
+                    </button>
+                  )}
+                  {reversing === movement.id && (
+                    <form onSubmit={reverse} className="mt-2 space-y-2">
+                      <input
+                        autoFocus
+                        required
+                        minLength={5}
+                        aria-label="Geri alma sebebi"
+                        placeholder="Geri alma sebebi (en az 5 karakter)"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        className="w-full text-xs border border-slate-300 rounded-lg p-2"
+                      />
+                      <FormError message={reverseError} />
+                      <div className="flex justify-end gap-2">
+                        <button type="button" onClick={() => setReversing(null)} className="text-[11px] font-semibold text-slate-600 px-2 py-1">
+                          Vazgeç
+                        </button>
+                        <button type="submit" disabled={isSaving} className="text-[11px] font-bold text-white bg-rose-600 rounded-lg px-3 py-1.5 disabled:opacity-50">
+                          Hareketi Geri Al
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ))
           )}

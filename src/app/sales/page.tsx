@@ -145,6 +145,8 @@ export default function SalesHistoryPage() {
               <option value="CASH" className="bg-slate-900">Nakit</option>
               <option value="CREDIT_CARD" className="bg-slate-900">Kredi Kartı</option>
               <option value="BANK_TRANSFER" className="bg-slate-900">Havale / EFT</option>
+              <option value="GIFT_CARD" className="bg-slate-900">Hediye Kartı</option>
+              <option value="LOYALTY_POINTS" className="bg-slate-900">Sadakat Puanı</option>
             </select>
           </div>
 

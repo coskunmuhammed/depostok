@@ -4,6 +4,9 @@ import { createAuditLog } from '@/lib/audit';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { isManager } from '@/lib/manager';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { maskGiftCardCode, redeemGiftCardInTx } from '@/lib/services/gift-card-service';
+import { earnPointsInTx, redeemPointsInTx } from '@/lib/services/loyalty-service';
+import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
@@ -204,6 +207,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         payments: true,
         register: true,
         user: { select: { id: true, name: true, email: true } },
+        customer: { select: { firstName: true, lastName: true } },
       },
     });
 
@@ -358,7 +362,9 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       // 0.005 percentage points of slack for an approved percentage that was rounded to two decimals.
       if (!approval || !(discountPercent <= approvedPercent + 0.005)) {
         throw new AppError(
-          `Uygulanan indirim (%${discountPercent.toFixed(1)}) kasiyer indirim limitini (%${maxCashierDiscountPercent}) aşmaktadır. Yönetici onayı gereklidir.`
+          `Uygulanan indirim (%${discountPercent.toFixed(1)}) kasiyer indirim limitini (%${maxCashierDiscountPercent}) aşmaktadır. Yönetici onayı gereklidir.`,
+          400,
+          'MANAGER_APPROVAL_REQUIRED'
         );
       }
       spentApprovalId = approval.id;
@@ -367,7 +373,10 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     // 5. Payment Total Verification
     let totalPaymentsAmount = 0;
     for (const payment of input.payments) {
-      if (payment.amount <= 0) {
+      if (!Object.values(PaymentType).includes(payment.paymentType)) {
+        throw new AppError('Geçersiz ödeme yöntemi.');
+      }
+      if (!Number.isFinite(payment.amount) || payment.amount <= 0) {
         throw new AppError('Ödeme tutarı 0’dan büyük olmalıdır.');
       }
       totalPaymentsAmount += payment.amount;
@@ -377,6 +386,30 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       throw new AppError(
         `Ödeme toplamı (${totalPaymentsAmount.toFixed(2)} ₺) satış genel toplamı (${calculatedGrandTotal.toFixed(2)} ₺) ile eşleşmiyor.`
       );
+    }
+
+    // Row level security does not check a foreign key, so another tenant's customer would be accepted.
+    if (input.customerId) {
+      const customer = await tx.customer.findFirst({
+        where: { id: input.customerId, tenantId: auth.tenantId },
+        select: { id: true },
+      });
+      if (!customer) throw new AppError('Müşteri bulunamadı.', 404);
+    }
+
+    const storedValue = input.payments.filter(
+      (p) => p.paymentType === PaymentType.GIFT_CARD || p.paymentType === PaymentType.LOYALTY_POINTS
+    );
+    if (storedValue.length > 0 && !auth.roles.includes('ADMIN') && !auth.permissions.includes('GIFT_CARD_REDEEM')) {
+      throw new AppError("Hediye kartı veya puanla ödeme için 'GIFT_CARD_REDEEM' yetkisi gereklidir.", 403);
+    }
+    for (const payment of storedValue) {
+      if (payment.paymentType === PaymentType.GIFT_CARD && !payment.referenceNo?.trim()) {
+        throw new AppError('Hediye kartı kodu girilmelidir.');
+      }
+      if (payment.paymentType === PaymentType.LOYALTY_POINTS && !input.customerId) {
+        throw new AppError('Puanla ödeme için müşteri seçilmelidir.');
+      }
     }
 
     // 6. Generate Document Number & Receipt Token
@@ -460,28 +493,43 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       });
     }
 
-    // 10. Create Payments
+    // 10. Create Payments. A gift card or point balance is spent in this transaction, so a sale that
+    // fails spends nothing and a balance that falls short leaves no sale.
     for (const payment of input.payments) {
+      let referenceNo = payment.referenceNo || null;
+      if (payment.paymentType === PaymentType.GIFT_CARD) {
+        const code = payment.referenceNo!.trim().toUpperCase();
+        await redeemGiftCardInTx(tx, auth.tenantId, code, payment.amount, sale.id);
+        referenceNo = maskGiftCardCode(code);
+      } else if (payment.paymentType === PaymentType.LOYALTY_POINTS) {
+        const points = Math.round((payment.amount / DEFAULT_LOYALTY_POLICY.redeemRate) * 100) / 100;
+        await redeemPointsInTx(tx, auth.tenantId, input.customerId!, points, sale.id);
+      }
+
       await tx.payment.create({
         data: {
           tenantId: auth.tenantId,
           saleId: sale.id,
           paymentType: payment.paymentType,
           amount: payment.amount,
-          referenceNo: payment.referenceNo || null,
+          referenceNo,
           referenceNote: payment.referenceNote || null,
         },
       });
     }
 
     // 11. Mark Sale as COMPLETED
-    const completedSale = await tx.sale.update({
+    await tx.sale.update({
       where: { id: sale.id },
       data: {
         status: SaleStatus.COMPLETED,
         completedAt: new Date(),
       },
     });
+
+    if (input.customerId) {
+      await earnPointsInTx(tx, auth.tenantId, sale.id);
+    }
 
     // 11. Low Stock Alert Notifications Check
     for (const item of validatedItems) {
@@ -544,6 +592,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         payments: true,
         register: true,
         user: { select: { id: true, name: true, email: true } },
+        customer: { select: { firstName: true, lastName: true } },
       },
     });
   });
@@ -779,6 +828,7 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
         user: { select: { id: true, name: true, email: true } },
         branch: true,
         warehouse: true,
+        customer: { select: { firstName: true, lastName: true } },
         items: true,
         payments: true,
         returns: {

@@ -31,16 +31,19 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
   let cardSalesAmount = 0;
   let transferSalesAmount = 0;
   let otherSalesAmount = 0;
+  let giftCardSalesAmount = 0;
+  let loyaltySalesAmount = 0;
+  let salesCount = 0;
   let totalReturnsAmount = 0;
   let totalDiscountAmount = 0;
   let totalCampaignDiscountAmount = 0;
   let totalManualDiscountAmount = 0;
   let itemsSoldCount = 0;
 
-  const salesCount = session.sales.length;
 
   for (const sale of session.sales) {
     if (sale.status === 'COMPLETED' || sale.status === 'PARTIALLY_RETURNED' || sale.status === 'RETURNED') {
+      salesCount += 1;
       totalSalesAmount += Number(sale.finalAmount || 0);
       totalDiscountAmount += Number(sale.discount || 0);
       totalCampaignDiscountAmount += Number(sale.campaignDiscount || 0);
@@ -55,6 +58,8 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
         if (p.paymentType === 'CASH') cashSalesAmount += amt;
         else if (p.paymentType === 'CREDIT_CARD' || p.paymentType === 'DEBIT_CARD') cardSalesAmount += amt;
         else if (p.paymentType === 'BANK_TRANSFER' || p.paymentType === 'TRANSFER') transferSalesAmount += amt;
+        else if (p.paymentType === 'GIFT_CARD') giftCardSalesAmount += amt;
+        else if (p.paymentType === 'LOYALTY_POINTS') loyaltySalesAmount += amt;
         else otherSalesAmount += amt;
       }
 
@@ -66,7 +71,15 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
 
   const averageBasket = salesCount > 0 ? totalSalesAmount / salesCount : 0;
   const countedCash = session.closingCash ? Number(session.closingCash) : null;
-  const difference = session.difference ? Number(session.difference) : countedCash !== null ? countedCash - expectedCalc.expectedCash : null;
+  // A closed session keeps the figures it was reconciled with.
+  const expectedCash = session.expectedCash !== null ? Number(session.expectedCash) : expectedCalc.expectedCash;
+  const difference = session.difference !== null ? Number(session.difference) : countedCash !== null ? countedCash - expectedCash : null;
+
+  const cashMovements = await prisma.cashMovement.findMany({
+    where: { tenantId: auth.tenantId, registerSessionId: session.id },
+    include: { createdBy: { select: { name: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
 
   return {
     disclaimer: 'Uygulama içi operasyonel kasa özetidir; mali Z raporu değildir.',
@@ -96,6 +109,8 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
       cardSalesAmount,
       transferSalesAmount,
       otherSalesAmount,
+      giftCardSalesAmount,
+      loyaltySalesAmount,
       totalReturnsAmount,
       netSalesAmount: totalSalesAmount - totalReturnsAmount,
       totalDiscountAmount,
@@ -104,11 +119,39 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
       salesCount,
       itemsSoldCount,
       averageBasket,
-      expectedCash: expectedCalc.expectedCash,
+      cashSalesTotal: expectedCalc.cashSalesTotal,
+      cashReturnsTotal: expectedCalc.cashReturnsTotal,
+      cashInTotal: expectedCalc.cashInTotal,
+      cashOutTotal: expectedCalc.cashOutTotal,
+      expectedCash,
       countedCash,
       difference,
     },
+    cashMovements: cashMovements.map((m) => ({
+      id: m.id,
+      type: m.type,
+      amount: Number(m.amount),
+      reason: m.reason,
+      createdAt: m.createdAt,
+      createdBy: m.createdBy.name,
+    })),
   };
+}
+
+export async function listReportSessions(auth: AuthContext) {
+  return prisma.registerSession.findMany({
+    where: { tenantId: auth.tenantId },
+    select: {
+      id: true,
+      openedAt: true,
+      closedAt: true,
+      status: true,
+      register: { select: { code: true, name: true } },
+      user: { select: { name: true } },
+    },
+    orderBy: { openedAt: 'desc' },
+    take: 60,
+  });
 }
 
 export interface RetailReportFilter {

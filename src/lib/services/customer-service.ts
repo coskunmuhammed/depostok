@@ -12,9 +12,41 @@ export interface CreateCustomerInput {
   taxNo?: string;
   address?: string;
   notes?: string;
+  customerGroupId?: string;
+}
+
+/** Row level security does not check a foreign key, so another tenant's group would be accepted. */
+async function requireGroup(auth: AuthContext, groupId: string) {
+  if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('CUSTOMER_GROUP_MANAGE')) {
+    throw new AppError("Müşteriyi gruba almak için 'CUSTOMER_GROUP_MANAGE' yetkisi gereklidir.", 403);
+  }
+  const group = await prisma.customerGroup.findFirst({
+    where: { id: groupId, tenantId: auth.tenantId },
+    select: { id: true },
+  });
+  if (!group) throw new AppError('Müşteri grubu bulunamadı.', 404);
+}
+
+export async function setCustomerGroup(auth: AuthContext, customerId: string, groupId: string | null) {
+  if (groupId) await requireGroup(auth, groupId);
+  else if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('CUSTOMER_GROUP_MANAGE')) {
+    throw new AppError("Müşterinin grubunu değiştirmek için 'CUSTOMER_GROUP_MANAGE' yetkisi gereklidir.", 403);
+  }
+
+  const updated = await prisma.customer.updateMany({
+    where: { id: customerId, tenantId: auth.tenantId },
+    data: { customerGroupId: groupId },
+  });
+  if (updated.count !== 1) throw new AppError('Müşteri bulunamadı.', 404);
+  return prisma.customer.findFirst({ where: { id: customerId, tenantId: auth.tenantId } });
 }
 
 export async function createCustomer(auth: AuthContext, input: CreateCustomerInput) {
+  if (!input.firstName?.trim() || !input.lastName?.trim()) {
+    throw new AppError('Müşteri adı ve soyadı zorunludur.');
+  }
+  if (input.customerGroupId) await requireGroup(auth, input.customerGroupId);
+
   const customerCode = await getNextDocumentNumber(prisma, auth.tenantId, 'CUST' as any).catch(
     () => `CUST-${Date.now()}`
   );
@@ -31,6 +63,7 @@ export async function createCustomer(auth: AuthContext, input: CreateCustomerInp
       taxNo: input.taxNo || null,
       address: input.address || null,
       notes: input.notes || null,
+      customerGroupId: input.customerGroupId || null,
     },
   });
 }

@@ -7,6 +7,7 @@ import { userAccessInclude } from '@/lib/auth-context';
 import { isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 import { AppError } from '@/lib/errors/app-error';
+import { calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
 
 export interface CreateRegisterInput {
   branchId: string;
@@ -98,7 +99,7 @@ export async function createRegister(auth: AuthContext, input: CreateRegisterInp
 
 export async function getActiveRegisterSession(auth: AuthContext, registerId: string) {
   return withTenantTransaction(auth.tenantId, async (tx) => {
-    return tx.registerSession.findFirst({
+    const session = await tx.registerSession.findFirst({
       where: {
         tenantId: auth.tenantId,
         registerId,
@@ -114,6 +115,10 @@ export async function getActiveRegisterSession(auth: AuthContext, registerId: st
         user: { select: { id: true, name: true, email: true } },
       },
     });
+    if (!session) return null;
+
+    const { expectedCash } = await calculateExpectedSessionCash(auth.tenantId, session.id);
+    return { ...session, expectedCash };
   });
 }
 
@@ -228,39 +233,14 @@ export async function closeRegisterSession(
       throw new AppError('Kapanış nakit tutarı negatif olamaz.');
     }
 
-    // Calculate total completed cash payments during this session
-    const cashAgg = await tx.payment.aggregate({
-      where: {
-        tenantId: auth.tenantId,
-        paymentType: 'CASH',
-        sale: {
-          registerSessionId: sessionId,
-          status: 'COMPLETED',
-        },
-      },
-      _sum: { amount: true },
-    });
-
-    const totalCashSales = Number(cashAgg._sum.amount || 0);
-
-    // Calculate Cash Movements for this session
-    const movements = await tx.cashMovement.findMany({
-      where: { tenantId: auth.tenantId, registerSessionId: sessionId },
-    });
-
-    let manualCashIn = 0;
-    let manualCashOut = 0;
-    let cashReturns = 0;
-
-    for (const m of movements) {
-      const amt = Number(m.amount);
-      if (m.type === 'CASH_IN' || m.type === 'SALE_CASH_IN') manualCashIn += amt;
-      else if (m.type === 'CASH_OUT') manualCashOut += amt;
-      else if (m.type === 'RETURN_CASH_OUT') cashReturns += amt;
-    }
-
-    // Formula: expectedCash = openingCash + totalCashSales + manualCashIn - manualCashOut - cashReturns
-    const expectedCash = Number(session.openingCash) + totalCashSales + manualCashIn - manualCashOut - cashReturns;
+    // The same sum the open session and the end-of-day report show.
+    const {
+      expectedCash,
+      cashSalesTotal: totalCashSales,
+      cashInTotal: manualCashIn,
+      cashOutTotal: manualCashOut,
+      cashReturnsTotal: cashReturns,
+    } = await calculateExpectedSessionCash(auth.tenantId, sessionId);
     const difference = closingCash - expectedCash;
     const absDifference = Math.abs(difference);
 

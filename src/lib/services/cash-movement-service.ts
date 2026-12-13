@@ -13,6 +13,12 @@ export interface CreateCashMovementInput {
 }
 
 export async function createCashMovement(auth: AuthContext, input: CreateCashMovementInput) {
+  // Only cash put in or taken out by hand is entered here: the other types carry no cash permission of
+  // their own, and a refund's cash-out is booked by the return itself.
+  if (input.type !== CashMovementType.CASH_IN && input.type !== CashMovementType.CASH_OUT) {
+    throw new AppError('Geçersiz kasa hareketi türü.');
+  }
+
   const canCashIn =
     auth.roles.includes('ADMIN') ||
     auth.permissions?.includes('RETAIL_CASH_IN');
@@ -27,7 +33,7 @@ export async function createCashMovement(auth: AuthContext, input: CreateCashMov
     throw new AppError('Kasa nakit çıkışı yapma yetkiniz bulunmamaktadır (RETAIL_CASH_OUT).', 403);
   }
 
-  if (input.amount <= 0) {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new AppError('Kasa hareket tutarı 0’dan büyük olmalıdır.');
   }
 

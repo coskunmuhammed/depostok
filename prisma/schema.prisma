@@ -909,6 +909,7 @@ enum PaymentType {
   TRANSFER
   GIFT_CARD
   MIXED
+  LOYALTY_POINTS
 }
 
 model ReceiptPrintLog {
