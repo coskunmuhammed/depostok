@@ -203,6 +203,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   RETAIL_SALE_RETURN: 'Satış İadesi Alındı',
   RETAIL_SALE_AWAITING_FISCAL: 'Satış Fiş Bekliyor',
   FISCAL_DEVICE_SAVE: 'Yazar Kasa Kaydedildi',
+  EINVOICE_ISSUED: 'e-Arşiv Faturası Kesildi',
   FISCAL_RECEIPT_ISSUED: 'Mali Fiş Kesildi',
   FISCAL_DECLARED_NOT_PRINTED: 'Fiş Basılmadı Onayı Verildi',
   FISCAL_SALE_CANCELLED: 'Fiş Bekleyen Satış İptal Edildi',
