@@ -189,6 +189,7 @@ export async function matchSupplierInvoice(
       priceDiff: number;
       invoicedDiscount: number;
       expectedDiscount: number;
+      netPriceDiff: number;
       invoicedVatRate: number;
       expectedVatRate: number;
       vatDiff: number;
@@ -283,6 +284,7 @@ export async function matchSupplierInvoice(
         priceDiff,
         invoicedDiscount: Number(invItem.discountAmount),
         expectedDiscount: Number(expectedDiscount),
+        netPriceDiff: Number(toCents(netPriceDiff)),
         invoicedVatRate: Number(invItem.vatRate),
         expectedVatRate: Number(expectedVatRate),
         vatDiff: Number(vatDiff),

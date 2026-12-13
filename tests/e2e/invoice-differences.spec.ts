@@ -12,8 +12,9 @@ async function data(response: Awaited<ReturnType<APIRequestContext['get']>>) {
   return body.data;
 }
 
-// An approved and fully received order: 10 shirts at 180 with 100 off the line, and 5 shorts at 90, VAT 20%.
-async function receivedOrder(api: APIRequestContext) {
+// An approved and fully received order: 10 shirts at 180 with 100 off the line, unless `shirtLine` orders them
+// otherwise, and 5 shorts at 90, VAT 20%.
+async function receivedOrder(api: APIRequestContext, shirtLine = { orderedQuantity: 10, unitCost: 180, discountAmount: 100 }) {
   const supplier = await data(await api.post('/api/supplier', { data: { company: `Ege Tekstil ${unique()}` } }));
   const warehouses = await data(await api.get('/api/v1/warehouses'));
   const warehouse = warehouses.find((w: any) => w.code === 'DEPO-MAIN');
@@ -38,7 +39,7 @@ async function receivedOrder(api: APIRequestContext) {
         supplierId: supplier.id,
         warehouseId: warehouse.id,
         items: [
-          { variantId: shirt.id, orderedQuantity: 10, unitCost: 180, vatRate: 20, discountAmount: 100 },
+          { variantId: shirt.id, ...shirtLine, vatRate: 20 },
           { variantId: shorts.id, orderedQuantity: 5, unitCost: 90, vatRate: 20 },
         ],
       },
@@ -77,7 +78,7 @@ async function receivedOrder(api: APIRequestContext) {
 async function invoice(
   api: APIRequestContext,
   o: Awaited<ReturnType<typeof receivedOrder>>,
-  shirtAs: { invoicedQuantity?: number; discountAmount?: number; vatRate?: number },
+  shirtAs: { invoicedQuantity?: number; unitPrice?: number; discountAmount?: number; vatRate?: number },
   { match = true } = {}
 ) {
   const number = `FTR-${unique()}`;
@@ -184,6 +185,20 @@ test('an over-billed quantity at the wrong VAT rate is marked as quantity and VA
   await expect(shirt.difference).toHaveText('+17,00 ₺Miktar FarkıKDV Farkı');
 });
 
+// A kurus on the unit price is within its own tolerance; over 1000 units it makes the invoice a price mismatch.
+test('a line whose small unit price difference adds up over its quantity is marked as a price difference', async ({ page }) => {
+  const order = await receivedOrder(page.request, { orderedQuantity: 1000, unitCost: 45, discountAmount: 0 });
+  const billed = await invoice(page.request, order, { unitPrice: 45.01 });
+
+  const panel = await openPanel(page, billed.number);
+
+  await expect(panel.getByText('Fiyat Farkı')).toHaveCount(2); // the invoice's status and the one line
+  const shirt = line(panel, 'Keten Gömlek');
+  await expectCell(shirt.price, '45,01', '45,00', true);
+  await expect(shirt.difference).toHaveText('+12,00 ₺Fiyat Farkı');
+  await expect(line(panel, 'Kanvas Şort').difference).toHaveText('0,00 ₺Uyuşuyor');
+});
+
 test('a match record written before lines carried their ids pairs them by product variant', async ({ page }) => {
   const order = await receivedOrder(page.request);
   const billed = await invoice(page.request, order, {});
@@ -194,7 +209,7 @@ test('a match record written before lines carried their ids pairs them by produc
   try {
     const snapshot = await db.matchResultSnapshot.findUniqueOrThrow({ where: { invoiceId: billed.id } });
     const details = (snapshot.details as any[])
-      .map(({ invoiceItemId, invoicedDiscount, expectedDiscount, ...old }) => old)
+      .map(({ invoiceItemId, invoicedDiscount, expectedDiscount, netPriceDiff, ...old }) => old)
       .sort((a, b) => a.expectedPrice - b.expectedPrice);
     await db.matchResultSnapshot.update({ where: { id: snapshot.id }, data: { details } });
   } finally {

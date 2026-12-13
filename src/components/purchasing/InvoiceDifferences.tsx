@@ -29,6 +29,7 @@ interface LineMatch {
   priceDiff: number;
   expectedPrice: number;
   expectedDiscount?: number;
+  netPriceDiff?: number;
   expectedVatRate?: number;
   vatDiff?: number;
   expectedLineTotal?: number;
@@ -85,16 +86,13 @@ function differenceKinds(
   const vat =
     (match.expectedVatRate !== undefined && differs(line.vatRate, match.expectedVatRate)) ||
     Math.abs(match.vatDiff ?? 0) > (tolerance?.vatAmountTolerance ?? 0);
+  // netPriceDiff is the line's share of what the match adds up over the whole invoice, so a unit price
+  // difference inside its own tolerance still shows on the line once the quantity makes it an amount.
   let price = Math.abs(match.priceDiff) > (tolerance?.unitPriceTolerance ?? 0);
-  if (match.expectedDiscount !== undefined) {
-    // The expected discount covers the expected quantity, so it is compared at the invoiced quantity: a
-    // short or over delivery alone is not a price difference.
-    if (match.expectedQty > 0) {
-      const agreed = (match.expectedDiscount * line.invoicedQuantity) / match.expectedQty;
-      price ||= Math.abs(Number(line.discountAmount) - agreed) > 0.01;
-    }
+  if (match.netPriceDiff !== undefined) {
+    price ||= differs(match.netPriceDiff, 0);
   } else if (!quantity && !vat) {
-    // Older records keep no expected discount; a total that differs with quantity and VAT in order is a price one.
+    // Older records keep no net price difference; a total that differs with quantity and VAT in order is a price one.
     price ||= differs(match.lineTotalDiff ?? 0, 0);
   }
   return [
