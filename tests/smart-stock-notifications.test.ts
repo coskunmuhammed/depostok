@@ -74,7 +74,16 @@ describe('Smart stock engine notifications', () => {
   });
 
   afterAll(async () => {
+    // Completed stock movements are protected by triggers, so they are removed with those switched off.
+    const triggers = async (state: 'DISABLE' | 'ENABLE') => {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "StockMovement" ${state} TRIGGER USER`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "StockMovementItem" ${state} TRIGGER USER`);
+    };
+    await triggers('DISABLE');
+    await prisma.stockMovement.deleteMany({ where: { tenantId } });
+    await prisma.purchaseOrder.deleteMany({ where: { tenantId } }); // its supplier cannot go first
     await prisma.tenant.delete({ where: { id: tenantId } });
+    await triggers('ENABLE');
     await prisma.$disconnect();
   });
 
