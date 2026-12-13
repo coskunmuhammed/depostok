@@ -207,6 +207,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         payments: true,
         register: true,
         user: { select: { id: true, name: true, email: true } },
+        customer: { select: { firstName: true, lastName: true } },
       },
     });
 
@@ -591,6 +592,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         payments: true,
         register: true,
         user: { select: { id: true, name: true, email: true } },
+        customer: { select: { firstName: true, lastName: true } },
       },
     });
   });
@@ -826,6 +828,7 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
         user: { select: { id: true, name: true, email: true } },
         branch: true,
         warehouse: true,
+        customer: { select: { firstName: true, lastName: true } },
         items: true,
         payments: true,
         returns: {

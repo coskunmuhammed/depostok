@@ -348,6 +348,11 @@ test('the customer chosen at the till pays with points and earns on the rest', a
   await page.getByLabel(/Kullanılacak puan/).fill('100');
   await confirmPayment(page);
   await saleDone(page);
+  // The receipt, at the till and reopened from the sales history, names the customer.
+  await expect(page.getByText(`Emre Kaya ${run}`)).toBeVisible();
+  const sale = await prisma.sale.findFirstOrThrow({ where: { registerSessionId: till.sessionId } });
+  const reopened = await (await request.get(`/api/v1/sales/${sale.id}`)).json();
+  expect(reopened.data.customer).toEqual({ firstName: 'Emre', lastName: `Kaya ${run}` });
 
   expect(await paymentsOf(till)).toEqual([['CASH', 400], ['LOYALTY_POINTS', 100]]);
   const account = await prisma.loyaltyAccount.findFirstOrThrow({ where: { customerId: customer.id } });
