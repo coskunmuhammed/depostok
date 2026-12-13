@@ -12,7 +12,7 @@ import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
-import { assertInvoiceable, assertSellableOnDevice, findActiveDevice } from '@/lib/services/fiscal-service';
+import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
@@ -193,6 +193,9 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     .createHash('sha256')
     .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments, invoice: input.invoice }))
     .digest('hex');
+
+  // Outside the transaction: the integrator can take longer than one may stay open.
+  if (input.invoice) await refuseEInvoiceUser(input.invoice.taxNumber);
 
   return withTenantTransaction(auth.tenantId, async (tx) => {
     // 1. Permission Check
@@ -821,7 +824,7 @@ export async function getSalesHistory(
           payments: true,
           returns: { include: { items: true } },
           fiscalDocument: { select: { receiptNo: true } },
-          eInvoice: { select: { number: true, status: true } },
+          eInvoice: { select: { number: true, status: true, customer: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -831,7 +834,12 @@ export async function getSalesHistory(
     ]);
 
     return {
-      items,
+      // The buyer's details stay on the invoice; the till only needs to know whose document a return takes.
+      items: items.map(({ eInvoice, ...sale }) => ({
+        ...sale,
+        eInvoice: eInvoice && { number: eInvoice.number, status: eInvoice.status },
+        buyerIssuesReturnInvoice: isBusinessBuyer(eInvoice),
+      })),
       pagination: {
         page,
         limit,

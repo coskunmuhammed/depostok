@@ -65,6 +65,26 @@ export async function assertSellableOnDevice(
   }
 }
 
+const E_INVOICE_USER = "Bu alıcı e-Fatura'ya kayıtlı; e-Arşiv kesilemez. Bu müşteriye e-Fatura Nilvera portalından kesilmeli.";
+
+/** Asked before the sale; when the integrator cannot answer, issuing the invoice asks again. */
+export async function refuseEInvoiceUser(taxNumber: unknown) {
+  const number = String(taxNumber ?? '').trim();
+  if (!/^(\d{10}|\d{11})$/.test(number)) return;
+  let registered = false;
+  try {
+    registered = await einvoiceProvider().isEInvoiceUser(number);
+  } catch {
+    return;
+  }
+  if (registered) throw new AppError(E_INVOICE_USER, 409, 'EINVOICE_USER');
+}
+
+/** A buyer with a VKN is a business: it documents a return with its own invoice, not with our gider pusulası. */
+export function isBusinessBuyer(invoice: { status: string; customer?: unknown } | null | undefined) {
+  return invoice?.status === 'ISSUED' && (invoice.customer as InvoiceCustomer).taxNumber.length === 10;
+}
+
 /** Refuses, before stock moves, an invoice that cannot be issued; returns the customer as it will be sent. */
 export function assertInvoiceable(auth: AuthContext, input: InvoiceCustomer, onDevice: boolean): InvoiceCustomer {
   if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('RETAIL_EINVOICE_ISSUE')) {
@@ -164,6 +184,11 @@ async function issueInvoice(auth: AuthContext, sale: LoadedSale): Promise<string
     lines: invoiceLines(receiptRequest(sale)),
     issuedAt: sale.createdAt,
   };
+  try {
+    if (await einvoiceProvider().isEInvoiceUser(request.customer.taxNumber)) return `${E_INVOICE_USER} Satışı iptal edin.`;
+  } catch (error) {
+    return `Entegratörden fatura alınamadı (${(error as Error).message}). Ödeme fişe geçmedi; yeniden deneyin.`;
+  }
   const result = await einvoiceProvider().issue(invoice.id, request);
   if (result.kind !== 'issued') {
     return result.kind === 'rejected'
@@ -645,41 +670,82 @@ function loadRefund(auth: AuthContext, returnId: string) {
   );
 }
 
+const REFUND_HELD = 'Kısmi kart iadesi gün sonunu bekliyor: Z raporu alınınca bankaya gönderilir.';
+const REFUND_DEVICE_GONE =
+  'Kartın çekildiği cihaz artık bağlı değil. İadeyi bankadan yapıp "İade yapıldı" ile kapatın.';
+
 /** Voids or refunds the card payment on the register. An unanswered request is never sent again. */
 export async function sendCardRefund(auth: AuthContext, returnId: string) {
   requireReturner(auth);
   const job = await loadRefund(auth, returnId);
   if (!job) return null;
-  const provider = fiscalProvider();
-  if (await claim(auth, job, ['PENDING', 'FAILED'])) {
-    const document = job.sale.fiscalDocument!;
-    const card = (document.cardPayment ?? {}) as CardPayment;
-    const amount = Number(job.amount);
-    const dayClosed = await withTenantTransaction(auth.tenantId, (tx) =>
-      tx.fiscalZReport.findFirst({ where: { deviceId: job.deviceId, zNo: document.zNo } })
-    );
-
-    // A void undoes the whole payment before day end; anything else is a refund.
-    let result =
-      !dayClosed && !differs(amount, Number(document.cardTotal)) && card.transactionId !== undefined
-        ? await provider.voidCardPayment(job.device.serialNo, card.transactionId)
-        : null;
-    if (!result || result.kind === 'rejected') {
-      if (card.bankId !== undefined && card.bankReferenceNo) {
-        result = await provider.refundCard(job.device.serialNo, amount, card.bankId, card.bankReferenceNo);
-      } else {
-        result ??= { kind: 'rejected', message: 'Ödemenin banka referansı kayıtlı değil; iadeyi yazar kasadan yapın.' };
-      }
-    }
-
-    if (result.kind === 'done') await setJob(auth, job.id, 'DONE', null);
-    else if (result.kind === 'rejected') await setJob(auth, job.id, 'FAILED', `Kart iadesi yapılamadı: ${result.message}`);
-    else {
-      await setJob(auth, job.id, 'UNKNOWN', `Kart iadesinin sonucu bilinmiyor (${result.message}). Yazar kasadan kontrol edin; yeniden gönderilmez.`);
-    }
-  }
+  await refundCardJob(auth, job);
   const after = await loadRefund(auth, returnId);
   return { returnId, status: after!.status, amount: Number(after!.amount), message: after!.lastError };
+}
+
+async function refundCardJob(auth: AuthContext, job: NonNullable<Awaited<ReturnType<typeof loadRefund>>>) {
+  const document = job.sale.fiscalDocument!;
+  const card = (document.cardPayment ?? {}) as CardPayment;
+  const amount = Number(job.amount);
+  const partial = differs(amount, Number(document.cardTotal));
+  const dayClosed = await withTenantTransaction(auth.tenantId, (tx) =>
+    tx.fiscalZReport.findFirst({ where: { deviceId: job.deviceId, zNo: document.zNo } })
+  );
+  // Before day end the register turns any refund into a void of the whole payment, so a part has to wait.
+  if (job.device.isActive && !dayClosed && partial) {
+    await withTenantTransaction(auth.tenantId, (tx) =>
+      tx.fiscalJob.updateMany({ where: { id: job.id, status: { in: ['PENDING', 'FAILED'] } }, data: { lastError: REFUND_HELD } })
+    );
+    return;
+  }
+  if (!(await claim(auth, job, ['PENDING', 'FAILED']))) return;
+  if (!job.device.isActive) {
+    await setJob(auth, job.id, 'FAILED', REFUND_DEVICE_GONE);
+    return;
+  }
+
+  const provider = fiscalProvider();
+  // A void undoes the whole payment before day end; anything else is a refund.
+  let result =
+    !dayClosed && card.transactionId !== undefined
+      ? await provider.voidCardPayment(job.device.serialNo, card.transactionId)
+      : null;
+  if (!result || result.kind === 'rejected') {
+    if (card.bankId !== undefined && card.bankReferenceNo) {
+      result = await provider.refundCard(job.device.serialNo, amount, card.bankId, card.bankReferenceNo);
+    } else {
+      result ??= { kind: 'rejected', message: 'Ödemenin banka referansı kayıtlı değil; iadeyi yazar kasadan yapın.' };
+    }
+  }
+
+  if (result.kind === 'done') {
+    if (result.voidedAll && partial) await recordWholeVoid(auth, job.id, job.sale.saleNumber, amount, Number(document.cardTotal));
+    await setJob(auth, job.id, 'DONE', null);
+  } else if (result.kind === 'rejected') {
+    await setJob(auth, job.id, 'FAILED', `Kart iadesi yapılamadı: ${result.message}`);
+  } else {
+    await setJob(auth, job.id, 'UNKNOWN', `Kart iadesinin sonucu bilinmiyor (${result.message}). Yazar kasadan kontrol edin; yeniden gönderilmez.`);
+  }
+}
+
+/** The bank had not closed the day after all: the books must say the whole payment went back. */
+function recordWholeVoid(auth: AuthContext, jobId: string, saleNumber: string, asked: number, returned: number) {
+  return withTenantTransaction(auth.tenantId, async (tx) => {
+    await tx.fiscalJob.update({ where: { id: jobId }, data: { amount: returned } });
+    await tx.notification.create({
+      data: {
+        tenantId: auth.tenantId,
+        type: 'FISCAL_REFUND_VOIDED_ALL',
+        severity: 'CRITICAL',
+        title: `Kartın tamamı iade edildi (${saleNumber})`,
+        message: `${asked.toFixed(2)} ₺ iade istendi, yazar kasa ${returned.toFixed(2)} ₺ tutarındaki ödemenin tamamını iptal etti. Farkı müşteriden tahsil edin.`,
+        entityType: 'FiscalJob',
+        entityId: jobId,
+        deduplicationKey: `FISCAL_REFUND_VOIDED_ALL_${jobId}`,
+      },
+    });
+  });
 }
 
 /** A manager settles a card refund from what the register or the bank shows. */
@@ -748,24 +814,49 @@ function requireDeviceManager(auth: AuthContext) {
 
 /** Every register with its device and recent Z reports. */
 export function listDevices(auth: AuthContext) {
-  return withTenantTransaction(auth.tenantId, (tx) =>
-    tx.cashRegister.findMany({
+  return withTenantTransaction(auth.tenantId, async (tx) => {
+    const registers = await tx.cashRegister.findMany({
       select: {
         id: true,
         code: true,
         name: true,
-        fiscalDevice: {
+        fiscalDevices: {
           select: {
             id: true,
             serialNo: true,
             isActive: true,
             zReports: { orderBy: { createdAt: 'desc' }, take: 10 },
+            documents: { select: { zNo: true }, distinct: ['zNo'] },
           },
+          orderBy: [{ isActive: 'desc' }, { updatedAt: 'desc' }],
         },
       },
       orderBy: { code: 'asc' },
-    })
-  );
+    });
+    const reported = await tx.fiscalZReport.findMany({ select: { deviceId: true, zNo: true } });
+    const open = (deviceId: string, zNo: number) => !reported.some((r) => r.deviceId === deviceId && r.zNo === zNo);
+    return registers.map(({ fiscalDevices, ...register }) => {
+      const [current, ...replaced] = fiscalDevices;
+      return {
+        ...register,
+        fiscalDevice: current
+          ? {
+              id: current.id,
+              serialNo: current.serialNo,
+              isActive: current.isActive,
+              zReports: fiscalDevices
+                .flatMap((d) => d.zReports)
+                .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+                .slice(0, 10),
+              // A replaced register whose last day is not in the app yet: its Z is typed from paper.
+              replaced: replaced
+                .filter((d) => d.documents.some((doc) => open(d.id, doc.zNo)))
+                .map((d) => ({ id: d.id, serialNo: d.serialNo })),
+            }
+          : null,
+      };
+    });
+  });
 }
 
 export async function saveDevice(auth: AuthContext, input: { registerId: string; serialNo: string; isActive: boolean }) {
@@ -774,17 +865,20 @@ export async function saveDevice(auth: AuthContext, input: { registerId: string;
   if (!/^[A-Z0-9]{6,20}$/.test(serialNo)) throw new AppError('Cihazın mali sicil numarasını girin (ör. FU00001234).');
 
   return withTenantTransaction(auth.tenantId, async (tx) => {
-    const register = await tx.cashRegister.findFirst({ where: { id: input.registerId }, include: { fiscalDevice: true } });
+    const register = await tx.cashRegister.findFirst({ where: { id: input.registerId }, include: { fiscalDevices: true } });
     if (!register) throw new AppError('Kasa bulunamadı.', 404);
-    const previous = register.fiscalDevice;
-    if (previous) {
+    if (register.fiscalDevices.length) {
       const open = await tx.sale.count({ where: { registerId: register.id, status: SaleStatus.AWAITING_FISCAL } });
       if (open) throw new AppError('Bu kasada fiş bekleyen satış varken cihaz değiştirilemez.', 409);
     }
+    await tx.fiscalDevice.updateMany({
+      where: { registerId: register.id, serialNo: { not: serialNo }, isActive: true },
+      data: { isActive: false },
+    });
     const device = await tx.fiscalDevice.upsert({
-      where: { registerId: register.id },
+      where: { registerId_serialNo: { registerId: register.id, serialNo } },
       create: { tenantId: auth.tenantId, registerId: register.id, serialNo, isActive: !!input.isActive },
-      update: { serialNo, isActive: !!input.isActive },
+      update: { isActive: !!input.isActive },
     });
     await createAuditLog(
       {
@@ -833,7 +927,7 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
     z = await fiscalProvider().takeZReport(device.serialNo);
   }
 
-  return withTenantTransaction(auth.tenantId, async (tx) => {
+  const saved = await withTenantTransaction(auth.tenantId, async (tx) => {
     if (await tx.fiscalZReport.findFirst({ where: { deviceId, zNo: z.zNo } })) {
       throw new AppError(`${z.zNo} numaralı Z raporu zaten kayıtlı.`, 409);
     }
@@ -908,6 +1002,23 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
     );
     return report;
   });
+
+  // The day is closed: the partial card refunds that waited for it go to the bank now.
+  const held = await withTenantTransaction(auth.tenantId, (tx) =>
+    tx.fiscalJob.findMany({
+      where: { deviceId, kind: 'REFUND', status: 'PENDING', sale: { fiscalDocument: { zNo: z.zNo } } },
+      select: { returnId: true },
+    })
+  );
+  for (const { returnId } of held) {
+    try {
+      await refundCardJob(auth, (await loadRefund(auth, returnId!))!);
+    } catch (error) {
+      // The Z report stands either way; the refund stays listed as unfinished.
+      console.error('Card refund error:', error);
+    }
+  }
+  return saved;
 }
 
 /** Whether the register's device answers now, so the till can warn before a sale is rung up. */

@@ -19,6 +19,8 @@ export interface Printed {
   card: number;
   body: any;
   documentId?: string;
+  transactionId: number;
+  bankReferenceNo: string;
 }
 
 export class FakeHugin {
@@ -61,6 +63,8 @@ export class FakeHugin {
       cash: sum('CASH'),
       card: sum('EFT_POS'),
       body,
+      transactionId: 501 + this.receipts.length,
+      bankReferenceNo: `REF${this.zNo}-${this.receipts.length + 1}`,
     };
     this.receipts.push(receipt);
     return receipt;
@@ -157,7 +161,7 @@ export class FakeHugin {
           receiptNo: receipt.receiptNo,
           totals: { documentTotal: receipt.total.toFixed(2), vatTotal: vat.toFixed(2) },
           ...(card
-            ? { eftPayment: { transactionId: 500 + this.receipts.length, authorizationCode: 'A1', bankId: 46, bankReferenceNo: `REF${this.receipts.length}` } }
+            ? { eftPayment: { transactionId: receipt.transactionId, authorizationCode: 'A1', bankId: 46, bankReferenceNo: receipt.bankReferenceNo } }
             : {}),
         },
       });
@@ -169,6 +173,12 @@ export class FakeHugin {
       return send(200, { data: {} });
     }
     if (call === 'POST /v1/pos/refunds') {
+      // Before day end the register voids the whole payment instead, whatever amount was asked.
+      const paid = this.receipts.find((r) => r.bankReferenceNo === body.bankReferenceNo);
+      if (paid && Number(paid.receiptNo.split('_')[0]) === this.zNo) {
+        this.voids.push(paid.transactionId);
+        return send(206, { data: {} });
+      }
       this.refunds.push(body);
       return send(200, { data: {} });
     }

@@ -43,4 +43,6 @@ export interface EInvoiceProvider {
   find(id: string): Promise<{ number: string | null; cancelled: boolean } | null>;
   cancel(id: string): Promise<{ kind: 'done' } | { kind: 'failed'; message: string }>;
   pdf(id: string): Promise<Buffer>;
+  /** Whether the buyer is registered for e-Fatura, who must get that instead of an e-Arşiv. Throws when unknown. */
+  isEInvoiceUser(taxNumber: string): Promise<boolean>;
 }

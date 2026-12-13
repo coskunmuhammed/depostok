@@ -764,7 +764,7 @@ model CashRegister {
 
   @@unique([tenantId, code])
   @@index([tenantId])
-  fiscalDevice FiscalDevice?
+  fiscalDevices FiscalDevice[]
 }
 
 enum RegisterStatus {
@@ -950,6 +950,8 @@ model SalesReturn {
   returnNumber String
   refundAmount Decimal  @db.Decimal(12, 2)
   reason       String?
+  /// The return invoice a business buyer issues in place of our gider pusulası.
+  buyerInvoiceNo String?
   createdAt    DateTime @default(now())
 
   items     SalesReturnItem[]
@@ -1960,7 +1962,9 @@ model FiscalDevice {
   id         String       @id @default(uuid())
   tenantId   String
   tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  registerId String       @unique
+  /// One row per serial number, so a replaced register keeps its receipts and Z reports. Only one is active:
+  /// the partial unique index FiscalDevice_one_active_per_register, kept by hand in the migration.
+  registerId String
   register   CashRegister @relation(fields: [registerId], references: [id], onDelete: Cascade)
   /// Fiscal serial number printed on the device; the gateway routes requests by it.
   serialNo   String
@@ -1972,6 +1976,7 @@ model FiscalDevice {
   documents FiscalDocument[]
   zReports  FiscalZReport[]
 
+  @@unique([registerId, serialNo])
   @@index([tenantId])
 }
 

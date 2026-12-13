@@ -265,7 +265,7 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
     }
     const { status } = outcome.reply;
     // 206: a refund the device turned into a same-day void.
-    if (status === 200 || status === 206) return { kind: 'done' };
+    if (status === 200 || status === 206) return { kind: 'done', voidedAll: status === 206 };
     return { kind: refused(status) ? 'rejected' : 'unknown', message: errorText(outcome.reply) };
   }
 

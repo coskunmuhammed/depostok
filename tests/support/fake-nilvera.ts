@@ -14,6 +14,8 @@ export class FakeNilvera {
   fault: Fault | null = null;
   /** The invoice is accepted but not numbered yet, which the schema allows. */
   unnumbered = false;
+  /** Tax numbers registered for e-Fatura. */
+  eInvoiceUsers = new Set<string>();
 
   private server = http.createServer((req, res) => this.handle(req, res));
   url = '';
@@ -41,6 +43,8 @@ export class FakeNilvera {
     this.calls.push(`${req.method} ${req.url}`);
     if (this.fault === 'drop') return req.socket.destroy();
 
+    const taxpayer = /^\/general\/GlobalCompany\/Check\/TaxNumber\/(\d+)\?globalUserType=Invoice$/.exec(req.url!);
+    if (taxpayer) return send(200, this.eInvoiceUsers.has(taxpayer[1]) ? [{ TaxNumber: taxpayer[1] }] : []);
     if (req.method === 'POST' && req.url === '/Send/Model') {
       const model = JSON.parse(text).ArchiveInvoice;
       const id = model.InvoiceInfo.UUID;

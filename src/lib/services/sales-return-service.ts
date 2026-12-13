@@ -6,7 +6,7 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { reversePointsInTx } from '@/lib/services/loyalty-service';
 import { MovementType, SaleStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
-import { invoiceLines, queueCardRefund, receiptRequest } from '@/lib/services/fiscal-service';
+import { invoiceLines, isBusinessBuyer, queueCardRefund, receiptRequest } from '@/lib/services/fiscal-service';
 
 export interface SalesReturnItemInput {
   saleItemId: string;
@@ -22,6 +22,8 @@ export interface ProcessSalesReturnInput {
   items: SalesReturnItemInput[];
   reason?: string;
   refundPaymentType?: string;
+  /** The business buyer's return invoice. */
+  buyerInvoiceNo?: string;
   idempotencyKey?: string;
 }
 
@@ -49,6 +51,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         returns: { include: { items: true } },
         register: true,
         warehouse: true,
+        eInvoice: true,
       },
     });
 
@@ -62,6 +65,11 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
 
     if (sale.status !== SaleStatus.COMPLETED && sale.status !== SaleStatus.PARTIALLY_RETURNED) {
       throw new AppError('Yalnız tamamlanmış satış iade alınabilir.');
+    }
+
+    const buyerInvoiceNo = isBusinessBuyer(sale.eInvoice) ? String(input.buyerInvoiceNo ?? '').trim() : null;
+    if (buyerInvoiceNo === '') {
+      throw new AppError('Alıcı VKN’li bir işletme: iade için alıcının kestiği iade faturasının numarasını girin.');
     }
 
     // 3. Find default location & quarantine location
@@ -177,6 +185,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         returnNumber,
         refundAmount: totalRefundAmount,
         reason: input.reason || 'Müşteri İadesi',
+        buyerInvoiceNo,
       },
     });
 

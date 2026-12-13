@@ -38,7 +38,10 @@ export type FinalizeResult =
 
 export type StartResult = { ok: true; documentId: string } | { ok: false; message: string };
 
-export type MoneyResult = { kind: 'done' } | { kind: 'rejected'; message: string } | { kind: 'unknown'; message: string };
+export type MoneyResult =
+  /** `voidedAll`: the register turned a refund into a void of the whole payment. */
+  | { kind: 'done'; voidedAll?: boolean }
+  | { kind: 'rejected'; message: string } | { kind: 'unknown'; message: string };
 
 export interface DeviceState {
   activeDocumentId: string | null;

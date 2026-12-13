@@ -9,7 +9,7 @@ import { BarcodeType, PaymentType, SaleStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma';
 import type { AuthContext } from '../src/lib/auth-context';
 import { createRegister, openRegisterSession, closeRegisterSession } from '../src/lib/services/register-service';
-import { completeSale } from '../src/lib/services/pos-service';
+import { completeSale, getSalesHistory } from '../src/lib/services/pos-service';
 import { processSalesReturn } from '../src/lib/services/sales-return-service';
 import {
   cancelWaitingSale,
@@ -18,6 +18,7 @@ import {
   confirmReceiptNumber,
   declareNotPrinted,
   invoicePdf,
+  listDevices,
   saveDevice,
   sendCardRefund,
   sendSaleToDevice,
@@ -312,13 +313,23 @@ describe('Till sales on a fiscal device', () => {
     return { row, salesReturn };
   }
 
-  it('voids the card payment for a full same day return and refunds a partial one', async () => {
+  /** A new day with no card refund waiting, so the next Z report sends only the test's own. */
+  const startDay = () => closeFiscalDay(auth, deviceId);
+
+  it('voids a full same day return and holds a partial one until the Z report, then refunds it', async () => {
     const full = await soldAndReturned(1, 1);
     const transactionId = (full.row.fiscalDocument!.cardPayment as { transactionId: number }).transactionId;
     expect((await sendCardRefund(auth, full.salesReturn.id))?.status).toBe('DONE');
     expect(device.voids.at(-1)).toBe(transactionId);
 
     const part = await soldAndReturned(2, 1);
+    const asked = device.calls.length;
+    expect(await sendCardRefund(auth, part.salesReturn.id)).toMatchObject({ status: 'PENDING', message: expect.stringContaining('Z raporu') });
+    // Sent now, the register would give the whole 999,80 back.
+    expect(device.calls.length).toBe(asked);
+
+    await closeFiscalDay(auth, deviceId);
+
     expect((await sendCardRefund(auth, part.salesReturn.id))?.status).toBe('DONE');
     const reference = (part.row.fiscalDocument!.cardPayment as { bankReferenceNo: string }).bankReferenceNo;
     expect(device.refunds.at(-1)).toEqual({ amount: '499.90', bankId: 46, bankReferenceNo: reference });
@@ -330,12 +341,13 @@ describe('Till sales on a fiscal device', () => {
   });
 
   it('never resends a card refund whose answer was lost', async () => {
+    await startDay();
     const { salesReturn } = await soldAndReturned(2, 1);
     const refunds = () => device.calls.filter((c) => c === 'POST /v1/pos/refunds').length;
     const before = refunds();
     device.faults.set('POST /v1/pos/refunds', 'drop');
+    await closeFiscalDay(auth, deviceId);
 
-    expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
     expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
     expect(refunds()).toBe(before + 1);
   });
@@ -471,8 +483,10 @@ describe('Till sales on a fiscal device', () => {
   });
 
   it('takes a timed out refund as unknown, not as refused', async () => {
+    await startDay();
     const { salesReturn } = await soldAndReturned(2, 1);
     device.faults.set('POST /v1/pos/refunds', 'late');
+    await closeFiscalDay(auth, deviceId);
 
     expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
 
@@ -517,19 +531,90 @@ describe('Till sales on a fiscal device', () => {
     expect(voucher).toContain(`${Number(first.refundAmount).toFixed(2)} ₺</th></tr></table>`);
   });
 
-  // Prisma does not know this index, so a generated migration can drop it unnoticed.
-  it('has the database index that allows one waiting sale per register', async () => {
+  it('records the whole payment as returned when the register voids it for a partial refund', async () => {
+    await startDay();
+    const { row, salesReturn } = await soldAndReturned(2, 1);
+    // Typed from paper while the register's own day is still open.
+    await closeFiscalDay(auth, deviceId, { zNo: device.zNo, total: 999.8, cash: 0, card: 999.8 });
+
+    expect(await sendCardRefund(auth, salesReturn.id)).toMatchObject({ status: 'DONE', amount: 999.8 });
+    const notice = await prisma.notification.findFirstOrThrow({
+      where: { tenantId, type: 'FISCAL_REFUND_VOIDED_ALL', message: { contains: '999.80' } },
+    });
+    expect(notice.message).toContain('499.90 ₺ iade istendi');
+    // Nothing is left on the card for the second piece.
+    await processSalesReturn(auth, {
+      saleId: row.id,
+      reason: 'Beden uymadı',
+      items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+    });
+    expect(await prisma.fiscalJob.count({ where: { saleId: row.id, kind: 'REFUND' } })).toBe(1);
+    // The register takes its own Z, so the next test starts on a new day.
+    device.zNo += 1;
+  });
+
+  const business = { ...buyer, taxNumber: '1234567890', name: 'ABC Yapı Ltd.', taxOffice: 'Didim' };
+
+  it('refuses an e-Arşiv for a buyer registered for e-Fatura, before stock moves or before issuing', async () => {
+    integrator.eInvoiceUsers.add(business.taxNumber);
+    const before = await stock();
+    await expect(sell(card(), { invoice: business })).rejects.toThrow('Nilvera portalından');
+    expect(await stock()).toBe(before);
+
+    // The integrator cannot be asked at the sale, so it is asked again before the invoice.
+    integrator.fault = 'drop';
+    const sale = (await sell(card(), { invoice: business }))!;
+    integrator.fault = null;
+    const made = integrator.invoices.size;
+    const asked = device.calls.length;
+    const state = await sendSaleToDevice(auth, sale.id);
+
+    expect(state).toMatchObject({ saleStatus: 'AWAITING_FISCAL', jobStatus: 'FAILED', invoiceNo: null });
+    expect(state.message).toContain('e-Fatura');
+    expect([integrator.invoices.size, device.calls.length]).toEqual([made, asked]);
+    await cancelWaitingSale(auth, sale.id);
+    integrator.eInvoiceUsers.clear();
+  });
+
+  it('takes a business buyer’s return invoice instead of writing a gider pusulası', async () => {
+    const sale = (await sell(card(), { invoice: business }))!;
+    await sendSaleToDevice(auth, sale.id);
+    const row = await saleRow(sale.id);
+    const back = (buyerInvoiceNo?: string) =>
+      processSalesReturn(auth, {
+        saleId: sale.id,
+        reason: 'Beden uymadı',
+        buyerInvoiceNo,
+        items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+      });
+    const before = await stock();
+    await expect(back('  ')).rejects.toThrow('iade faturasının numarasını');
+    expect(await stock()).toBe(before);
+
+    const salesReturn = (await back('ABC2026000000001'))!;
+
+    expect(salesReturn.buyerInvoiceNo).toBe('ABC2026000000001');
+    await expect(expenseVoucherHtml(auth, salesReturn.id)).rejects.toThrow('gider pusulası düzenlenmez');
+    const found = await getSalesHistory(auth, { saleNumber: sale.saleNumber });
+    expect(found.items[0]).toMatchObject({ buyerIssuesReturnInvoice: true });
+    expect(JSON.stringify(found.items[0])).not.toContain(business.taxNumber);
+  });
+
+  // Prisma does not know these indexes, so a generated migration can drop them unnoticed.
+  it('has the database indexes that allow one waiting sale and one active device per register', async () => {
     const found = await prisma.$queryRaw<unknown[]>`
-      SELECT 1 FROM pg_indexes WHERE indexname = 'Sale_one_awaiting_fiscal_per_register'`;
-    expect(found).toHaveLength(1);
+      SELECT 1 FROM pg_indexes
+      WHERE indexname IN ('Sale_one_awaiting_fiscal_per_register', 'FiscalDevice_one_active_per_register')`;
+    expect(found).toHaveLength(2);
   });
 
   it('matches the day against the device Z report and flags a receipt the app does not have', async () => {
     // The report counts an invoiced collection apart from the receipts.
     await sendSaleToDevice(auth, (await sell(card(), { invoice: buyer }))!.id);
 
+    const day = device.zNo;
     const matched = await closeFiscalDay(auth, deviceId);
-    expect(matched).toMatchObject({ zNo: 23, matched: true, differences: [] });
+    expect(matched).toMatchObject({ zNo: day, matched: true, differences: [] });
 
     const sale = (await sell(card()))!;
     await sendSaleToDevice(auth, sale.id);
@@ -542,7 +627,32 @@ describe('Till sales on a fiscal device', () => {
       { field: 'Satış toplamı', device: 599.9, own: 499.9 },
       { field: 'Nakit', device: 100, own: 0 },
     ]);
-    expect(await prisma.notification.count({ where: { tenantId, type: 'FISCAL_Z_MISMATCH' } })).toBe(1);
-    await expect(closeFiscalDay(auth, deviceId, { zNo: 24, total: 1, cash: 1, card: 0 })).rejects.toThrow('zaten kayıtlı');
+    expect(await prisma.notification.count({ where: { tenantId, type: 'FISCAL_Z_MISMATCH', entityId: off.id } })).toBe(1);
+    await expect(closeFiscalDay(auth, deviceId, { zNo: off.zNo, total: 1, cash: 1, card: 0 })).rejects.toThrow('zaten kayıtlı');
+  });
+
+  // Last: it swaps the register's device.
+  it('keeps a replaced device’s receipts apart, so the new one can start its counters again', async () => {
+    const last = await prisma.fiscalDocument.findFirstOrThrow({ where: { deviceId }, orderBy: { createdAt: 'asc' } });
+    // A day with no Z report yet, holding a partial card refund.
+    const waiting = await soldAndReturned(2, 1);
+    await sendCardRefund(auth, waiting.salesReturn.id);
+
+    const replacement = await saveDevice(auth, { registerId, serialNo: 'FU00005678', isActive: true });
+    // A new register counts from the beginning, so its numbers repeat the old one's.
+    Object.assign(device, { zNo: last.zNo, receipts: [] });
+    const sale = (await sell(card()))!;
+    const asked = device.calls.length;
+    // The new register cannot give back what the old one took.
+    expect(await sendCardRefund(auth, waiting.salesReturn.id)).toMatchObject({ status: 'FAILED', message: expect.stringContaining('artık bağlı değil') });
+    expect(device.calls.length).toBe(asked);
+
+    expect(await sendSaleToDevice(auth, sale.id)).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: last.receiptNo });
+    expect(await closeFiscalDay(auth, replacement.id)).toMatchObject({ zNo: last.zNo, matched: true });
+    const [listed] = await listDevices(auth);
+    expect(listed.fiscalDevice).toMatchObject({ serialNo: 'FU00005678', replaced: [{ id: deviceId, serialNo: 'FU00001234' }] });
+    // Plugged back in, the old register is the same record again.
+    expect((await saveDevice(auth, { registerId, serialNo: 'FU00001234', isActive: true })).id).toBe(deviceId);
+    expect(await prisma.fiscalDevice.count({ where: { registerId, isActive: true } })).toBe(1);
   });
 });

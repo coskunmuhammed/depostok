@@ -135,6 +135,8 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 ## Yazar kasa (ÖKC)
 
 > Karar (13 Aralık 2026): cihaz olarak Hugin S1, PC Link (Gateway) bağlantısıyla seçildi; API belgeleri açık ve 20 günlük deneme sunuluyor. Mağaza pilotu bu bağlantıyla birlikte başlar; araştırmaya göre satış yazılımının cihaza bağlı olması zorunlu (VUK 483). Ayrıntı: [karar kaydı](docs/KARARLAR.md).
+>
+> Karar (14 Aralık 2026): aynı günkü kısmi kart iadesi Z raporundan sonra bankaya gönderilir, çünkü cihaz gün kapanmadan istenen kısmi iadeyi ödemenin tamamının iptaline çeviriyor. Her mali sicil numarası ayrı cihaz kaydıdır, çünkü yeni cihazın fiş ve Z sayaçları baştan başlar.
 
 Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
 
@@ -146,14 +148,18 @@ Bu kasada:
 - Satış, yazar kasa fişi basana kadar **Fiş Bekliyor** durumundadır ve uygulama ayrıca bilgi fişi basmaz.
 - Nakit ve tek kart ödemesi alınır; havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
 - Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
-- Yazar kasada iade fişi yoktur: iade için gider pusulası basılır, kart parası cihazdan geri gönderilir.
+- Yazar kasada iade fişi yoktur: iade için gider pusulası basılır (VKN'li işletme alıcıda bunun yerine alıcının iade faturası numarası girilir), kart parası cihazdan geri gönderilir.
+- Aynı gün kartın tamamı iade ediliyorsa banka iptali yapılır. Kısmi kart iadesi bekler ve Z raporu uygulamaya kaydedilince gönderilir.
 - Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
+- Yazar kasa değişecekse önce eski cihazdan Z raporu alın ve bekleyen kart iadelerini sonuçlandırın, sonra **Yazar Kasa** ekranına yeni sicil numarasını girin. Eski cihazın fişleri ve Z raporları eski kayıtta kalır; alınmamış günü ekrandan elle girilebilir.
 
 ### e-Arşiv faturası
 
 > Karar (13 Aralık 2026): faturayı özel entegratör API'siyle depostok keser, yazar kasa yalnız tahsilatı alır. Entegratör şimdilik Nilvera'dır; ayrı test ortamı olduğu için gerçek fatura kesmeden denenebilir. Koşul: sonradan Mysoft'a geçilebilmeli; bunun için aşağıdaki yeni bağlayıcı yeterlidir.
+>
+> Karar (14 Aralık 2026): e-Fatura'ya kayıtlı alıcıya kasada e-Arşiv kesilmez (ona e-Arşiv düzenlenmemiş sayılır). VKN'li alıcının iadesinde gider pusulası yerine alıcının iade faturası kaydedilir (mali müşavir onayı bekliyor). Deneme şimdilik taklit Nilvera ile kalır. Ayrıntı: [karar kaydı](docs/KARARLAR.md).
 
-Yazar kasalı kasada ödeme ekranında **Fatura istiyor** seçilir. Önce fatura Nilvera'da kesilir, sonra tahsilat yazar kasadan geçirilir; entegratöre ulaşılamazsa satış bekler ve tahsilat yapılmaz. Havale ile satış yalnız faturalı yapılır ve yazar kasadan geçmez. Fişi kesilmeden vazgeçilen satışın faturası iptal edilir. Şirket kaydında vergi numarası bulunmalıdır.
+Yazar kasalı kasada ödeme ekranında **Fatura istiyor** seçilir. Önce fatura Nilvera'da kesilir, sonra tahsilat yazar kasadan geçirilir; entegratöre ulaşılamazsa satış bekler ve tahsilat yapılmaz. Havale ile satış yalnız faturalı yapılır ve yazar kasadan geçmez. Fişi kesilmeden vazgeçilen satışın faturası iptal edilir. Şirket kaydında vergi numarası bulunmalıdır. Satıştan önce alıcı Nilvera'nın mükellef listesinden sorgulanır; e-Fatura'ya kayıtlıysa satış reddedilir ve faturası Nilvera portalından kesilir.
 
 Başka bir entegratöre geçmek için `src/lib/einvoice/types.ts` içindeki `EInvoiceProvider` arayüzünü uygulayın, yeni sağlayıcıyı `src/lib/einvoice/index.ts` içine ekleyin ve `EINVOICE_PROVIDER` ile seçin. Geçmeden önce **Fiş Bekliyor** durumundaki faturalı satışları sonuçlandırın: bekleyen faturaya yeni entegratörden bakılır. Daha önce kesilen faturalar eski entegratörde kalır.
 

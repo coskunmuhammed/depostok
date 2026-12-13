@@ -82,8 +82,8 @@ export class NilveraProvider implements EInvoiceProvider {
 
   constructor(private config: NilveraConfig) {}
 
-  private async request(method: string, path: string, body?: unknown) {
-    const response = await fetch(`${this.config.apiUrl.replace(/\/$/, '')}${path}`, {
+  private async request(method: string, path: string, body?: unknown, base = this.config.apiUrl.replace(/\/$/, '')) {
+    const response = await fetch(`${base}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${this.config.apiKey}`,
@@ -149,6 +149,18 @@ export class NilveraProvider implements EInvoiceProvider {
     } catch (error) {
       return { kind: 'failed' as const, message: (error as Error).message };
     }
+  }
+
+  async isEInvoiceUser(taxNumber: string) {
+    // The taxpayer list is served beside the e-Arşiv API, not under it.
+    const root = this.config.apiUrl.replace(/\/$/, '').replace(/\/earchive$/, '');
+    const path = `/general/GlobalCompany/Check/TaxNumber/${taxNumber}?globalUserType=Invoice`;
+    const reply = await this.request('GET', path, undefined, root);
+    if (reply.status === 404) return false;
+    if (reply.status !== 200 || !Array.isArray(reply.json)) {
+      throw new AppError(`e-Fatura kaydı sorgulanamadı: ${this.errorText(reply)}`, 502);
+    }
+    return reply.json.length > 0;
   }
 
   async pdf(id: string) {

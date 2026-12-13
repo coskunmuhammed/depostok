@@ -25,3 +25,6 @@ CREATE POLICY "tenant_isolation_policy_EInvoice" ON "EInvoice"
   TO "didim_app_user"
   USING ("tenantId" = NULLIF(current_setting('app.current_tenant_id', true), ''))
   WITH CHECK ("tenantId" = NULLIF(current_setting('app.current_tenant_id', true), ''));
+
+-- A business buyer documents a return with their own invoice.
+ALTER TABLE "SalesReturn" ADD COLUMN "buyerInvoiceNo" TEXT;

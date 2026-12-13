@@ -3,6 +3,7 @@
 import { withTenantTransaction } from '@/lib/prisma';
 import type { AuthContext } from '@/lib/auth-context';
 import { AppError } from '@/lib/errors/app-error';
+import { isBusinessBuyer } from '@/lib/services/fiscal-service';
 
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -18,6 +19,9 @@ export function expenseVoucherHtml(auth: AuthContext, returnId: string): Promise
       },
     });
     if (!found) throw new AppError('İade kaydı bulunamadı.', 404);
+    if (isBusinessBuyer(found.sale.eInvoice)) {
+      throw new AppError('Alıcı VKN’li bir işletme: bu iadenin belgesi alıcının iade faturasıdır, gider pusulası düzenlenmez.', 409);
+    }
     const receipt = found.sale.fiscalDocument;
     const date = (d: Date) => d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
     // An invoiced sale's document is the invoice; what the register printed for it is only an information slip.

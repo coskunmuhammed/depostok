@@ -75,7 +75,8 @@ CREATE TABLE "FiscalZReport" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "FiscalDevice_registerId_key" ON "FiscalDevice"("registerId");
+CREATE UNIQUE INDEX "FiscalDevice_registerId_serialNo_key" ON "FiscalDevice"("registerId", "serialNo");
+CREATE UNIQUE INDEX "FiscalDevice_one_active_per_register" ON "FiscalDevice"("registerId") WHERE "isActive";
 
 -- CreateIndex
 CREATE INDEX "FiscalDevice_tenantId_idx" ON "FiscalDevice"("tenantId");

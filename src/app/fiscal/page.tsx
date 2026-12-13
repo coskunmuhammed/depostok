@@ -37,7 +37,11 @@ export default function FiscalPage() {
     try {
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await res.json();
-      setMessage(data.success ? { text: done, ok: true } : { text: data.error || 'İşlem yapılamadı', ok: false });
+      // A refund that could not be sent says why, such as waiting for the Z report.
+      const held = data.success && data.data?.returnId && data.data.message;
+      setMessage(
+        data.success ? { text: held || done, ok: !held } : { text: data.error || 'İşlem yapılamadı', ok: false }
+      );
       await load();
     } catch {
       setMessage({ text: 'Sunucuya ulaşılamadı.', ok: false });
@@ -165,29 +169,33 @@ export default function FiscalPage() {
                   >
                     Yazar kasadan Z raporu al
                   </button>
-                  <details>
-                    <summary className="text-xs text-slate-400 cursor-pointer">Z çıktısını elle gir</summary>
-                    <div className="flex flex-wrap items-end gap-2 pt-2">
-                      {[['zNo', 'Z no'], ['total', 'Satış toplamı (e-Arşiv hariç)'], ['cash', 'Nakit'], ['card', 'Kart']].map(([key, label]) => (
-                        <label key={key} className="text-xs text-slate-400 flex flex-col gap-1">
-                          {label}
-                          <input
-                            inputMode="decimal"
-                            value={manual[device.id]?.[key] ?? ''}
-                            onChange={(e) => setManual({ ...manual, [device.id]: { ...manual[device.id], [key]: e.target.value } })}
-                            className={`${INPUT} w-32`}
-                          />
-                        </label>
-                      ))}
-                      <button
-                        disabled={busy}
-                        onClick={() => send('POST', '/api/v1/fiscal/z-report', { deviceId: device.id, manual: manualZ(device.id) }, 'Z raporu kaydedildi ve karşılaştırıldı.')}
-                        className={`${BUTTON} bg-sky-600`}
-                      >
-                        Karşılaştır ve kaydet
-                      </button>
-                    </div>
-                  </details>
+                  {[device, ...device.replaced].map((target) => (
+                    <details key={target.id}>
+                      <summary className="text-xs text-slate-400 cursor-pointer">
+                        {target.serialNo === device.serialNo ? 'Z çıktısını elle gir' : `Eski cihazın (${target.serialNo}) Z çıktısını elle gir`}
+                      </summary>
+                      <div className="flex flex-wrap items-end gap-2 pt-2">
+                        {[['zNo', 'Z no'], ['total', 'Satış toplamı (e-Arşiv hariç)'], ['cash', 'Nakit'], ['card', 'Kart']].map(([key, label]) => (
+                          <label key={key} className="text-xs text-slate-400 flex flex-col gap-1">
+                            {label}
+                            <input
+                              inputMode="decimal"
+                              value={manual[target.id]?.[key] ?? ''}
+                              onChange={(e) => setManual({ ...manual, [target.id]: { ...manual[target.id], [key]: e.target.value } })}
+                              className={`${INPUT} w-32`}
+                            />
+                          </label>
+                        ))}
+                        <button
+                          disabled={busy}
+                          onClick={() => send('POST', '/api/v1/fiscal/z-report', { deviceId: target.id, manual: manualZ(target.id) }, 'Z raporu kaydedildi ve karşılaştırıldı.')}
+                          className={`${BUTTON} bg-sky-600`}
+                        >
+                          Karşılaştır ve kaydet
+                        </button>
+                      </div>
+                    </details>
+                  ))}
                   {device.zReports.map((report: any) => (
                     <div key={report.id} className="text-sm border-t border-slate-800 pt-2">
                       Z {report.zNo} ·{' '}

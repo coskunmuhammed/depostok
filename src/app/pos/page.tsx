@@ -147,7 +147,8 @@ export default function PosTerminalPage() {
   const [showFiscalDialog, setShowFiscalDialog] = useState(false);
   const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
   const [hasFiscalDevice, setHasFiscalDevice] = useState(false);
-  const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; saleDocument: string; refund: string | null } | null>(null);
+  const [buyerInvoiceNo, setBuyerInvoiceNo] = useState('');
+  const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; saleDocument: string; buyerInvoiceNo?: string | null; refund: string | null } | null>(null);
 
   // Return state
   const [returnSaleNumber, setReturnSaleNumber] = useState('');
@@ -804,6 +805,7 @@ export default function PosTerminalPage() {
       const data = await res.json();
       if (data.success && data.items.length > 0) {
         setFoundSaleToReturn(data.items[0]);
+        setBuyerInvoiceNo('');
         const initialSel: Record<string, { qty: number; isDamaged: boolean }> = {};
         data.items[0].items.forEach((item: any) => {
           initialSel[item.id] = { qty: 0, isDamaged: false };
@@ -847,6 +849,7 @@ export default function PosTerminalPage() {
           registerId: selectedRegisterId,
           items: returnItemsPayload,
           reason: 'Müşteri Kasa İadesi',
+          buyerInvoiceNo: foundSaleToReturn.buyerIssuesReturnInvoice ? buyerInvoiceNo : undefined,
         }),
       });
 
@@ -858,6 +861,7 @@ export default function PosTerminalPage() {
             returnId: data.data.id,
             returnNumber: data.data.returnNumber,
             saleDocument: data.saleDocument,
+            buyerInvoiceNo: data.buyerInvoiceNo,
             refund: !data.cardRefund
               ? null
               : data.cardRefund.status === 'DONE'
@@ -2003,20 +2007,26 @@ export default function PosTerminalPage() {
         <div role="dialog" aria-label="Yazar kasa iadesi" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3 text-sm">
             <h2 className="text-lg font-black">İade alındı ({returnOutcome.returnNumber})</h2>
-            <p>Yazar kasada iade fişi kesilmez. Gider pusulasını yazdırın, {returnOutcome.saleDocument} ekleyin ve imzalatın.</p>
+            {returnOutcome.buyerInvoiceNo ? (
+              <p>Alıcının {returnOutcome.buyerInvoiceNo} numaralı iade faturası kaydedildi; gider pusulası düzenlenmez.</p>
+            ) : (
+              <p>Yazar kasada iade fişi kesilmez. Gider pusulasını yazdırın, {returnOutcome.saleDocument} ekleyin ve imzalatın.</p>
+            )}
             {returnOutcome.refund && <p className="text-amber-300">{returnOutcome.refund}</p>}
             <div className="flex justify-end gap-2">
               <button onClick={() => setReturnOutcome(null)} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800">
                 Kapat
               </button>
-              <a
-                href={`/api/v1/fiscal/returns/${returnOutcome.returnId}/voucher`}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2.5 rounded-xl text-xs font-bold bg-sky-600"
-              >
-                Gider pusulasını aç
-              </a>
+              {!returnOutcome.buyerInvoiceNo && (
+                <a
+                  href={`/api/v1/fiscal/returns/${returnOutcome.returnId}/voucher`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold bg-sky-600"
+                >
+                  Gider pusulasını aç
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -2102,6 +2112,17 @@ export default function PosTerminalPage() {
                     </div>
                   ))}
                 </div>
+
+                {foundSaleToReturn.buyerIssuesReturnInvoice && (
+                  <label className="block text-xs text-slate-300 font-bold space-y-1">
+                    <span>Alıcının iade faturası numarası (VKN’li işletme; gider pusulası düzenlenmez)</span>
+                    <input
+                      value={buyerInvoiceNo}
+                      onChange={(e) => setBuyerInvoiceNo(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
+                    />
+                  </label>
+                )}
 
                 <button
                   disabled={isProcessingReturn}
