@@ -46,7 +46,8 @@ function CardDrawer({ code, onClose }: { code: string; onClose: () => void }) {
 
 export default function GiftCardsPage() {
   const cards = useApi<any[]>('/api/v1/gift-cards');
-  const customers = useApi<any[]>('/api/v1/customers');
+  const [customerQuery, setCustomerQuery] = useState('');
+  const customers = useApi<any[]>(`/api/v1/customers?q=${encodeURIComponent(customerQuery)}`);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ amount: '', expiresInDays: '', customerId: '' });
   const [issuedCode, setIssuedCode] = useState('');
@@ -101,6 +102,7 @@ export default function GiftCardsPage() {
           <button
             onClick={() => {
               setForm({ amount: '', expiresInDays: '', customerId: '' });
+              setCustomerQuery('');
               setError('');
               setCreating(true);
             }}
@@ -130,6 +132,19 @@ export default function GiftCardsPage() {
           <label className="block text-xs font-bold text-slate-600">
             Geçerlilik (gün, boşsa süresiz)
             <input type="number" min="1" value={form.expiresInDays} onChange={(e) => setForm({ ...form, expiresInDays: e.target.value })} className={field} />
+          </label>
+          <label className="block text-xs font-bold text-slate-600">
+            Müşteri ara
+            <input
+              value={customerQuery}
+              onChange={(e) => {
+                setCustomerQuery(e.target.value);
+                // A choice that is no longer listed must not stay on the card unseen.
+                setForm({ ...form, customerId: '' });
+              }}
+              placeholder="Ad, soyad, telefon veya müşteri kodu"
+              className={field}
+            />
           </label>
           <label className="block text-xs font-bold text-slate-600">
             Müşteri (isteğe bağlı)

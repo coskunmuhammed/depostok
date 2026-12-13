@@ -163,6 +163,26 @@ test('a return taken at another till leaves that till drawer and shows on its re
   await expect(page.locator('#z-report')).toContainText(/Nakit iadeler\s*₺?\s*500,00/);
 });
 
+test('a gift card can be tied to a customer older than the newest twenty', async ({ page }) => {
+  const tenant = await tenantId();
+  const older = await prisma.customer.create({
+    data: { tenantId: tenant, customerCode: `ESKI-${run}`, firstName: 'Nermin', lastName: `Eski ${run}`, createdAt: new Date('2020-01-01') },
+  });
+
+  await prisma.customer.createMany({
+    data: Array.from({ length: 20 }, (_, i) => ({ tenantId: tenant, customerCode: `YENI-${run}-${i}`, firstName: 'Ayşe', lastName: `Yeni ${run} ${i}` })),
+  });
+
+  await page.goto('/gift-cards');
+  await page.getByRole('button', { name: 'Yeni Hediye Kartı' }).click();
+  await page.getByLabel('Tutar (₺)').fill('50');
+  await page.getByLabel('Müşteri ara').fill(`Eski ${run}`);
+  await page.getByLabel('Müşteri (isteğe bağlı)').selectOption(older.id);
+  await page.getByRole('button', { name: 'Kartı Oluştur' }).click();
+  await expect(page.getByRole('status')).toBeVisible();
+  await expect.poll(() => prisma.giftCard.count({ where: { customerId: older.id } })).toBe(1);
+});
+
 async function makeUser(role: string, name: string, extra: { password?: string; pin?: string }) {
   const tenant = await tenantId();
   const { id: roleId } = await prisma.role.findUniqueOrThrow({ where: { tenantId_name: { tenantId: tenant, name: role } } });
