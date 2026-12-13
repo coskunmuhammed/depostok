@@ -78,6 +78,10 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 | `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı. Yerleşik bir yedek anahtar yoktur; boşsa ya da `CHANGE_ME` ise uygulama açılmaz |
 | `SETUP_TOKEN` | Boş veritabanında `/setup` sayfasının istediği anahtar (en az 16 karakter); boşsa ilk kurulum sayfası kapalıdır |
 | `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının ilk şifresi |
+| `HUGIN_SOFTWARE_ID` | Yazar kasa bağlantısı: yazılım sahibinin vergi numarası |
+| `HUGIN_HARDWARE_ID` | Yazar kasa bağlantısı: uygulamanın çalıştığı sunucuyu tanıtan sabit değer |
+| `HUGIN_TSM_TOKEN` | Yazar kasa bağlantısı: Hugin destek ekibinin verdiği anahtar |
+| `HUGIN_GATEWAY_URL`, `HUGIN_TIMEOUT_MS` | İsteğe bağlı: TSM Gateway adresi ve yanıt bekleme süresi |
 | `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
@@ -124,6 +128,23 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 - Gün sonu raporu (`/pos/z-report`) oturum özetidir ve yazdırılabilir; mali Z raporu değildir.
 - Fiyat listeleri kaydedilir ama kasa satışta henüz uygulanmaz; toplu fiyat güncelleme ise ürünlerin satış fiyatını değiştirir.
 - Stok hareketi geri alma, stok ekranındaki hareket geçmişindedir. Satış, iade ve mal kabul hareketleri buradan geri alınmaz.
+
+## Yazar kasa (ÖKC)
+
+Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
+
+1. Hugin ile entegrasyon sözleşmesini yapın ve yukarıdaki `HUGIN_*` değişkenlerini doldurun.
+2. **Yazar Kasa** ekranında kasaya cihazın mali sicil numarasını girin. O kasanın satışları artık mali fişe bağlanır.
+
+Bu kasada:
+
+- Satış, yazar kasa fişi basana kadar **Fiş Bekliyor** durumundadır ve uygulama ayrıca bilgi fişi basmaz.
+- Yalnız nakit ve tek kart ödemesi alınır; KDV oranları tam sayı olmalıdır.
+- Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
+- Yazar kasada iade fişi yoktur: iade için gider pusulası basılır, kart parası cihazdan geri gönderilir.
+- Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
+
+Bağlantı henüz gerçek cihazla denenmedi; canlı satıştan önce Hugin'in test cihazıyla deneyin.
 
 ## Veritabanı ve migration'lar
 

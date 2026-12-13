@@ -84,6 +84,10 @@ model Tenant {
   replenishmentPolicies ReplenishmentPolicy[]
   stockRequests       StockRequest[]
   posTestRuns         PosTestRun[]
+  fiscalDevices      FiscalDevice[]
+  fiscalJobs         FiscalJob[]
+  fiscalDocuments    FiscalDocument[]
+  fiscalZReports     FiscalZReport[]
 }
 
 enum TenantStatus {
@@ -759,6 +763,7 @@ model CashRegister {
 
   @@unique([tenantId, code])
   @@index([tenantId])
+  fiscalDevice FiscalDevice?
 }
 
 enum RegisterStatus {
@@ -844,11 +849,14 @@ model Sale {
   @@index([tenantId])
   @@index([saleNumber])
   @@index([tenantId, status])
+  fiscalJobs      FiscalJob[]
+  fiscalDocument  FiscalDocument?
 }
 
 enum SaleStatus {
   DRAFT
   HELD
+  AWAITING_FISCAL
   COMPLETED
   CANCELLED
   PARTIALLY_RETURNED
@@ -945,6 +953,7 @@ model SalesReturn {
 
   @@unique([tenantId, returnNumber])
   @@index([tenantId])
+  fiscalJobs FiscalJob[]
 }
 
 model SalesReturnItem {
@@ -1938,3 +1947,114 @@ model PosTestResult {
 }
 
 
+
+// ------------------------------------------------------
+// FISCAL DEVICE (ÖKC)
+// ------------------------------------------------------
+
+model FiscalDevice {
+  id         String       @id @default(uuid())
+  tenantId   String
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  registerId String       @unique
+  register   CashRegister @relation(fields: [registerId], references: [id], onDelete: Cascade)
+  /// Fiscal serial number printed on the device; the gateway routes requests by it.
+  serialNo   String
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  jobs      FiscalJob[]
+  documents FiscalDocument[]
+  zReports  FiscalZReport[]
+
+  @@index([tenantId])
+}
+
+enum FiscalJobKind {
+  SALE
+  REFUND
+}
+
+enum FiscalJobStatus {
+  PENDING // nothing sent yet
+  SENDING // one caller owns the device conversation
+  DONE
+  FAILED // certain that nothing was printed or refunded
+  UNKNOWN // may or may not have happened; never sent again without asking the device or a person
+  PAID // card charged, receipt not printed yet
+  NEEDS_NUMBER // receipt printed, its number is only on paper
+  CANCELLED
+}
+
+model FiscalJob {
+  id         String          @id @default(uuid())
+  tenantId   String
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deviceId   String
+  device     FiscalDevice    @relation(fields: [deviceId], references: [id])
+  kind       FiscalJobKind
+  status     FiscalJobStatus @default(PENDING)
+  saleId     String
+  sale       Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  returnId   String?         @unique
+  return     SalesReturn?    @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  /// Card amount to give back, for a REFUND job.
+  amount     Decimal?        @db.Decimal(12, 2)
+  /// The id the device gave the open document; stored before anything that could print.
+  documentId String?
+  lastError  String?
+  attempts   Int             @default(0)
+  claimedAt  DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([tenantId, status])
+  @@index([saleId])
+}
+
+model FiscalDocument {
+  id         String       @id @default(uuid())
+  tenantId   String
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deviceId   String
+  device     FiscalDevice @relation(fields: [deviceId], references: [id])
+  saleId     String       @unique
+  sale       Sale         @relation(fields: [saleId], references: [id])
+  documentId String
+  /// "ZZZZ_NNNN": Z number and receipt number as the device prints them.
+  receiptNo  String
+  zNo        Int
+  total      Decimal      @db.Decimal(12, 2)
+  /// Null when the number was typed in from the paper receipt.
+  vatTotal   Decimal?     @db.Decimal(12, 2)
+  cashTotal  Decimal      @db.Decimal(12, 2)
+  cardTotal  Decimal      @db.Decimal(12, 2)
+  /// Bank references needed to refund the card payment; never card data.
+  cardPayment Json?
+  createdAt  DateTime     @default(now())
+
+  @@unique([deviceId, receiptNo])
+  @@index([tenantId])
+  @@index([deviceId, zNo])
+}
+
+model FiscalZReport {
+  id          String       @id @default(uuid())
+  tenantId    String
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deviceId    String
+  device      FiscalDevice @relation(fields: [deviceId], references: [id])
+  zNo         Int
+  /// DEVICE: read from the device; MANUAL: typed in from the printed Z.
+  source      String
+  deviceTotals Json
+  ownTotals    Json
+  differences  Json
+  matched     Boolean
+  createdById String
+  createdAt   DateTime     @default(now())
+
+  @@unique([deviceId, zNo])
+  @@index([tenantId])
+}

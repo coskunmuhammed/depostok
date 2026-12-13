@@ -10,6 +10,7 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
+import { assertSellableOnDevice, findActiveDevice } from '@/lib/services/fiscal-service';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
@@ -412,6 +413,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       }
     }
 
+    const fiscalDevice = await findActiveDevice(tx, register.id);
+    if (fiscalDevice) {
+      await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate));
+    }
+
     // 6. Generate Document Number & Receipt Token
     const saleNumber = await getNextDocumentNumber(tx, auth.tenantId, 'SAL');
     const receiptToken = crypto.randomBytes(16).toString('hex');
@@ -518,16 +524,21 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       });
     }
 
-    // 11. Mark Sale as COMPLETED
-    await tx.sale.update({
-      where: { id: sale.id },
-      data: {
-        status: SaleStatus.COMPLETED,
-        completedAt: new Date(),
-      },
-    });
+    // 11. Mark Sale as COMPLETED. With a fiscal device it is not until the device has printed the receipt.
+    if (fiscalDevice) {
+      await tx.sale.update({ where: { id: sale.id }, data: { status: SaleStatus.AWAITING_FISCAL } });
+      await tx.fiscalJob.create({
+        data: { tenantId: auth.tenantId, deviceId: fiscalDevice.id, saleId: sale.id, kind: 'SALE' },
+      });
+    } else {
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: { status: SaleStatus.COMPLETED, completedAt: new Date() },
+      });
+    }
 
-    if (input.customerId) {
+    // A sale waiting for its receipt earns when the receipt is out, so a cancelled one earns nothing.
+    if (input.customerId && !fiscalDevice) {
       await earnPointsInTx(tx, auth.tenantId, sale.id);
     }
 
@@ -571,7 +582,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       {
         tenantId: auth.tenantId,
         userId: auth.userId,
-        action: 'RETAIL_SALE_COMPLETE',
+        action: fiscalDevice ? 'RETAIL_SALE_AWAITING_FISCAL' : 'RETAIL_SALE_COMPLETE',
         entity: 'Sale',
         entityId: sale.id,
         details: {
@@ -795,6 +806,7 @@ export async function getSalesHistory(
           items: true,
           payments: true,
           returns: { include: { items: true } },
+          fiscalDocument: { select: { receiptNo: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -831,6 +843,7 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
         customer: { select: { firstName: true, lastName: true } },
         items: true,
         payments: true,
+        fiscalDocument: { select: { receiptNo: true, createdAt: true } },
         returns: {
           include: {
             items: true,

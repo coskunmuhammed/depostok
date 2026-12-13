@@ -233,6 +233,13 @@ export async function closeRegisterSession(
       throw new AppError('Kapanış nakit tutarı negatif olamaz.');
     }
 
+    const awaitingReceipt = await tx.sale.count({
+      where: { registerSessionId: sessionId, status: 'AWAITING_FISCAL' },
+    });
+    if (awaitingReceipt) {
+      throw new AppError('Yazar kasada fiş bekleyen satış varken kasa kapatılamaz. Önce satışı sonuçlandırın.');
+    }
+
     // The same sum the open session and the end-of-day report show.
     const {
       expectedCash,

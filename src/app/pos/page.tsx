@@ -10,6 +10,8 @@ import { CustomerPickerModal, type PosCustomer } from '@/components/pos/customer
 import { ManagerPinModal } from '@/components/pos/manager-pin-modal';
 import { api } from '@/lib/client/api';
 import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
+import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
+import type { FiscalState } from '@/lib/services/fiscal-service';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { formatNumber } from '@/lib/formatters';
 import {
@@ -132,6 +134,13 @@ export default function PosTerminalPage() {
   const [isCompletingSale, setIsCompletingSale] = useState(false);
   const [completedSaleData, setCompletedSaleData] = useState<any>(null);
 
+  // Fiscal device (yazar kasa)
+  const [fiscalSale, setFiscalSale] = useState<FiscalState | null>(null);
+  const [showFiscalDialog, setShowFiscalDialog] = useState(false);
+  const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
+  const [hasFiscalDevice, setHasFiscalDevice] = useState(false);
+  const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; receiptNo: string; refund: string | null } | null>(null);
+
   // Return state
   const [returnSaleNumber, setReturnSaleNumber] = useState('');
   const [foundSaleToReturn, setFoundSaleToReturn] = useState<any>(null);
@@ -210,6 +219,34 @@ export default function PosTerminalPage() {
       setIsLoadingSession(false);
     }
   };
+
+  // A sale left waiting by a reload or another shift has to come back into view.
+  useEffect(() => {
+    if (!selectedRegisterId) return;
+    let current = true;
+    setFiscalSale(null);
+    setFiscalProblem(null);
+    setHasFiscalDevice(false);
+    fetch(`/api/v1/fiscal/connection?registerId=${selectedRegisterId}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!current || !data.success) return;
+        setHasFiscalDevice(data.data.hasDevice);
+        setFiscalProblem(data.data.problem);
+      })
+      .catch(() => {});
+    fetch(`/api/v1/fiscal/unfinished?registerId=${selectedRegisterId}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!current || !data.success || !data.data.sales.length) return;
+        setFiscalSale(data.data.sales[0]);
+        setShowFiscalDialog(true);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [selectedRegisterId]);
 
   const handleRegisterChange = (regId: string) => {
     setSelectedRegisterId(regId);
@@ -688,7 +725,16 @@ export default function PosTerminalPage() {
       });
 
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.fiscal) {
+        // The receipt is the device's, so no preview here; the cart stays until the receipt is out.
+        setShowPaymentModal(false);
+        setFiscalSale(data.fiscal);
+        setShowFiscalDialog(true);
+        if (data.fiscal.saleStatus === 'COMPLETED') {
+          clearCart();
+          setSelectedCustomer(null);
+        }
+      } else if (data.success) {
         setCompletedSaleData(data.data);
         setShowPaymentModal(false);
         setShowReceiptModal(true);
@@ -764,6 +810,18 @@ export default function PosTerminalPage() {
       const data = await res.json();
       if (data.success) {
         showToast(`İade Tamamlandı! (${data.data.returnNumber})`, 'success');
+        if (data.fiscalReceiptNo) {
+          setReturnOutcome({
+            returnId: data.data.id,
+            returnNumber: data.data.returnNumber,
+            receiptNo: data.fiscalReceiptNo,
+            refund: !data.cardRefund
+              ? null
+              : data.cardRefund.status === 'DONE'
+                ? `Kart iadesi yazar kasadan yapıldı (${Number(data.cardRefund.amount).toFixed(2)} ₺).`
+                : data.cardRefund.message || 'Kart iadesi tamamlanmadı; Yazar Kasa ekranından sonuçlandırın.',
+          });
+        }
         setShowReturnModal(false);
         setFoundSaleToReturn(null);
       } else {
@@ -899,6 +957,20 @@ export default function PosTerminalPage() {
           </Link>
         </div>
       </header>
+
+      {fiscalProblem && (
+        <div role="alert" className="px-4 py-2 bg-amber-950 text-amber-200 text-xs font-bold flex-shrink-0">
+          Yazar kasa bağlı değil: {fiscalProblem}
+        </div>
+      )}
+      {hasFiscalDevice && fiscalSale?.saleStatus === 'AWAITING_FISCAL' && !showFiscalDialog && (
+        <button
+          onClick={() => setShowFiscalDialog(true)}
+          className="px-4 py-2 bg-sky-900 text-sky-100 text-xs font-bold text-left flex-shrink-0"
+        >
+          {fiscalSale.saleNumber} satışı yazar kasada bekliyor. Açmak için dokunun.
+        </button>
+      )}
 
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex overflow-hidden">
@@ -1811,6 +1883,50 @@ export default function PosTerminalPage() {
       />
 
       {/* MODAL 6: RETURN MODAL */}
+      {showFiscalDialog && fiscalSale && (
+        <FiscalSaleDialog
+          state={fiscalSale}
+          onChange={(next) => {
+            setFiscalSale(next);
+            if (next.saleStatus === 'COMPLETED') {
+              clearCart();
+              setSelectedCustomer(null);
+            }
+          }}
+          onClose={() => {
+            // Set aside, the sale is already recorded: its items must not be rung up a second time.
+            if (fiscalSale.saleStatus === 'AWAITING_FISCAL') {
+              clearCart();
+              setSelectedCustomer(null);
+            }
+            setShowFiscalDialog(false);
+          }}
+        />
+      )}
+
+      {returnOutcome && (
+        <div role="dialog" aria-label="Yazar kasa iadesi" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3 text-sm">
+            <h2 className="text-lg font-black">İade alındı ({returnOutcome.returnNumber})</h2>
+            <p>Yazar kasada iade fişi kesilmez. Gider pusulasını yazdırın, {returnOutcome.receiptNo} numaralı fişi ekleyin ve imzalatın.</p>
+            {returnOutcome.refund && <p className="text-amber-300">{returnOutcome.refund}</p>}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setReturnOutcome(null)} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800">
+                Kapat
+              </button>
+              <a
+                href={`/api/v1/fiscal/returns/${returnOutcome.returnId}/voucher`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold bg-sky-600"
+              >
+                Gider pusulasını aç
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showReturnModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 flex flex-col max-h-[85vh]">

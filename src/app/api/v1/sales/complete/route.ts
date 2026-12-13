@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { completeSale } from '@/lib/services/pos-service';
+import { sendSaleToDevice } from '@/lib/services/fiscal-service';
 
 export const POST = apiRoute('RETAIL_SALE_CREATE', async (req, auth) => {
   const body = await req.json();
@@ -13,5 +14,12 @@ export const POST = apiRoute('RETAIL_SALE_CREATE', async (req, auth) => {
     idempotencyKey,
   });
 
-  return NextResponse.json({ success: true, data: sale });
+  // The device is spoken to only after the sale is committed: it takes as long as a card payment does.
+  const fiscal = sale?.status === 'AWAITING_FISCAL' ? await sendSaleToDevice(auth, sale.id) : null;
+
+  return NextResponse.json({
+    success: true,
+    data: fiscal ? { ...sale, status: fiscal.saleStatus } : sale,
+    fiscal,
+  });
 });

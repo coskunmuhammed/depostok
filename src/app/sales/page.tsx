@@ -95,6 +95,8 @@ export default function SalesHistoryPage() {
         return <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold">Tamamlandı</span>;
       case 'HELD':
         return <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold">Bekletiliyor</span>;
+      case 'AWAITING_FISCAL':
+        return <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold">Fiş Bekliyor</span>;
       case 'CANCELLED':
         return <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-bold">İptal Edildi</span>;
       case 'RETURNED':
@@ -188,7 +190,12 @@ export default function SalesHistoryPage() {
               ) : (
                 sales.map((sale) => (
                   <tr key={sale.id} className="hover:bg-slate-850/60 transition-colors">
-                    <td className="p-4 font-extrabold text-white">{sale.saleNumber}</td>
+                    <td className="p-4 font-extrabold text-white">
+                      {sale.saleNumber}
+                      {sale.fiscalDocument && (
+                        <span className="block text-[11px] font-semibold text-slate-400">ÖKC fişi {sale.fiscalDocument.receiptNo}</span>
+                      )}
+                    </td>
                     <td className="p-4 text-slate-400">{new Date(sale.createdAt).toLocaleString('tr-TR')}</td>
                     <td className="p-4">{sale.register?.name || 'KASA-01'}</td>
                     <td className="p-4">{sale.user?.name}</td>
@@ -208,13 +215,15 @@ export default function SalesHistoryPage() {
                       >
                         <Eye className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => handleReprintReceipt(sale.id)}
-                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 transition-colors"
-                        title="Fiş Tekrar Bas"
-                      >
-                        <Printer className="w-4 h-4" />
-                      </button>
+                      {!sale.fiscalDocument && sale.status !== 'AWAITING_FISCAL' && (
+                        <button
+                          onClick={() => handleReprintReceipt(sale.id)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 transition-colors"
+                          title="Fiş Tekrar Bas"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -333,12 +342,18 @@ export default function SalesHistoryPage() {
 
             {/* Action Footer */}
             <div className="pt-4 flex gap-3 border-t border-slate-800">
-              <button
-                onClick={() => setShowReceiptPreviewModal(true)}
-                className="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs flex items-center justify-center gap-2"
-              >
-                <Printer className="w-4 h-4" /> Satış Bilgi Fişi Önizle & Yazdır (80mm)
-              </button>
+              {selectedSale.fiscalDocument ? (
+                <p className="text-xs text-slate-300">Mali fiş yazar kasadan kesildi: <strong>{selectedSale.fiscalDocument.receiptNo}</strong></p>
+              ) : selectedSale.status === 'AWAITING_FISCAL' ? (
+                <p className="text-xs text-amber-300">Fiş henüz kesilmedi. Yazar Kasa ekranından sonuçlandırın.</p>
+              ) : (
+                <button
+                  onClick={() => setShowReceiptPreviewModal(true)}
+                  className="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs flex items-center justify-center gap-2"
+                >
+                  <Printer className="w-4 h-4" /> Satış Bilgi Fişi Önizle & Yazdır (80mm)
+                </button>
+              )}
             </div>
           </div>
         </div>

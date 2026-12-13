@@ -6,6 +6,7 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { reversePointsInTx } from '@/lib/services/loyalty-service';
 import { MovementType, SaleStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
+import { queueCardRefund } from '@/lib/services/fiscal-service';
 
 export interface SalesReturnItemInput {
   saleItemId: string;
@@ -57,6 +58,10 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
 
     if (sale.status === SaleStatus.CANCELLED || sale.status === SaleStatus.RETURNED) {
       throw new AppError('Bu satış zaten tamamen iptal veya iade edilmiş.');
+    }
+
+    if (sale.status !== SaleStatus.COMPLETED && sale.status !== SaleStatus.PARTIALLY_RETURNED) {
+      throw new AppError('Yalnız tamamlanmış satış iade alınabilir.');
     }
 
     // 3. Find default location & quarantine location
@@ -226,6 +231,9 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         },
       });
     }
+
+    // The drawer gives back its share of the refund above; the card gets only the rest.
+    await queueCardRefund(tx, auth, sale.id, salesReturn.id, totalRefundAmount - cashRefund);
 
     // 9. Audit Log
     await createAuditLog(

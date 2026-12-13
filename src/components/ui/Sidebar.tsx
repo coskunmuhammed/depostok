@@ -33,7 +33,8 @@ import {
   FileText,
   Contact,
   Tag,
-  Gift
+  Gift,
+  Printer
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { PermissionGuard } from './PermissionGuard';
@@ -63,6 +64,7 @@ export function Sidebar({
     { label: 'Genel Bakış', href: '/', icon: LayoutDashboard, permission: undefined },
     { label: 'Kasa (POS Terminali)', href: '/pos', icon: Store, isHighlight: true, permission: 'RETAIL_POS_ACCESS' },
     { label: 'Kasa Paneli', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
+    { label: 'Yazar Kasa', href: '/fiscal', icon: Printer, permission: 'RETAIL_REGISTER_VIEW' },
     { label: 'Satış Geçmişi', href: '/sales', icon: Receipt, permission: 'RETAIL_SALE_VIEW' },
     { label: 'Gün Sonu Raporu', href: '/pos/z-report', icon: FileText, permission: 'RETAIL_CLOSE_REPORT_VIEW' },
     { label: 'Müşteriler', href: '/customers', icon: Contact, permission: 'RETAIL_CUSTOMER_VIEW' },
