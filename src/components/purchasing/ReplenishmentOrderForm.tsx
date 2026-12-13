@@ -92,14 +92,14 @@ export function ReplenishmentOrderForm({
         </select>
       </FormField>
       <p className="text-slate-500">
-        Miktar, mağaza hedefinden ana depodaki stok düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
+        Miktar, mağaza hedefinden mağazadaki, yoldaki ve ana depodaki stok düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
       </p>
       {suggestions.map((s) => (
         <label key={s.variantId} className="flex items-center justify-between gap-3">
           <span>
             <span className="font-bold text-slate-900">{s.productName}</span> ({s.color} - {s.size})
             <span className="block text-slate-500">
-              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}
+              Mağaza {s.storeAvailableStock}, hedef {s.targetStock}, ana depo {s.warehouseAvailableStock}, yolda {s.incomingTransfers}
             </span>
           </span>
           <input
