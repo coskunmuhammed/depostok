@@ -6,7 +6,7 @@ import { prisma, runAsTenant } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { Column, readTable, TableRow } from '@/lib/import/table';
-import { fold } from '@/lib/import/product-import';
+import { fold, isScientificNumber, SCIENTIFIC_BARCODE } from '@/lib/import/product-import';
 import { buildReport, ImportReport, ImportRow } from '@/lib/import/report';
 
 type Key = 'sku' | 'size' | 'color' | 'barcode' | 'warehouse' | 'location' | 'quantity';
@@ -73,12 +73,17 @@ async function matchRows(db: Prisma.TransactionClient, tenantId: string, rows: T
     }
     const quantity = Number(quantityText);
 
-    const barcodeMatch = text('barcode') ? byBarcode.get(text('barcode')) : undefined;
+    // Saving the count sheet in a spreadsheet can turn every barcode into a number; the row still
+    // names its variant by product code, size and colour.
+    const lost = isScientificNumber(text('barcode'));
+    const barcode = lost ? '' : text('barcode');
+    const barcodeMatch = barcode ? byBarcode.get(barcode) : undefined;
     const identity = text('sku') && text('size') && text('color');
     const identityMatch = identity
       ? byIdentity.get([fold(text('sku')), fold(text('size')), fold(text('color'))].join('\u0000'))
       : undefined;
-    if (text('barcode') && !barcodeMatch) result.messages.push('Barkod bulunamadı.');
+    if (lost && !identityMatch) result.messages.push(SCIENTIFIC_BARCODE);
+    else if (barcode && !barcodeMatch) result.messages.push('Barkod bulunamadı.');
     else if (identity && !identityMatch) result.messages.push('Bu ürün kodu, beden ve renk bulunamadı.');
     else if (barcodeMatch && identityMatch && barcodeMatch.id !== identityMatch.id) {
       result.messages.push('Barkod ile ürün kodu, beden ve renk farklı ürünleri gösteriyor.');

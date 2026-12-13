@@ -1,10 +1,11 @@
-// Company, branch, warehouse and register definitions: what the seed script used to be the only source of.
+// Company, branch, warehouse and register definitions.
 import { z } from 'zod';
 import { WarehouseType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { fold } from '@/lib/import/product-import';
 
 const name = z.string({ required_error: 'Ad zorunludur.' }).trim().min(2, 'Ad en az 2 karakter olmalıdır.').max(120);
 // Codes are matched against imported files, so they are stored in one casing.
@@ -99,7 +100,9 @@ export async function updateBranch(auth: AuthContext, id: string, body: unknown)
 export async function createWarehouseDefinition(auth: AuthContext, body: unknown) {
   const data = warehouseSchema.parse(body);
   await assertBranch(auth, data.branchId);
-  if (await prisma.warehouse.findFirst({ where: { tenantId: auth.tenantId, code: data.code } })) {
+  // An imported file finds a warehouse by its folded code, so two codes must not fold to one.
+  const codes = await prisma.warehouse.findMany({ where: { tenantId: auth.tenantId }, select: { code: true } });
+  if (codes.some((w) => fold(w.code) === fold(data.code))) {
     throw new AppError(`'${data.code}' kodlu depo zaten mevcut.`, 409);
   }
   const warehouse = await prisma.warehouse.create({ data: { ...data, tenantId: auth.tenantId } });

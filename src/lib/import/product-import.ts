@@ -24,8 +24,16 @@ export const PRODUCT_COLUMNS: Column<Key>[] = [
   { key: 'vat', title: 'KDV %' },
 ];
 
-/** Case-insensitive identity in Turkish: "SİYAH", "Siyah" and "siyah" are one colour. */
-export const fold = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR');
+/**
+ * Case-insensitive identity in Turkish. All of i, İ, ı and I count as one letter: ERP exports and
+ * English keyboards write "SIYAH" for "Siyah".
+ */
+export const fold = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I');
+
+export const SCIENTIFIC_BARCODE = 'Barkod bilimsel sayıya dönüşmüş. Sütunu "Metin" yapıp barkodu yeniden yazın.';
+
+/** What a spreadsheet leaves of a long barcode it took for a number, such as "8,69E+12". */
+export const isScientificNumber = (value: string) => /^\d+([.,]\d+)?E\+\d+$/i.test(value);
 
 const variantKey = (size: string, color: string) => `${fold(size)}\u0000${fold(color)}`;
 
@@ -76,8 +84,8 @@ function parseRow({ line, values }: TableRow<Key>): ParsedRow {
   }
 
   const barcode = text(values.barcode);
-  if (/^\d+([.,]\d+)?E\+\d+$/i.test(barcode)) {
-    messages.push('Barkod bilimsel sayıya dönüşmüş. Sütunu "Metin" yapıp barkodu yeniden yazın.');
+  if (isScientificNumber(barcode)) {
+    messages.push(SCIENTIFIC_BARCODE);
   } else if (barcode && !/^[A-Za-z0-9._-]{3,48}$/.test(barcode)) {
     messages.push('Barkod 3-48 harf, rakam, nokta veya tire olmalı.');
   } else if (/^\d{13}$/.test(barcode) && !validateBarcodeFormat(barcode, BarcodeType.EAN13).isValid) {
@@ -348,7 +356,7 @@ async function planAndApply(db: Prisma.TransactionClient, auth: AuthContext, row
           generateFor.push(id);
         }
         row.result.status = 'create';
-        row.result.messages.push(row.barcode ? 'Yeni çeşit' : 'Yeni çeşit, barkod otomatik verilecek');
+        row.result.messages.push(row.barcode ? 'Yeni çeşit' : 'Yeni çeşit, barkod otomatik verilecek', ...productChanges);
         continue;
       }
 

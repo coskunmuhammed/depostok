@@ -82,12 +82,12 @@ Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bi
 
 - Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
 - API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
-- Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır ve `npm run db:seed` ile veritabanına işlenir. Güncellemeden sonra seed'i çalıştırın.
+- Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır. `npm run db:seed` bunları yalnızca seed ile kurulan örnek mağazaya (`DIDIM-001`) işler; o kurulumda güncellemeden sonra seed'i çalıştırın. `/setup` ile kurulan mağazada seed çalıştırmayın: örnek mağazayı, `admin@didimkiyi.com` hesabını ve örnek ürün ile rafları gerçek veritabanına ekler. Bu mağazanın rolleri kurulum anındaki izinlerle kalır; sonraki sürümlerde eklenen izinleri rollerine işleyen bir komut henüz yoktur.
 - POS test laboratuvarının veri yükleme ve sıfırlama uçları canlı ortamda (`NODE_ENV=production`) kapalıdır.
 
 ### Mevcut kurulumu güncelleme
 
-`.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npm run db:seed` çalıştırın.
+`.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın. Yalnızca seed ile kurulan örnek mağazada ardından `npm run db:seed` çalıştırın; `/setup` ile kurulan mağazada çalıştırmayın.
 
 ## Yönetici onayı
 
@@ -126,7 +126,7 @@ Betik önce veritabanının `prisma/schema.prisma` ile birebir aynı olduğunu d
 | `npm run build` | Prisma client üretir ve uygulamayı derler |
 | `npm test` | Vitest birim ve entegrasyon testleri (veritabanı gerekir) |
 | `npm run test:e2e` | Playwright uçtan uca testleri (uygulama ve veritabanı gerekir) |
-| `npm run db:seed` | Başlangıç verisini yeniden yükler |
+| `npm run db:seed` | Örnek mağaza verisini yeniden yükler; `/setup` ile kurulan mağazada çalıştırmayın |
 
 Testler `DATABASE_URL` ve `RUNTIME_DATABASE_URL` değerlerini `.env` dosyasından okur. Testler tek bir veritabanını paylaştığı için sırayla çalışır.
 

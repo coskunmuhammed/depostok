@@ -1,7 +1,9 @@
 // Reads an uploaded CSV or XLSX into named columns. Rows keep their spreadsheet line number so
 // an error can be found in the file the person is editing.
 import { unzipSync } from 'fflate';
-import { readSheet } from 'read-excel-file/node';
+// Not 'read-excel-file/node': that one inflates each entry to its real size, while this one stops at
+// the size the zip directory declares, which is what MAX_UNPACKED_BYTES adds up.
+import { readSheet } from 'read-excel-file/universal-single-thread';
 import { AppError } from '@/lib/errors/app-error';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;

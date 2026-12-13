@@ -156,6 +156,24 @@ describe('product import', () => {
     expect(variants.map((v) => Number(v.salePrice ?? v.product.salePrice))).toEqual([1250, 1000]);
   });
 
+  it('takes "SIYAH" from an export for the "Siyah" already on file', async () => {
+    const row = (color: string, brand: string) => [HEADER, `PL-400;Polo;${brand};;S;${color};;10;20;`].join('\n');
+    await upload(productImport, row('Siyah', 'Delik'), 'apply');
+    const before = await counts();
+    const { body } = await upload(productImport, row('SIYAH', 'DELIK'), 'apply');
+    expect(body.data.counts).toMatchObject({ create: 0, unchanged: 1 });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('shows a product change on a row that only adds a variant', async () => {
+    const file = [HEADER, 'PL-400;Polo Yaka;Delik;;M;Siyah;;10;20;'].join('\n');
+    const { body } = await upload(productImport, file, 'preview');
+    expect(body.data.rows[0]).toMatchObject({
+      status: 'create',
+      messages: ['Yeni çeşit, barkod otomatik verilecek', 'Ürün adı: Polo → Polo Yaka'],
+    });
+  });
+
   it('refuses a barcode that belongs to another variant', async () => {
     const file = [HEADER, 'AT-300;Atlet;;;S;Beyaz;8690000000012;10;20;'].join('\n');
     const { body } = await upload(productImport, file, 'apply');
@@ -173,6 +191,19 @@ describe('product import', () => {
     expect((await upload(productImport, encoded, 'apply')).body.data.counts).toMatchObject({ create: 1 });
     const sock = await owner.product.findFirstOrThrow({ where: { tenantId: store.tenantId, mainSku: 'ÇR-1' } });
     expect(sock.name).toBe('Çorap');
+  });
+
+  it('unpacks no more of a workbook than the size the 50 MB limit counted', async () => {
+    const bytes = Buffer.from(buildXlsx([HEADER.split(';'), ['ZP-1', 'Zip', '', '', 'STD', 'Gri', '', '1', '2', '']]));
+    // A crafted file declares a tiny sheet in the zip directory and unpacks to far more.
+    let patched = 0;
+    for (let at = 0; (at = bytes.indexOf('PK\u0001\u0002', at)) >= 0; at += 46) {
+      const name = bytes.toString('utf8', at + 46, at + 46 + bytes.readUInt16LE(at + 28));
+      if (name === 'xl/worksheets/sheet1.xml') patched = bytes.writeUInt32LE(100, at + 24);
+    }
+    expect(patched).toBeGreaterThan(0);
+    const { status } = await upload(productImport, bytes, 'preview');
+    expect(status).toBe(400);
   });
 
   it('is refused to a cashier', async () => {
@@ -196,6 +227,20 @@ describe('opening stock import', () => {
     for (const { body } of again) expect(body.data.counts).toMatchObject({ create: 0, unchanged: 2 });
     expect(await onShelf()).toEqual([7, 3]);
     expect((await counts()).movements).toBe(1);
+  });
+
+  it('reads a count sheet a spreadsheet has saved: numbers for barcodes, "i" for a code typed "I"', async () => {
+    const warehouse = await owner.warehouse.findFirstOrThrow({ where: { tenantId: store.tenantId } });
+    await owner.location.create({
+      data: {
+        tenantId: store.tenantId, warehouseId: warehouse.id, zone: 'I', aisle: '01', rack: '01', shelf: '01',
+        code: 'I-01-01-01', barcode: `IMP-LOC-I-${run}`,
+      },
+    });
+    const file = sheet('KG-100;M;Beyaz;2,9E+12;MGZ;i-01-01-01;4', ';;;8,69E+12;MGZ;İ-01-01-01;4');
+    const { body } = await upload(stockImport, file, 'preview');
+    expect(body.data.rows[0]).toMatchObject({ status: 'create', messages: ['4 adet girilecek.'] });
+    expect(body.data.rows[1].messages).toEqual(['Barkod bilimsel sayıya dönüşmüş. Sütunu "Metin" yapıp barkodu yeniden yazın.']);
   });
 
   it('refuses another quantity for an entered shelf and an unknown row, writing nothing', async () => {

@@ -117,13 +117,17 @@ describe('the store defines itself through the app', () => {
 
     const duplicate = await call(routes.branches.POST, { companyId: company.id, name: 'İkinci', code: 'MERKEZ' }, admin);
     expect(duplicate.status).toBe(409);
+    // A count sheet matches codes with i, İ and I as one letter.
+    await created(routes.warehouses.POST, { branchId: branch.id, name: 'İade', code: 'İADE' });
+    const twin = await call(routes.warehouses.POST, { branchId: branch.id, name: 'İade 2', code: 'IADE' }, admin);
+    expect(twin.status).toBe(409);
     const mismatched = await call(routes.registers.POST, {
       branchId: branch.id, warehouseId: warehouse.id, defaultLocationId: second.id, code: 'KASA-02', name: 'Kasa 2',
     }, admin);
     expect(mismatched.body.error).toBe('Şube, depo ve raf birbiriyle uyuşmuyor.');
 
     const data = (await call(routes.organization.GET, undefined, admin)).body.data;
-    expect([data.companies.length, data.branches.length, data.warehouses.length, data.registers.length]).toEqual([1, 1, 2, 1]);
+    expect([data.companies.length, data.branches.length, data.warehouses.length, data.registers.length]).toEqual([1, 1, 3, 1]);
   });
 
   it('refuses a parent from another store', async () => {
