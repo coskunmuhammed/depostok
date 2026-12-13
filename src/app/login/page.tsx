@@ -77,7 +77,7 @@ export default function LoginPage() {
         <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
           <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-sky-400 bg-sky-950/60 px-3 py-1.5 rounded-lg border border-sky-800/50 w-fit">
             <Shield className="w-3.5 h-3.5" />
-            <span>Güvenli Multi-Tenant Giriş</span>
+            <span>Güvenli Çok Mağazalı Giriş</span>
           </div>
 
           {error && (
@@ -155,7 +155,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center justify-center space-y-2 pt-2">
           <PoweredByAvenqButton />
           <p className="text-center text-xs text-slate-600">
-            Didim Kıyı Export © 2026 — Production Grade Multi-Tenant System
+            Didim Kıyı Export © 2026 — Çok mağazalı depo ve stok yönetim sistemi
           </p>
         </div>
       </div>

@@ -68,7 +68,7 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
       sourceWarehouseId: originalMovement.targetWarehouseId || undefined,
       targetWarehouseId: originalMovement.sourceWarehouseId || undefined,
       documentNo: `REV-${originalMovement.movementNumber}`,
-      notes: `IPTAL / REVERSAL NEDENI: ${input.reason}`,
+      notes: `İPTAL (TERS KAYIT) NEDENİ: ${input.reason}`,
       idempotencyKey,
       referenceType: 'StockMovement',
       referenceId: originalMovement.id,

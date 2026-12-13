@@ -141,8 +141,8 @@ export default function PurchaseOrdersPage() {
   return (
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
-        title="Satın Alma Siparişleri (PO)"
-        subtitle="Tedarikçi sipariş süreçleri, stepper wizard ile sipariş açma ve onay yönetimi."
+        title="Satın Alma Siparişleri"
+        subtitle="Tedarikçi sipariş süreçleri, adım adım sihirbazla sipariş açma ve onay yönetimi."
         breadcrumbs={[{ label: 'Satın Alma' }]}
         actions={
           <button

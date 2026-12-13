@@ -20,7 +20,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | 13 Aralık 2026 | Değişiklikler `development` dalına birleştirilir; doğrudan ana dala birleştirilmez. | Geliştirme için ayrı bir dal istendi. | Uygulandı |
 | 13 Aralık 2026 | Kritik güvenlik, yetki ve satır düzeyi güvenlik ile ÖKC bağlantısı işleri ayrıca bağımsız incelemeden geçer. | Bu parçalarda hatanın bedeli yüksek. | Kod işi yok |
 | 13 Aralık 2026 | Her karar tarih ve gerekçesiyle proje belgelerine yazılır. | Elde düzgün bir dokümantasyon olsun. | Uygulandı (bu belge) |
-| 13 Aralık 2026 | Panel Türkçedir; kullanıcıya görünen durum ve kod adları da Türkçe olmalıdır. Veritabanındaki ve API'deki değerler değişmez. | Türkçe bir panel yapılıyor. | Sürüyor (durum, ödeme, rol ve işlem adları Türkçe gösteriliyor; "Audit Log" ve "Export CSV" gibi bazı başlıklar hâlâ İngilizce) |
+| 13 Aralık 2026 | Panel Türkçedir; kullanıcıya görünen durum ve kod adları da Türkçe olmalıdır. Veritabanındaki ve API'deki değerler değişmez. | Türkçe bir panel yapılıyor. | Uygulandı (ekran başlıkları, düğmeler, etiketler, durum ve kod adları Türkçe; marka adları, "Outlet" ve "Transit" depo türleri, SKU ve CSV gibi kısaltmalar olduğu gibi kalır; sunucunun bazı hata mesajlarında İngilizce sözcük ve yetki kodları hâlâ görünür) |
 
 ## Depo geçmişi ve güvenlik
 

@@ -20,7 +20,7 @@ interface Line {
 }
 
 const STEPS: StepItem[] = [
-  { id: 1, title: 'PO Seç' },
+  { id: 1, title: 'Sipariş Seç' },
   { id: 2, title: 'İrsaliye Bilgisi' },
   { id: 3, title: 'Barkod Okut' },
   { id: 4, title: 'Kabul Ayrımı' },
@@ -186,9 +186,9 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
       <FormError message={error} />
 
       {step === 1 && (
-        <FormSection title="1. İlgili Satın Alma Siparişi (PO)">
-          <FormField label="Satın Alma Siparişi (PO)" required className="sm:col-span-2">
-            <select aria-label="Satın Alma Siparişi (PO)" value={orderId} onChange={(e) => selectOrder(e.target.value)} className={fieldClass}>
+        <FormSection title="1. İlgili Satın Alma Siparişi">
+          <FormField label="Satın Alma Siparişi" required className="sm:col-span-2">
+            <select aria-label="Satın Alma Siparişi" value={orderId} onChange={(e) => selectOrder(e.target.value)} className={fieldClass}>
               <option value="">-- Sipariş seçiniz --</option>
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>{o.orderNumber} — {o.supplier.company}</option>
@@ -279,7 +279,7 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
         <div className="p-4 bg-slate-50 border rounded-xl space-y-2 text-xs">
           <h4 className="font-bold text-sm text-slate-900 border-b pb-2">Mal Kabul İrsaliye Özeti</h4>
           <div><strong>İrsaliye No:</strong> {deliveryNote || 'Girilmedi'}</div>
-          <div><strong>Satın Alma PO:</strong> {order?.orderNumber ?? 'Seçilmedi'}</div>
+          <div><strong>Satın Alma Siparişi:</strong> {order?.orderNumber ?? 'Seçilmedi'}</div>
           <div><strong>Sağlam Kabul:</strong> {sum('accepted')} Adet</div>
           <div><strong>Hasarlı (Karantina):</strong> {sum('damaged')} Adet</div>
           <div><strong>Reddedilen:</strong> {sum('rejected')} Adet</div>

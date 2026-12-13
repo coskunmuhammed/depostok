@@ -276,44 +276,54 @@ test('products: the audit tab names recorded actions in Turkish', async ({ page,
   await page.goto('/products');
   await search(page, stock.name);
   await page.getByRole('row', { name: new RegExp(stock.name) }).getByRole('button', { name: 'Detay' }).click();
-  await page.getByRole('button', { name: 'Audit Log' }).click();
+  await page.getByRole('button', { name: 'Denetim Kayıtları' }).click();
   await expect(page.getByText('Ürün Oluşturuldu')).toBeVisible();
   await expect(page.getByText('PRODUCT_CREATE')).toHaveCount(0);
 });
 
-// Intent: the panel is in Turkish, so the sales list names how a sale was paid in Turkish.
-test('sales: the list names the payment types of a sale in Turkish', async ({ page, request }) => {
+/** A completed sale on KASA-01 of one item from makeStock, which prices it at 500, paid as `payments` says. */
+async function makeSale(request: APIRequestContext, name: string, payments: { paymentType: string; amount: number }[]) {
   const body = async (response: Awaited<ReturnType<APIRequestContext['get']>>) => {
     const json: any = await response.json();
     expect(json.success, JSON.stringify(json)).toBe(true);
     return json.data;
   };
   const register = (await body(await request.get('/api/v1/registers'))).find((r: any) => r.code === 'KASA-01');
-  const stock = await makeStock(request, 'SATIS', register.defaultLocationId, 1);
+  const stock = await makeStock(request, name, register.defaultLocationId, 1);
   const session =
     (await (await request.get(`/api/v1/registers/${register.id}/sessions/active`)).json()).data ??
     (await body(await request.post(`/api/v1/registers/${register.id}/open`, { data: { openingCash: 500 } })));
-  const sale = await body(
+  return body(
     await request.post('/api/v1/sales/complete', {
-      headers: { 'x-idempotency-key': `E2E-SALE-${run}` },
-      data: {
-        registerId: register.id,
-        registerSessionId: session.id,
-        items: [{ variantId: stock.variant.id, quantity: 1 }],
-        // makeStock prices the product at 500.
-        payments: [
-          { paymentType: 'CREDIT_CARD', amount: 200 },
-          { paymentType: 'CASH', amount: 300 },
-        ],
-      },
+      headers: { 'x-idempotency-key': `E2E-${name}-${run}` },
+      data: { registerId: register.id, registerSessionId: session.id, items: [{ variantId: stock.variant.id, quantity: 1 }], payments },
     })
   );
+}
+
+// Intent: the panel is in Turkish, so the sales list names how a sale was paid in Turkish.
+test('sales: the list names the payment types of a sale in Turkish', async ({ page, request }) => {
+  const sale = await makeSale(request, 'SATIS', [
+    { paymentType: 'CREDIT_CARD', amount: 200 },
+    { paymentType: 'CASH', amount: 300 },
+  ]);
 
   await page.goto('/sales');
   const row = page.getByRole('row').filter({ hasText: sale.saleNumber });
   await expect(row).toContainText('Kredi Kartı');
   await expect(row).not.toContainText('CREDIT_CARD');
   await expect(row).not.toContainText('CASH');
+});
+
+// Intent: the panel is in Turkish, so the sale detail lists its audit trail under a Turkish heading, not "Audit Log".
+test('sales: the sale detail shows its audit trail under a Turkish heading', async ({ page, request }) => {
+  const sale = await makeSale(request, 'DETAY', [{ paymentType: 'CASH', amount: 500 }]);
+
+  await page.goto('/sales');
+  await page.getByRole('row').filter({ hasText: sale.saleNumber }).getByTitle('Detay Görüntüle').click();
+  await expect(page.getByText('Satış Detayları ve Denetim Kayıtları')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Denetim Kayıtları', exact: true })).toBeVisible();
+  await expect(page.getByText(/Audit Log/i)).toHaveCount(0);
 });
 
 test('an empty tenant sees empty states and its own name, not another tenant or sample rows', async ({ browser, baseURL }) => {

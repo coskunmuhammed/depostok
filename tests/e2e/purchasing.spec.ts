@@ -135,7 +135,7 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
 
   await page.goto('/goods-receipts');
   await page.getByRole('button', { name: 'Yeni Mal Kabul Başlat' }).click();
-  await page.getByLabel('Satın Alma Siparişi (PO)').selectOption(order.id);
+  await page.getByLabel('Satın Alma Siparişi', { exact: true }).selectOption(order.id);
   await next(page, 1);
   const deliveryNote = `IRS-${unique()}`;
   await page.getByLabel('Tedarikçi İrsaliye Numarası').fill(deliveryNote);

@@ -233,7 +233,7 @@ export async function createDraftTransferFromReplenishment(
         sourceWarehouseId: input.sourceWarehouseId,
         targetWarehouseId: input.targetWarehouseId,
         createdById: auth.userId,
-        notes: input.notes || 'Otomatik Mağaza Replenishment Önerisinden Oluşturulan Taslak Transfer',
+        notes: input.notes || 'Otomatik Mağaza İkmal Önerisinden Oluşturulan Taslak Transfer',
         items: {
           create: input.items.map((i) => ({
             tenantId: auth.tenantId,

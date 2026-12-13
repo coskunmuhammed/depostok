@@ -312,7 +312,7 @@ export function ReceiptPreviewModal({ isOpen, saleData, onClose, onPrint }: Rece
         <div className="p-4 bg-slate-900 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-slate-400 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Stok düşümü ve ledger kaydı tamamlandı.</span>
+            <span>Stok düşümü ve stok hareketi kaydı tamamlandı.</span>
           </div>
 
           <div className="flex gap-2 w-full sm:w-auto">

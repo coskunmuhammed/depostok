@@ -85,3 +85,47 @@ test('a role has the same Turkish name in the top bar and on the users screen', 
     await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
   }
 });
+
+// Intent: the headings, buttons and labels a review of the panel found in English read in Turkish.
+
+test('the product table offers its CSV export in Turkish and the button still downloads the list', async ({ page }) => {
+  await page.goto('/products');
+  const exportButton = page.getByRole('button', { name: 'CSV Dışa Aktar' });
+  await expect(exportButton).toBeVisible();
+  await expect(page.getByText('Export CSV')).toHaveCount(0);
+
+  // The table exports only the rows it holds, so wait for the product list to arrive.
+  await expect(page.getByRole('row').filter({ has: page.getByRole('cell') }).first()).toBeVisible();
+  const download = page.waitForEvent('download');
+  await exportButton.click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('the users screen describes role checks and sessions in Turkish', async ({ page }) => {
+  await page.goto('/users');
+  await expect(page.getByText('Rol Denetimi Etkin', { exact: true })).toBeVisible();
+  await expect(page.getByText('Oturumlar imzalı belirteçle korunur', { exact: true })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('RBAC');
+  await expect(page.locator('body')).not.toContainText('JWT Session');
+});
+
+test('a campaign card labels its priority in Turkish', async ({ page }) => {
+  const name = `Yaz İndirimi ${unique()}`;
+  await data(
+    await page.request.post('/api/v1/campaigns', {
+      data: { name, code: `YAZ${Date.now()}`, type: 'PERCENT_DISCOUNT', priority: 3, rules: {}, actions: { percent: 15 } },
+    })
+  );
+
+  await page.goto('/campaigns');
+  const card = page.locator('div').filter({ hasText: name }).filter({ hasText: 'Kampanya Tipi:' }).last();
+  await expect(card).toContainText('Öncelik:');
+  await expect(card).not.toContainText('Priority');
+});
+
+test('the audit log screen is titled and described in Turkish', async ({ page }) => {
+  await page.goto('/audit-logs');
+  await expect(page.getByRole('heading', { name: 'Sistem & Operasyon Denetim Kayıtları' })).toBeVisible();
+  await expect(page.getByText('Değiştirilemez', { exact: true })).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/Immutable|Audit Trigger|Log Akışı/);
+});

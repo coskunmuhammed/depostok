@@ -93,7 +93,7 @@ export default function PosTestLabPage() {
         fetchTestDataset();
         fetchReadiness();
       } else {
-        alert(data.error || 'Seed hatası');
+        alert(data.error || 'Test verisi oluşturma hatası');
       }
     } catch (e) {
       alert('İşlem hatası');
@@ -192,7 +192,7 @@ export default function PosTestLabPage() {
         setConcurrencyResult(data.data);
       }
     } catch (e) {
-      alert('Concurrency test hatası');
+      alert('Eşzamanlı satış testi hatası');
     } finally {
       setIsTestingConcurrency(false);
     }
@@ -294,7 +294,7 @@ export default function PosTestLabPage() {
           }`}
         >
           <Zap className="w-4 h-4 text-amber-400" />
-          Eşzamanlı Kasa (Concurrency)
+          Eşzamanlı Kasa
         </button>
 
         <button
@@ -304,7 +304,7 @@ export default function PosTestLabPage() {
           }`}
         >
           <Printer className="w-4 h-4 text-emerald-400" />
-          Fiş Önizleme Tester
+          Fiş Önizleme Testi
         </button>
 
         <button
@@ -314,7 +314,7 @@ export default function PosTestLabPage() {
           }`}
         >
           <Cpu className="w-4 h-4 text-purple-400" />
-          Fiziksel Okuyucu (Scanner)
+          Fiziksel Okuyucu
         </button>
 
         <button
@@ -324,7 +324,7 @@ export default function PosTestLabPage() {
           }`}
         >
           <Terminal className="w-4 h-4 text-rose-400" />
-          Klavye Kısayol Tester
+          Klavye Kısayol Testi
         </button>
       </div>
 
@@ -375,7 +375,7 @@ export default function PosTestLabPage() {
         <div className="space-y-6">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">POS Test Veri Seti (Dataset)</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">POS Test Veri Seti</span>
               <h3 className="text-xl font-bold text-white mt-1">
                 Kasa Test Satışları İçin Hazırlanmış Örnek Ürün Kataloğu
               </h3>
@@ -391,7 +391,7 @@ export default function PosTestLabPage() {
                 className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
-                {isSeeding ? 'Oluşturuluyor...' : 'Test Verilerini Sıfırla ve Yeniden Oluştur (Reseed)'}
+                {isSeeding ? 'Oluşturuluyor...' : 'Test Verilerini Sıfırla ve Yeniden Oluştur'}
               </button>
             </div>
           </div>
@@ -415,7 +415,7 @@ export default function PosTestLabPage() {
                   {testDataset.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="p-8 text-center text-slate-500 font-medium">
-                        Test verileri henüz oluşturulmadı. Lütfen yukarıdaki "Test Verilerini Oluştur (Reseed)" butonuna basınız.
+                        Test verileri henüz oluşturulmadı. Lütfen yukarıdaki "Test Verilerini Sıfırla ve Yeniden Oluştur" düğmesine basınız.
                       </td>
                     </tr>
                   ) : (
@@ -536,7 +536,7 @@ export default function PosTestLabPage() {
                 </div>
 
                 <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
-                  <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Kontrol Adımları Logu</span>
+                  <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Kontrol Adımları Kaydı</span>
                   <div className="space-y-1">
                     {barcodeDiagnosis.messages?.map((msg: string, idx: number) => (
                       <p key={idx} className="text-xs text-slate-300 flex items-center gap-2">
@@ -555,7 +555,7 @@ export default function PosTestLabPage() {
                     }}
                     className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl"
                   >
-                    Bu Ürünle Eşzamanlı Kasa (Concurrency) Testi Başlat
+                    Bu Ürünle Eşzamanlı Kasa Testi Başlat
                   </button>
                 )}
               </div>
@@ -574,7 +574,7 @@ export default function PosTestLabPage() {
               <Zap className="w-5 h-5 text-amber-400" /> Eşzamanlı İki Kasa Son Ürün Çakışma Testi
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Stok miktarı 1 olan bir ürün için KASA A ve KASA B aynı anda paralel satış tamamla (complete) isteği gönderir.
+              Stok miktarı 1 olan bir ürün için KASA A ve KASA B aynı anda paralel "satışı tamamla" isteği gönderir.
             </p>
           </div>
 
@@ -595,7 +595,7 @@ export default function PosTestLabPage() {
               disabled={isTestingConcurrency}
               className="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm rounded-xl transition-all cursor-pointer shadow-lg shadow-amber-600/30"
             >
-              {isTestingConcurrency ? 'Paralel İstekler Gönderiliyor...' : 'AYNI ANDA SATIŞI TAMAMLA (RUN CONCURRENCY TEST)'}
+              {isTestingConcurrency ? 'Paralel İstekler Gönderiliyor...' : 'AYNI ANDA SATIŞI TAMAMLA (EŞZAMANLI SATIŞ TESTİ)'}
             </button>
           </div>
 
@@ -619,8 +619,8 @@ export default function PosTestLabPage() {
               </div>
 
               <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 flex justify-between items-center text-xs font-bold">
-                <span>Aşırı Satış (Oversell): <span className="text-emerald-400">{concurrencyResult.isOversell ? 'EVET (HATALI)' : 'HAYIR (BAŞARILI)'}</span></span>
-                <span>Final Stok: <span className="text-amber-400">{concurrencyResult.finalStock} Adet</span></span>
+                <span>Fazla Satış: <span className="text-emerald-400">{concurrencyResult.isOversell ? 'EVET (HATALI)' : 'HAYIR (BAŞARILI)'}</span></span>
+                <span>Son Stok: <span className="text-amber-400">{concurrencyResult.finalStock} Adet</span></span>
               </div>
 
               <p className="text-xs font-bold text-emerald-400 bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20">
@@ -676,7 +676,7 @@ export default function PosTestLabPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4 max-w-2xl">
           <div className="flex justify-between items-center">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-purple-400" /> Fiziksel Barkod Okuyucu (HID) Canlı Test Paneli
+              <Cpu className="w-5 h-5 text-purple-400" /> Fiziksel Barkod Okuyucu Canlı Test Paneli
             </h3>
             <button
               onClick={() => setScannerActive(!scannerActive)}
@@ -695,7 +695,7 @@ export default function PosTestLabPage() {
           )}
 
           <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Son Okutulan 20 Barkod Logu</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Son Okutulan 20 Barkod Kaydı</span>
             <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 max-h-60 overflow-y-auto space-y-1 font-mono text-xs">
               {scannerLogs.length === 0 ? (
                 <p className="text-slate-500 text-xs italic">Henüz okutulan barkod yok.</p>
@@ -716,7 +716,7 @@ export default function PosTestLabPage() {
       {activeTab === 'SHORTCUTS' && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4 max-w-2xl">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Terminal className="w-5 h-5 text-rose-400" /> Klavye Kısayol (Shortcut) Tester
+            <Terminal className="w-5 h-5 text-rose-400" /> Klavye Kısayol Testi
           </h3>
           <p className="text-xs text-slate-400">
             Klavyenizden <strong>F2, F3, F4, F6, F7, F8, F9, F10, F12, Esc</strong> tuşlarına basarak algılama hızını doğrulayın.

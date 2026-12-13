@@ -3,6 +3,7 @@ import { AuthContext } from '@/lib/auth-context';
 import { resolveRetailPrice } from '@/lib/services/price-service';
 import { calculateRetailCart } from '@/lib/services/campaign-service';
 import { AppError } from '@/lib/errors/app-error';
+import { PRICE_SOURCE_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface DiagnosticItem {
   key: string;
@@ -53,9 +54,9 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
   try {
     const openSession = await prisma.registerSession.findFirst({ where: { tenantId: auth.tenantId, status: 'OPEN' } });
     if (openSession) {
-      checks.push({ key: 'session', label: 'Kasa Oturumu (Session)', status: 'READY', details: `Açık kasa oturumu mevcut (ID: ${openSession.id.slice(-6)}).` });
+      checks.push({ key: 'session', label: 'Kasa Oturumu', status: 'READY', details: `Açık kasa oturumu mevcut (ID: ${openSession.id.slice(-6)}).` });
     } else {
-      checks.push({ key: 'session', label: 'Kasa Oturumu (Session)', status: 'WARNING', details: 'Şu an açık kasa oturumu yok (Yeni oturum açılabilir).' });
+      checks.push({ key: 'session', label: 'Kasa Oturumu', status: 'WARNING', details: 'Şu an açık kasa oturumu yok (Yeni oturum açılabilir).' });
     }
   } catch (e: any) {
     checks.push({ key: 'session', label: 'Kasa Oturumu', status: 'NOT_READY', details: checkFailed(e) });
@@ -85,10 +86,10 @@ export async function runDeviceReadinessCheck(auth: AuthContext): Promise<Readin
   checks.push({ key: 'printer', label: 'Termal Yazıcı Sürücüsü', status: 'READY', details: '80mm / 58mm ESC/POS grafik modu destekleniyor.' });
 
   // Browser & HID Scanner check
-  checks.push({ key: 'scanner', label: 'HID Barkod Okuyucu Desteği', status: 'READY', details: 'Web Keyboard API Capture aktif.' });
+  checks.push({ key: 'scanner', label: 'HID Barkod Okuyucu Desteği', status: 'READY', details: 'Okuyucu, tarayıcıya klavye girişi olarak bağlanır.' });
 
   // Network Failure Simulation Check
-  checks.push({ key: 'network', label: 'Çevrimdışı (Offline) Dayanıklılık', status: 'READY', details: 'IndexedDB & LocalStorage sepet koruması aktif.' });
+  checks.push({ key: 'network', label: 'Çevrimdışı Dayanıklılık', status: 'READY', details: 'Sepet, bağlantı kesilirse tarayıcıda saklanır.' });
 
   const hasNotReady = checks.some((c) => c.status === 'NOT_READY');
   const overallStatus = hasNotReady ? 'BLOCKED' : 'STORE PILOT READY';
@@ -192,7 +193,7 @@ export async function diagnoseBarcode(tenantId: string, barcodeOrSku: string) {
     variantId: variant.id,
   });
 
-  messages.push(`Satış Fiyatı Çözüldü: ${resolvedPrice.resolvedPrice} ₺ (Kaynak: ${resolvedPrice.source})`);
+  messages.push(`Satış Fiyatı Çözüldü: ${resolvedPrice.resolvedPrice} ₺ (Kaynak: ${labelFor(PRICE_SOURCE_LABELS, resolvedPrice.source)})`);
 
   return {
     status: stockStatus,
@@ -302,8 +303,8 @@ export async function simulateDualRegisterConcurrency(
     durationMs,
     results,
     conclusion: !isOversell && results.some((r) => r.status === 'PASS') && results.some((r) => r.status === 'EXPECTED_FAIL')
-      ? 'CONCURRENCY SAFE — Sadece 1 Kasa Satışı Başardı, Aşırı Satış (Oversell) Engellendi!'
-      : 'FAIL — Concurrency İzolasyonu Başarısız!',
+      ? 'EŞZAMANLI SATIŞ GÜVENLİ — Yalnızca 1 kasanın satışı tamamlandı, fazla satış engellendi.'
+      : 'BAŞARISIZ — Eşzamanlı satış yalıtımı çalışmadı.',
   };
 }
 
@@ -373,8 +374,8 @@ export function generateTestReceiptPreview(width: '80mm' | '58mm', saleData: any
     centerText('KASA TEST LABORATUVARI SİMLASYONU'),
     lineSeparator,
     `Tarih: ${new Date().toLocaleString('tr-TR')}`,
-    `Test Fiş No: TEST-RECEIPT-${Date.now().toString().slice(-6)}`,
-    `Kasa: KASA-TEST-01 | Kasiyer: TEST USER`,
+    `Test Fiş No: TEST-FIS-${Date.now().toString().slice(-6)}`,
+    `Kasa: KASA-TEST-01 | Kasiyer: TEST KULLANICI`,
     doubleSeparator,
   ];
 

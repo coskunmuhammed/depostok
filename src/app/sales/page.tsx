@@ -253,7 +253,7 @@ export default function SalesHistoryPage() {
                 <h3 className="font-black text-xl text-white flex items-center gap-2">
                   <Receipt className="w-6 h-6 text-sky-400" /> {selectedSale.saleNumber}
                 </h3>
-                <p className="text-xs text-slate-400">Satış Detayları & Audit Log İzleme</p>
+                <p className="text-xs text-slate-400">Satış Detayları ve Denetim Kayıtları</p>
               </div>
               <button onClick={() => setShowDetailDrawer(false)} className="p-2 text-slate-400 hover:text-white">
                 <X className="w-6 h-6" />
@@ -270,7 +270,7 @@ export default function SalesHistoryPage() {
 
             {/* Items Table */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Satılan Ürünler (Snapshot)</h4>
+              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Satılan Ürünler (Satış Anındaki Bilgiler)</h4>
               <div className="bg-slate-950 rounded-2xl border border-slate-800 divide-y divide-slate-800 text-xs">
                 {selectedSale.items?.map((item: any) => (
                   <div key={item.id} className="p-3 flex justify-between items-center">
@@ -314,7 +314,7 @@ export default function SalesHistoryPage() {
             {/* Audit Logs */}
             {selectedSale.auditLogs && selectedSale.auditLogs.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Audit Log İzleri</h4>
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Denetim Kayıtları</h4>
                 <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2 text-[11px]">
                   {selectedSale.auditLogs.map((log: any) => (
                     <div key={log.id} className="border-b border-slate-800/50 pb-2">

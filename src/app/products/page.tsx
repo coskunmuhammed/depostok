@@ -212,7 +212,7 @@ export default function ProductsPage() {
                 { id: 'barcodes', label: 'Barkodlar', icon: Barcode },
                 { id: 'stock', label: 'Stok', icon: Layers },
                 { id: 'history', label: 'Hareket Geçmişi', icon: History },
-                { id: 'audit', label: 'Audit Log', icon: ShieldCheck },
+                { id: 'audit', label: 'Denetim Kayıtları', icon: ShieldCheck },
               ]}
               activeTab={activeTab}
               onChange={setActiveTab}

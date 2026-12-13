@@ -366,7 +366,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
                 status: MovementStatus.COMPLETED,
                 targetWarehouseId: warehouse.id,
                 createdById: cashierUser.id,
-                notes: 'TEST INITIAL STOCK - POS Test Seed Stok Girişi',
+                notes: 'TEST AÇILIŞ STOĞU - Kasa test verisi stok girişi',
                 items: {
                   create: [
                     {
@@ -417,7 +417,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
                 status: MovementStatus.COMPLETED,
                 targetWarehouseId: warehouse.id,
                 createdById: cashierUser.id,
-                notes: 'TEST INITIAL STOCK - Karantina Hasarlı Ürün Stok Girişi',
+                notes: 'TEST AÇILIŞ STOĞU - Karantina hasarlı ürün stok girişi',
                 items: {
                   create: [
                     {
@@ -565,7 +565,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
         type: 'EARN',
         points: 100,
         referenceType: 'InitialSeed',
-        notes: 'TEST INITIAL SEED - Başlangıç Puan Yüklemesi',
+        notes: 'TEST BAŞLANGIÇ VERİSİ - Başlangıç puan yüklemesi',
       },
     });
   }

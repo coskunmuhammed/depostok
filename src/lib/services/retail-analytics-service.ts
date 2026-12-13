@@ -259,7 +259,7 @@ export async function getMarkdownSuggestions(auth: AuthContext): Promise<Markdow
         sellThroughPercent: Math.round(sellThroughPercent * 10) / 10,
         daysWithoutSale,
         suggestedDiscountPercent: 20,
-        recommendationReason: 'Düşük Sell-Through (%15 altı) ve yüksek stok birikimi.',
+        recommendationReason: 'Düşük satış oranı (%15 altı) ve yüksek stok birikimi.',
       });
     }
   }

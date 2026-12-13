@@ -11,7 +11,7 @@ export function PoweredByAvenqButton({ compact = false }: { compact?: boolean })
         href="https://avenq.pro"
         target="_blank"
         rel="noopener noreferrer"
-        title="Powered by avenq.pro"
+        title="Altyapı: avenq.pro"
         className="w-8 h-8 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-sky-500/40 flex items-center justify-center text-xs font-bold text-white transition-all shadow-xs group"
       >
         <span className="w-4 h-4 rounded-md bg-gradient-to-tr from-sky-400 via-indigo-500 to-purple-500 flex items-center justify-center text-[9px] font-black text-white shadow-xs group-hover:scale-105 transition-transform">
@@ -32,7 +32,7 @@ export function PoweredByAvenqButton({ compact = false }: { compact?: boolean })
         N
       </span>
       <span className="tracking-wide">
-        powered by <strong className="text-white font-semibold tracking-normal">avenq.pro</strong>
+        altyapı: <strong className="text-white font-semibold tracking-normal">avenq.pro</strong>
       </span>
       <ArrowUpRight className="w-3 h-3 text-slate-500 group-hover:text-sky-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all flex-shrink-0" />
     </a>
@@ -55,7 +55,7 @@ export function AvenqFooter() {
             </div>
 
             <p className="text-[11px] text-slate-400 max-w-sm leading-relaxed font-sans">
-              Depo, stok, barkod ve mağaza operasyon yönetim platformu. Multi-tenant mimari ve real-time veri altyapısı.
+              Depo, stok, barkod ve mağaza operasyon yönetim platformu. Çok kiracılı mimari ve anlık veri altyapısı.
             </p>
 
             <div className="flex items-center gap-2 pt-0.5 text-[11px] font-mono text-slate-400">
@@ -111,7 +111,7 @@ export function AvenqFooter() {
                 <li><Link href="/users" className="hover:text-white transition-colors">Kullanıcılar & Rol Yetkileri</Link></li>
                 <li><Link href="/settings" className="hover:text-white transition-colors">Sistem Ayarları</Link></li>
                 <li><Link href="/notifications" className="hover:text-white hover:underline transition-colors">Sistem Bildirimleri</Link></li>
-                <li><Link href="/audit-logs" className="hover:text-white transition-colors">Denetim Günlükleri</Link></li>
+                <li><Link href="/audit-logs" className="hover:text-white transition-colors">Denetim Kayıtları</Link></li>
                 <li>
                   <a href="mailto:support@didimkiyi.com" className="hover:text-white transition-colors flex items-center gap-1">
                     E-Posta Destek <span className="text-slate-500 text-[10px]">support@didimkiyi.com</span>
@@ -131,7 +131,7 @@ export function AvenqFooter() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span>Enterprise Infrastructure by</span>
+            <span>Kurumsal altyapı:</span>
             <a href="https://avenq.pro" target="_blank" rel="noopener noreferrer" className="text-slate-300 hover:text-white font-medium flex items-center gap-0.5 hover:underline">
               avenq.pro <ArrowUpRight className="w-3 h-3 text-sky-400 inline" />
             </a>

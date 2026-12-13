@@ -19,7 +19,7 @@ export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { p
   });
 
   if (!product) {
-    return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+    return NextResponse.json({ success: false, error: 'Ürün bulunamadı.' }, { status: 404 });
   }
 
   const canViewPrices = can('PRICE_VIEW');
@@ -95,7 +95,7 @@ export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { p
 
   if (tab === 'audit') {
     if (!can('AUDIT_LOG_VIEW')) {
-      return NextResponse.json({ success: false, error: 'AUDIT_LOG_VIEW permission required' }, { status: 403 });
+      return NextResponse.json({ success: false, error: "Bu sekme için 'Denetim kayıtlarını görme' yetkisi gereklidir." }, { status: 403 });
     }
 
     const auditLogs = await prisma.auditLog.findMany({

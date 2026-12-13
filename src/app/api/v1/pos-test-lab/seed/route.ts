@@ -35,7 +35,7 @@ export const GET = apiRoute('POS_TEST_LAB_ACCESS', async (req, auth) => {
     let purpose = 'Normal Satış';
     if (v.variantSku === 'DKX-TS-BLK-M') purpose = 'Normal / Kampanyalı Satış (%20 Tişört Kampanyası)';
     else if (v.variantSku === 'DKX-JKT-BLK-M') purpose = 'Kritik Stok Test Ürünü (Stok: 2)';
-    else if (v.variantSku === 'DKX-LAST-001') purpose = 'Eşzamanlı Kasa (Concurrency) Testi (Son 1 Adet)';
+    else if (v.variantSku === 'DKX-LAST-001') purpose = 'Eşzamanlı Kasa Testi (Son 1 Adet)';
     else if (v.variantSku === 'DKX-OOS-001') purpose = 'Stoksuz Ürün Testi (Stok: 0)';
     else if (v.variantSku === 'DKX-QUA-001') purpose = 'Karantina Ürünü (Satışa Uygun Değil)';
     else if (v.variantSku === 'DKX-SOCK-001') purpose = 'Çoklu Alım Kampanyası (3 Adet 299.90 ₺)';

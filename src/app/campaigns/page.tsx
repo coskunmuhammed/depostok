@@ -171,7 +171,7 @@ export default function CampaignsPage() {
                   <span className="font-semibold text-slate-200">{labelFor(CAMPAIGN_TYPE_LABELS, c.type)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Öncelik (Priority):</span>
+                  <span>Öncelik:</span>
                   <span className="font-semibold text-amber-400">{c.priority}</span>
                 </div>
                 <div className="flex justify-between">
@@ -230,7 +230,7 @@ export default function CampaignsPage() {
             <div className="bg-slate-950 border border-indigo-500/30 rounded-xl p-4 space-y-3">
               <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Simülasyon Sonuç Raporu</h4>
               <div className="flex justify-between text-xs text-slate-300">
-                <span>Brüt Fiyat (Subtotal):</span>
+                <span>Brüt Fiyat (Ara Toplam):</span>
                 <span className="font-bold">{simResult.subtotal} ₺</span>
               </div>
               <div className="flex justify-between text-xs text-emerald-400">
