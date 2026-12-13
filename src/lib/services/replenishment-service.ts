@@ -32,10 +32,16 @@ export async function calculateReplenishmentSuggestions(
   branchId: string,
   warehouseId?: string
 ): Promise<ReplenishmentSuggestion[]> {
-  // 1. Identify store warehouse for branch
-  const storeWarehouse = await prisma.warehouse.findFirst({
-    where: { tenantId: auth.tenantId, branchId },
-  });
+  // 1. Identify store warehouse for branch.
+  // A branch can also own the main warehouse, so the STORE type has to win; otherwise
+  // main stock is read as store stock and nothing ever needs replenishing.
+  const storeWarehouse =
+    (await prisma.warehouse.findFirst({
+      where: { tenantId: auth.tenantId, branchId, type: 'STORE' },
+    })) ??
+    (await prisma.warehouse.findFirst({
+      where: { tenantId: auth.tenantId, branchId },
+    }));
 
   if (!storeWarehouse) {
     throw new Error('Şubeye bağlı mağaza deposu bulunamadı.');

@@ -7,8 +7,11 @@ import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Modal } from '@/components/ui/Modal';
+import { InvoiceWizard } from '@/components/purchasing/InvoiceWizard';
+import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { Receipt, RefreshCw, CheckCircle2, AlertTriangle, Eye } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 interface InvoiceRecordUI {
   id: string;
@@ -20,30 +23,12 @@ interface InvoiceRecordUI {
   status: string;
 }
 
-const SAMPLE_INVOICES: InvoiceRecordUI[] = [
-  {
-    id: 'inv-1',
-    supplierInvoiceNumber: 'FAT-2026-0044',
-    supplierName: 'ZARA Tekstil San. Tic. A.Ş.',
-    invoiceDate: '2026-07-27T10:00:00',
-    totalAmount: 54000.00,
-    currency: 'TRY',
-    status: 'PRICE_MISMATCH',
-  },
-  {
-    id: 'inv-2',
-    supplierInvoiceNumber: 'FAT-2026-0043',
-    supplierName: 'Mango İthalat İhracat A.Ş.',
-    invoiceDate: '2026-07-26T14:30:00',
-    totalAmount: 33600.00,
-    currency: 'TRY',
-    status: 'MATCHED',
-  },
-];
-
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState<InvoiceRecordUI[]>(SAMPLE_INVOICES);
+  const [invoices, setInvoices] = useState<InvoiceRecordUI[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [warning, setWarning] = useState('');
 
   useEffect(() => {
     fetchInvoices();
@@ -54,7 +39,8 @@ export default function InvoicesPage() {
       setLoading(true);
       const res = await fetch('/api/v1/invoices');
       const data = await res.json();
-      if (data.success && data.data && data.data.length > 0) {
+      if (data.success) {
+        setLoadError('');
         setInvoices(data.data.map((inv: any) => ({
           id: inv.id,
           supplierInvoiceNumber: inv.supplierInvoiceNumber,
@@ -64,9 +50,11 @@ export default function InvoicesPage() {
           currency: inv.currency || 'TRY',
           status: inv.status,
         })));
+      } else {
+        setLoadError(data.error || 'Faturalar yüklenemedi.');
       }
     } catch (err) {
-      console.warn('API fallback to sample invoice data');
+      setLoadError('Faturalar yüklenemedi.');
     } finally {
       setLoading(false);
     }
@@ -139,7 +127,21 @@ export default function InvoicesPage() {
         title="Fatura Eşleştirme (Three-Way Invoice Matching)"
         subtitle="Satın Alma Siparişi (PO) ↔ Mal Kabul İrsaliyesi ↔ Tedarikçi Faturası 3 yollu kalem bazlı analiz."
         breadcrumbs={[{ label: 'Faturalar' }]}
+        actions={
+          <button
+            onClick={() => {
+              setWarning('');
+              setIsWizardOpen(true);
+            }}
+            className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Yeni Fatura Kaydet</span>
+          </button>
+        }
       />
+
+      <FormError message={loadError || warning} />
 
       <Suspense fallback={<div className="p-8 text-center text-xs">Yükleniyor...</div>}>
         <DataTable
@@ -152,6 +154,16 @@ export default function InvoicesPage() {
           searchPlaceholder="Fatura no veya tedarikçi arayın..."
         />
       </Suspense>
+
+      <Modal isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} maxWidth="2xl" title="Tedarikçi Faturası Kayıt Sihirbazı">
+        <InvoiceWizard
+          onSaved={(message) => {
+            setIsWizardOpen(false);
+            setWarning(message ?? '');
+            fetchInvoices();
+          }}
+        />
+      </Modal>
     </AppShell>
   );
 }
