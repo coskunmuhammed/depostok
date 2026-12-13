@@ -47,6 +47,22 @@ Tarayıcıdan `http://localhost:3000` adresine gidin. Yönetici e-postası `admi
 
 Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldurun ve `docker compose up -d postgres`, `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npx prisma db seed` komutlarını sırayla çalıştırın.
 
+## Seed olmadan mağaza kurulumu
+
+Gerçek bir mağaza için örnek veri yüklemeden kurulum:
+
+1. `.env` dosyasını hazırlayın (`.env.example`). `SETUP_TOKEN` için en az 16 karakterlik rastgele bir değer yazın.
+2. `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın; `db seed` çalıştırmayın.
+3. Uygulamayı başlatıp `http://localhost:3000/setup` adresini açın. Mağaza adı, yönetici hesabı ve kurulum anahtarı istenir. Bu sayfa yalnızca veritabanında hiç mağaza yokken çalışır.
+4. Açılan **Kurulum sihirbazı** (`/onboarding`) sırayla firma, şube, depo, raf, kasa, kullanıcı ve yönetici PIN'i, ürünler ve açılış stoğunu tamamlatır. Tanımlar sonradan **Ayarlar** ekranından değiştirilir.
+
+## Dosyadan içe aktarma
+
+**İçe Aktarma** ekranı (`/import`) Excel (`.xlsx`) ve CSV (UTF-8 ya da Windows-1254; `;`, `,` veya sekme ayraçlı) okur. Dosya önce önizlenir; hatalı satır varsa hiçbir kayıt yazılmaz.
+
+- **Ürünler:** bir satır bir çeşittir (ürün kodu, beden, renk). Aynı dosyayı yeniden yüklemek çift kayıt açmaz; değişen ad, marka, kategori, KDV ve fiyatlar güncellenir. Boş barkoda mağaza içi bir EAN-13 verilir. Ürün oluşturma, ürün güncelleme ve fiyat güncelleme yetkileri gerekir.
+- **Açılış stoğu:** indirilen sayım listesine adetler yazılıp yüklenir. Yalnızca hareketi ve stoğu olmayan raf-ürün çiftine yazılır; sonrası sayım veya stok düzeltmeyle yapılır. Stok düzeltme yetkisi gerekir.
+
 ## Ortam değişkenleri
 
 | Değişken | Açıklama |
@@ -56,6 +72,7 @@ Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldu
 | `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı |
 | `RUNTIME_DATABASE_URL` | Uygulamanın çalışırken kullandığı bağlantı; boşsa uygulama açılmaz |
 | `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı. Yerleşik bir yedek anahtar yoktur; boşsa ya da `CHANGE_ME` ise uygulama açılmaz |
+| `SETUP_TOKEN` | Boş veritabanında `/setup` sayfasının istediği anahtar (en az 16 karakter); boşsa ilk kurulum sayfası kapalıdır |
 | `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının ilk şifresi |
 | `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
@@ -78,7 +95,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 
 - Eşiği aşan kasa farkında yöneticinin kendi e-postası ve şifresi istenir.
 - Kasiyerin indirim sınırını (%10) aşan satış, `POST /api/v1/pos/manager-override` ile alınmış bir onay kimliği (`managerApprovalId`) ister. Onay 15 dakika geçerlidir, bir kez ve onaylanan yüzdeye kadar kullanılır.
-- PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN atayan bir ekran henüz yoktur.
+- PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN, **Kullanıcılar** ekranından yalnızca yöneticilere atanır (4-8 rakam) ve iki kullanıcı aynı PIN'i alamaz.
 
 ## Veritabanı ve migration'lar
 

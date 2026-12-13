@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { getJwtSecretKey } from '@/lib/jwt-secret';
 
-const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/health'];
+const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/health', '/setup', '/api/setup'];
 // Every file in public/, by name: a rule on the shape of a path also matches dynamic API segments.
 export const STATIC_FILES = ['/manifest.json', '/favicon.ico'];
 const PASSWORD_CHANGE_PATHS = ['/change-password', '/api/auth/change-password', '/api/auth/me', '/api/auth/logout'];

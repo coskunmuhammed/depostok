@@ -29,6 +29,7 @@ if [ ! -f .env ]; then
       RUNTIME_DATABASE_URL: process.argv[2],
       JWT_SECRET: process.argv[3],
       ADMIN_SEED_PASSWORD: process.argv[4],
+      SETUP_TOKEN: process.argv[5],
     };
     text = text.split("\n").map((line) => {
       const key = line.split("=")[0];
@@ -36,7 +37,7 @@ if [ ! -f .env ]; then
       return line.replace("CHANGE_ME", map[key]);
     }).join("\n");
     fs.writeFileSync(".env", text);
-  ' "$db_password" "$app_password" "$(random_secret)" "$(random_secret)" "$(random_secret)"
+  ' "$db_password" "$app_password" "$(random_secret)" "$(random_secret)" "$(random_secret)" "$(random_secret)"
   chmod 600 .env
 else
   echo "ℹ️ .env zaten var; değerleri olduğu gibi kullanılıyor."

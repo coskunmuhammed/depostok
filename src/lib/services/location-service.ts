@@ -69,7 +69,8 @@ export async function createShelfLocation(input: CreateLocationInput) {
     }
 
     const code = `${input.zone}-${input.aisle}-${input.rack}-${input.shelf}${input.bin ? '-' + input.bin : ''}`;
-    const barcode = input.barcode || `LOC-${input.zone}${input.aisle}${input.rack}${input.shelf}`;
+    // Location barcodes are unique per tenant, and two warehouses may use the same shelf codes.
+    const barcode = input.barcode || `LOC-${warehouse.code}-${code}`;
 
     // Duplicate check in same warehouse
     const existing = await tx.location.findFirst({

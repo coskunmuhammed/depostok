@@ -19,6 +19,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
+import { PinModal } from './PinModal';
 
 interface UserItem {
   id: string;
@@ -28,6 +29,8 @@ interface UserItem {
   createdAt: string;
   roles: string[];
   warehouses: string[];
+  isManager: boolean;
+  hasPin: boolean;
 }
 
 export default function UsersPage() {
@@ -43,8 +46,10 @@ export default function UsersPage() {
     name: '',
     email: '',
     password: '',
-    roleName: 'DEPO_SORUMLUSU',
+    roleName: 'WAREHOUSE_STAFF',
   });
+
+  const [pinUser, setPinUser] = useState<UserItem | null>(null);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -92,7 +97,7 @@ export default function UsersPage() {
         name: '',
         email: '',
         password: '',
-        roleName: 'DEPO_SORUMLUSU',
+        roleName: 'WAREHOUSE_STAFF',
       });
       fetchUsers();
     } catch (err: any) {
@@ -167,6 +172,22 @@ export default function UsersPage() {
           )}
         </div>
       ),
+    },
+    {
+      key: 'pin',
+      header: 'Yönetici PIN',
+      accessor: (row: UserItem) =>
+        row.isManager && row.status === 'ACTIVE' ? (
+          <button
+            type="button"
+            onClick={() => setPinUser(row)}
+            className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer whitespace-nowrap"
+          >
+            {row.hasPin ? 'PIN Değiştir' : 'PIN Ata'}
+          </button>
+        ) : (
+          <span className="text-[11px] text-slate-400">—</span>
+        ),
     },
     {
       key: 'createdAt',
@@ -265,6 +286,8 @@ export default function UsersPage() {
         />
       </div>
 
+      {pinUser && <PinModal user={pinUser} onClose={() => setPinUser(null)} onSaved={fetchUsers} />}
+
       {/* Add User Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
@@ -333,10 +356,12 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
                   className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
                 >
-                  <option value="ADMIN">ADMIN (Tam Yetkili Yönetici)</option>
-                  <option value="DEPO_SORUMLUSU">DEPO_SORUMLUSU (Depo Operasyonları)</option>
-                  <option value="MAL_KABUL">MAL_KABUL (Mal Kabul Elemanı)</option>
-                  <option value="SAYIM_ELEMANI">SAYIM_ELEMANI (Mobil Terminal Sayım)</option>
+                  <option value="ADMIN">Yönetici (tam yetki)</option>
+                  <option value="MANAGER">Mağaza müdürü</option>
+                  <option value="CASHIER">Kasiyer</option>
+                  <option value="STORE_STAFF">Satış personeli</option>
+                  <option value="WAREHOUSE_STAFF">Depo personeli</option>
+                  <option value="COUNT_STAFF">Sayım personeli</option>
                 </select>
               </div>
 
