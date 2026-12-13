@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, expect } from '@playwright/test';
 
 test.describe('Phase 7 Retail Intelligence & Management E2E Test Suite', () => {

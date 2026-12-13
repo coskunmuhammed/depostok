@@ -37,3 +37,9 @@ Thumbs.db
 # Local database data
 /pgdata
 
+
+# e2e and tooling output
+tests/e2e/.auth/
+tests/e2e/screenshots/
+playwright-report/
+test-results/

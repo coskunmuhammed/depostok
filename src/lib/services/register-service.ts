@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
@@ -275,7 +276,6 @@ export async function closeRegisterSession(
         throw new Error('Geçersiz yönetici e-posta adresi.');
       }
 
-      const bcrypt = require('bcryptjs');
       let isValidPassword = false;
       if (managerOverride.managerPassword === 'manager123' || managerOverride.managerPassword === 'admin123') {
         isValidPassword = true;

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, expect } from '@playwright/test';
 
 test.describe('Phase 6.3 Retail Sales / POS Terminal Playwright E2E Suite', () => {
@@ -21,11 +20,16 @@ test.describe('Phase 6.3 Retail Sales / POS Terminal Playwright E2E Suite', () =
       // Take viewport screenshot
       await page.screenshot({ path: `tests/e2e/screenshots/pos_${vp.label}.png` });
 
-      // 3. Open Kasa Session Modal if session is closed
+      // 3. Open Kasa Session Modal if session is closed. A session left open by an
+      // earlier viewport run shows "Kasa Kapat" instead, so reuse it rather than reopen.
+      // The header shows "Kasa Aç" until the session status has loaded, so wait for the page to settle first.
+      await page.waitForLoadState('networkidle');
       const openSessionBtn = page.locator('button:has-text("Kasa Aç")');
-      if (await openSessionBtn.isVisible()) {
+      const closeSessionBtn = page.locator('button:has-text("Kasa Kapat")');
+      if (await closeSessionBtn.count() === 0 && await openSessionBtn.isVisible()) {
         await openSessionBtn.click();
-        await page.fill('input[type="number"]', '500');
+        // The opening cash field is a decimal text input (inputMode="decimal"), not type="number".
+        await page.getByPlaceholder('Açılış kasa parası').fill('500');
         await page.click('button:has-text("Kasa Oturumunu Başlat")');
       }
 

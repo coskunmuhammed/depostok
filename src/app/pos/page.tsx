@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import HardwareHidListener from '@/components/scanner/HardwareHidListener';
 import { ReceiptPreviewModal } from '@/components/pos/receipt-preview-modal';
@@ -807,13 +808,13 @@ export default function PosTerminalPage() {
           </button>
 
           {/* Quick Exit / Back Link */}
-          <a
+          <Link
             href="/"
             className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
             title="Yönetim Paneline Dön"
           >
             <X className="w-5 h-5" />
-          </a>
+          </Link>
         </div>
       </header>
 
