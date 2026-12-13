@@ -45,6 +45,7 @@ export async function startCountSession(input: StartCountInput) {
         warehouseId: input.warehouseId,
         createdById: input.userId,
         status: CountStatus.IN_PROGRESS,
+        isBlindCount: input.isBlindCount ?? true,
         notes: input.notes,
       },
     });
@@ -81,6 +82,44 @@ export async function startCountSession(input: StartCountInput) {
     }, tx);
 
     return session;
+  });
+}
+
+export interface RecordCountInput {
+  tenantId: string;
+  userId: string;
+  sessionId: string;
+  items: Array<{ id: string; countedQuantity: number }>;
+}
+
+export async function recordCountedQuantities(input: RecordCountInput) {
+  return withTenantTransaction(input.tenantId, async (tx) => {
+    const session = await tx.countSession.findFirst({
+      where: { id: input.sessionId, tenantId: input.tenantId, status: CountStatus.IN_PROGRESS },
+    });
+    if (!session) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Yalnızca devam eden sayıma miktar girilebilir.');
+    }
+
+    for (const entry of input.items) {
+      if (!Number.isInteger(entry.countedQuantity) || entry.countedQuantity < 0) {
+        throw new LedgerError('INSUFFICIENT_STOCK', 'Sayılan miktar 0 veya pozitif tam sayı olmalıdır.');
+      }
+      const item = await tx.countItem.findFirst({
+        where: { id: entry.id, sessionId: session.id, tenantId: input.tenantId },
+      });
+      if (!item) {
+        throw new LedgerError('CROSS_TENANT_REFERENCE', 'Sayım satırı bu oturuma ait değil.');
+      }
+      await tx.countItem.update({
+        where: { id: item.id },
+        data: {
+          countedQuantity: entry.countedQuantity,
+          difference: entry.countedQuantity - item.expectedQuantity,
+          scannedByUserId: input.userId,
+        },
+      });
+    }
   });
 }
 

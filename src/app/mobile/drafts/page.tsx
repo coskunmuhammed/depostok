@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { 
   ArrowLeft, 
@@ -17,84 +17,79 @@ import {
 } from 'lucide-react';
 import { MobileBottomNavigation } from '@/components/ui/MobileBottomNavigation';
 import { formatDate } from '@/lib/formatters';
+import { api } from '@/lib/client/api';
+import { useApi } from '@/lib/client/use-api';
 
-interface DraftItem {
+interface Draft {
   id: string;
-  type: string;
+  type: 'RECEIPT' | 'TRANSFER' | 'COUNT';
   draftNumber: string;
-  status: string;
   createdAt: string;
   notes?: string;
-  itemCount?: number;
+  items: Array<{ quantity: number }>;
 }
 
+const TYPE_LABELS = { RECEIPT: 'Mal Kabul', TRANSFER: 'Transfer', COUNT: 'Sayım' };
+
 export default function MobileDraftsPage() {
-  const [drafts, setDrafts] = useState<DraftItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const { data, error: loadError, isLoading, reload } = useApi<Draft[]>('/api/v1/mobile/drafts');
+  const warehouses = useApi<any[]>('/api/v1/warehouses');
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  // Target and source shelf per draft: receipt and transfer drafts cannot be booked without them.
+  const [shelves, setShelves] = useState<Record<string, { source?: string; target?: string }>>({});
 
-  const fetchDrafts = async () => {
-    setIsLoading(true);
-    try {
-      // Mock or fetch drafts list
-      const res = await fetch('/api/v1/mobile/drafts?id=all');
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setDrafts(data.data);
-      } else {
-        // Fallback sample local drafts if database drafts empty
-        setDrafts([
-          {
-            id: 'drf-001',
-            type: 'MAL_KABUL',
-            draftNumber: 'DRF-RECEIPT-000104',
-            status: 'LOCAL_DRAFT',
-            createdAt: new Date().toISOString(),
-            notes: 'İrsaliye #84920 mal kabulü (14 Ürün)',
-            itemCount: 14,
-          },
-          {
-            id: 'drf-002',
-            type: 'SAYIM',
-            draftNumber: 'DRF-COUNT-000089',
-            status: 'LOCAL_DRAFT',
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-            notes: 'A Bölgesi Koridor 3 Kör Sayım',
-            itemCount: 42,
-          },
-        ]);
-      }
-    } catch (err) {
-      console.error('Taslaklar yüklenirken hata:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const drafts = data || [];
+  const locations = (warehouses.data || []).flatMap((w) =>
+    w.locations.map((l: any) => ({ id: l.id, label: `${w.name} · ${l.code}` }))
+  );
 
-  useEffect(() => {
-    fetchDrafts();
-  }, []);
-
-  const handleSyncDraft = async (id: string) => {
-    setSyncingId(id);
+  const run = async (draft: Draft, action: () => Promise<unknown>, done: string) => {
+    setBusyId(draft.id);
     setMessage('');
+    setError('');
     try {
-      // Simulate sync with server
-      await new Promise((r) => setTimeout(r, 1200));
-      setDrafts((prev) => prev.filter((d) => d.id !== id));
-      setMessage('Taslak başarıyla sunucu ile eşitlendi ve veritabanına aktarıldı.');
-    } catch (err) {
-      console.error('Senkronizasyon hatası:', err);
+      await action();
+      setMessage(done);
+      reload();
+    } catch (err: any) {
+      setError(`${draft.draftNumber}: ${err.message}`);
     } finally {
-      setSyncingId(null);
+      setBusyId(null);
     }
   };
 
-  const handleDeleteDraft = (id: string) => {
-    setDrafts((prev) => prev.filter((d) => d.id !== id));
-    setMessage('Taslak yerel bellekten temizlendi.');
-  };
+  const send = (draft: Draft) =>
+    run(
+      draft,
+      () =>
+        api(`/api/v1/mobile/drafts/${draft.id}/finalize`, {
+          method: 'POST',
+          body: JSON.stringify({
+            sourceLocationId: shelves[draft.id]?.source,
+            targetLocationId: shelves[draft.id]?.target,
+          }),
+        }),
+      draft.type === 'COUNT'
+        ? 'Sayım taslağı sunucuya kaydedildi. Stok miktarı değişmedi; stok için Sayım ekranından oturum açın.'
+        : 'Taslak sunucuya gönderildi ve stok hareketi oluşturuldu.'
+    );
+
+  const remove = (draft: Draft) =>
+    run(draft, () => api(`/api/v1/mobile/drafts?id=${draft.id}`, { method: 'DELETE' }), 'Taslak silindi.');
+
+  const shelfSelect = (draft: Draft, side: 'source' | 'target', label: string) => (
+    <select
+      aria-label={label}
+      value={shelves[draft.id]?.[side] || ''}
+      onChange={(e) => setShelves({ ...shelves, [draft.id]: { ...shelves[draft.id], [side]: e.target.value || undefined } })}
+      className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-200"
+    >
+      <option value="">{label}</option>
+      {locations.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+    </select>
+  );
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 p-4 pb-24 max-w-lg mx-auto font-sans select-none">
@@ -107,7 +102,7 @@ export default function MobileDraftsPage() {
           <FileEdit className="w-5 h-5 text-purple-400" />
           <h1 className="text-sm font-black tracking-wider text-white uppercase">BEKLEYEN TASLAKLAR</h1>
         </div>
-        <button onClick={fetchDrafts} className="p-2 text-slate-400 hover:text-white" title="Yenile">
+        <button type="button" onClick={reload} className="p-2 text-slate-400 hover:text-white" title="Yenile">
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -119,12 +114,21 @@ export default function MobileDraftsPage() {
         </div>
       )}
 
+      {(error || loadError) && (
+        <div role="alert" className="p-3.5 bg-rose-950/80 border border-rose-800 rounded-xl text-rose-300 text-xs font-semibold flex items-center gap-2 mb-4">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+          <span>{error || loadError}</span>
+        </div>
+      )}
+
       {/* List of Drafts */}
-      {drafts.length === 0 ? (
+      {!data ? (
+        <div className="p-8 text-center text-xs text-slate-500">{loadError ? '' : 'Yükleniyor...'}</div>
+      ) : drafts.length === 0 ? (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
           <FileCheck className="w-10 h-10 text-slate-600 mx-auto" />
-          <h2 className="text-xs font-bold text-slate-400">Bekleyen Çevrimdışı Taslak Yok</h2>
-          <p className="text-[11px] text-slate-500">Tüm mobil okutma ve operasyonlar sunucu ile eşzamanlı senkronize edildi.</p>
+          <h2 className="text-xs font-bold text-slate-400">Bekleyen Taslak Yok</h2>
+          <p className="text-[11px] text-slate-500">Gönderilmeyi bekleyen mobil okutma bulunmuyor.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -136,7 +140,7 @@ export default function MobileDraftsPage() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                 <div>
                   <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-400 border border-purple-800 uppercase">
-                    {draft.type}
+                    {TYPE_LABELS[draft.type]}
                   </span>
                   <h2 className="text-xs font-bold text-white font-mono mt-1">{draft.draftNumber}</h2>
                 </div>
@@ -149,25 +153,31 @@ export default function MobileDraftsPage() {
                 <p className="text-xs text-slate-300 leading-snug">{draft.notes}</p>
               )}
 
+              {draft.type === 'TRANSFER' && shelfSelect(draft, 'source', 'Kaynak raf seçin')}
+              {draft.type !== 'COUNT' && shelfSelect(draft, 'target', 'Hedef raf seçin')}
+
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1">
-                  <Layers className="w-3.5 h-3.5 text-indigo-400" /> {draft.itemCount || 0} Okutulmuş Kalem
+                  <Layers className="w-3.5 h-3.5 text-indigo-400" /> {draft.items.reduce((sum, i) => sum + i.quantity, 0)} Adet Okutma
                 </span>
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleDeleteDraft(draft.id)}
+                    type="button"
+                    onClick={() => remove(draft)}
+                    disabled={busyId === draft.id}
                     className="p-2 text-rose-400 hover:bg-rose-950/60 rounded-xl border border-rose-900/50 transition-colors"
                     title="Sil"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => handleSyncDraft(draft.id)}
-                    disabled={syncingId === draft.id}
+                    type="button"
+                    onClick={() => send(draft)}
+                    disabled={busyId === draft.id}
                     className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
-                    {syncingId === draft.id ? (
+                    {busyId === draft.id ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Send className="w-3.5 h-3.5" />

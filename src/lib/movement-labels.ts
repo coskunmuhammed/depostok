@@ -1,0 +1,43 @@
+export const MOVEMENT_LABELS: Record<string, string> = {
+  MAL_KABUL: 'Mal Kabul',
+  SATIS: 'Satış',
+  SATIS_IADE: 'Satış İadesi',
+  TEDARIKCI_IADE: 'Tedarikçi İadesi',
+  HASARLI: 'Hasarlı',
+  KAYIP: 'Kayıp',
+  FIRE: 'Fire',
+  SAYIM_DUZELTME: 'Sayım Düzeltmesi',
+  DEPO_TO_MAGAZA: 'Depodan Mağazaya',
+  MAGAZA_TO_DEPO: 'Mağazadan Depoya',
+  INTER_LOCATION_TRANSFER: 'Raf / Depo Transferi',
+  MANUAL_ADJUSTMENT: 'Manuel Düzeltme',
+  MANUAL_INCREASE: 'Manuel Artış',
+  MANUAL_DECREASE: 'Manuel Azalış',
+  DAMAGE_TO_QUARANTINE: 'Karantinaya Alma',
+  RELEASE_FROM_QUARANTINE: 'Karantinadan Çıkarma',
+  DISPOSAL: 'İmha',
+};
+
+export const TRANSFER_TYPES = ['INTER_LOCATION_TRANSFER', 'DEPO_TO_MAGAZA', 'MAGAZA_TO_DEPO'];
+
+export const STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Aktif',
+  PASSIVE: 'Pasif',
+  NORMAL: 'Normal',
+  CRITICAL: 'Kritik',
+  OUT_OF_STOCK: 'Stoksuz',
+  NEGATIVE: 'Eksi Stok',
+  QUARANTINE: 'Karantina',
+  DRAFT: 'Taslak',
+  IN_PROGRESS: 'Sayılıyor',
+  PAUSED: 'Duraklatıldı',
+  WAITING_APPROVAL: 'Onay Bekliyor',
+  PENDING_APPROVAL: 'Onay Bekliyor',
+  APPROVED: 'Onaylandı',
+  SENT: 'Gönderildi',
+  PARTIALLY_RECEIVED: 'Kısmen Alındı',
+  FULLY_RECEIVED: 'Teslim Alındı',
+  CLOSED: 'Kapatıldı',
+  COMPLETED: 'Tamamlandı',
+  CANCELLED: 'İptal',
+};

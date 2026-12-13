@@ -53,19 +53,29 @@ const movementSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const auth = await requireAuthContext(request, 'STOCK_MOVEMENT_VIEW');
+    const auth = await requireAuthContext(request, 'STOCK_VIEW');
     const searchParams = request.nextUrl.searchParams;
 
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
     const skip = (page - 1) * limit;
 
-    const type = searchParams.get('type') as any;
+    const type = searchParams.get('type');
+    const variantId = searchParams.get('variantId');
+    const locationId = searchParams.get('locationId');
     const warehouseId = searchParams.get('warehouseId');
     const documentNo = searchParams.get('documentNo');
 
     const where: any = { tenantId: auth.tenantId };
-    if (type) where.type = type;
+    if (type) where.type = { in: type.split(',') };
+    if (variantId || locationId) {
+      where.items = {
+        some: {
+          ...(variantId ? { variantId } : {}),
+          ...(locationId ? { OR: [{ sourceLocationId: locationId }, { targetLocationId: locationId }] } : {}),
+        },
+      };
+    }
     if (warehouseId) {
       where.OR = [{ sourceWarehouseId: warehouseId }, { targetWarehouseId: warehouseId }];
     }
@@ -79,6 +89,9 @@ export async function GET(request: NextRequest) {
         skip,
         take: limit,
         include: {
+          sourceWarehouse: { select: { name: true } },
+          targetWarehouse: { select: { name: true } },
+          createdBy: { select: { name: true } },
           items: {
             include: {
               variant: { include: { product: true } },

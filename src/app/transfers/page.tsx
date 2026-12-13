@@ -1,59 +1,60 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useApi, matchesSearch } from '@/lib/client/use-api';
+import { FormError } from '@/components/ui/FormError';
+import { MOVEMENT_LABELS, STATUS_LABELS, TRANSFER_TYPES } from '@/lib/movement-labels';
+import { TransferWizard } from './TransferWizard';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Modal } from '@/components/ui/Modal';
 import { Drawer } from '@/components/ui/Drawer';
-import { Stepper, StepItem, FormSection, FormField } from '@/components/ui/Tabs';
-import { BarcodeInput } from '@/components/ui/ProductAvatar';
 import { formatDate } from '@/lib/formatters';
-import { ArrowLeftRight, Plus, Eye, Truck, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, Eye } from 'lucide-react';
 
 interface TransferRecord {
   id: string;
   transferNumber: string;
+  type: string;
   sourceWarehouse: string;
   targetWarehouse: string;
   itemCount: number;
   status: string;
   createdBy: string;
-  receivedBy?: string;
   createdAt: string;
+  lines: any[];
 }
 
-const SAMPLE_TRANSFERS: TransferRecord[] = [
-  {
-    id: 'trf-1',
-    transferNumber: 'TRF-2026-0012',
-    sourceWarehouse: 'Didim Ana Depo',
-    targetWarehouse: 'Didim Mağaza',
-    itemCount: 45,
-    status: 'COMPLETED',
-    createdBy: 'Ayşe Kaya',
-    receivedBy: 'Mehmet Yılmaz',
-    createdAt: '2026-07-27T10:30:00',
-  },
-  {
-    id: 'trf-2',
-    transferNumber: 'TRF-2026-0011',
-    sourceWarehouse: 'Didim Ana Depo',
-    targetWarehouse: 'Didim Outlet',
-    itemCount: 20,
-    status: 'IN_PROGRESS',
-    createdBy: 'Ayşe Kaya',
-    createdAt: '2026-07-27T08:15:00',
-  },
-];
+function toRecord(movement: any): TransferRecord {
+  return {
+    id: movement.id,
+    transferNumber: movement.movementNumber,
+    type: movement.type,
+    sourceWarehouse: movement.sourceWarehouse?.name || '-',
+    targetWarehouse: movement.targetWarehouse?.name || '-',
+    itemCount: movement.items.reduce((sum: number, i: any) => sum + i.quantity, 0),
+    status: movement.status,
+    createdBy: movement.createdBy?.name || '-',
+    createdAt: movement.createdAt,
+    lines: movement.items,
+  };
+}
 
 export default function TransfersPage() {
-  const [transfers, setTransfers] = useState<TransferRecord[]>(SAMPLE_TRANSFERS);
+  const { data, error, isLoading, reload } = useApi<any[]>(
+    `/api/v1/stock/movements?type=${TRANSFER_TYPES.join(',')}&limit=100`
+  );
+  const [search, setSearch] = useState('');
   const [selectedTransfer, setSelectedTransfer] = useState<TransferRecord | null>(null);
-  const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState(false);
   const [isWizardOpen, setIsWizardOpen] = useState(false);
-  const [wizardStep, setWizardStep] = useState(1);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('action') === 'new') setIsWizardOpen(true);
+  }, []);
+
+  const transfers = (data || []).map(toRecord);
+  const visible = transfers.filter((t) => matchesSearch(search, t.transferNumber, t.sourceWarehouse, t.targetWarehouse));
 
   const columns: Column<TransferRecord>[] = [
     {
@@ -81,7 +82,7 @@ export default function TransfersPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      accessor: (item) => <StatusBadge status={item.status} label={STATUS_LABELS[item.status]} />,
       align: 'center',
     },
     {
@@ -100,12 +101,9 @@ export default function TransfersPage() {
       accessor: (item) => (
         <div className="flex items-center justify-end gap-1">
           <button
-            onClick={() => {
-              setSelectedTransfer(item);
-              setIsDetailDrawerOpen(true);
-            }}
+            onClick={() => setSelectedTransfer(item)}
             className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700"
-            title="Zaman Çizelgesi & Detay"
+            title="Transfer Detayı"
           >
             <Eye className="w-3.5 h-3.5" />
           </button>
@@ -115,27 +113,16 @@ export default function TransfersPage() {
     },
   ];
 
-  const steps: StepItem[] = [
-    { id: 1, title: 'Kaynak Depo' },
-    { id: 2, title: 'Hedef Depo' },
-    { id: 3, title: 'Barkod Okutma' },
-    { id: 4, title: 'Miktar Kontrolü' },
-    { id: 5, title: 'Raf Seçimi' },
-    { id: 6, title: 'Özet & Onay' },
-  ];
-
   return (
-    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+    <AppShell>
       <PageHeader
         title="Depolar & Raflar Arası Transferler"
-        subtitle="Depolar ve raflar arası stok sevkiyatı, zaman çizelgesi ve teslimat onayı."
+        subtitle="Depolar ve raflar arası stok sevkiyatı ve transfer kayıtları (son 100)."
         breadcrumbs={[{ label: 'Transferler' }]}
         actions={
           <button
-            onClick={() => {
-              setWizardStep(1);
-              setIsWizardOpen(true);
-            }}
+            type="button"
+            onClick={() => setIsWizardOpen(true)}
             className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -144,148 +131,42 @@ export default function TransfersPage() {
         }
       />
 
+      <FormError message={error} />
+
       <DataTable
         columns={columns}
-        data={transfers}
+        data={visible}
+        isLoading={isLoading && !data}
+        onSearchChange={setSearch}
         keyExtractor={(item) => item.id}
-        totalCount={transfers.length}
         exportFileName="didim-transfer-listesi"
-        searchPlaceholder="Transfer no veya depo arayın..."
+        searchPlaceholder="Transfer no veya depo arayın (Enter)"
       />
 
-      {/* Transfer Stepper Wizard Modal */}
-      <Modal
-        isOpen={isWizardOpen}
-        onClose={() => setIsWizardOpen(false)}
-        maxWidth="xl"
-        title="Transfer Oluşturma Sihirbazı"
-      >
-        <div className="space-y-4">
-          <Stepper steps={steps} currentStep={wizardStep} onStepClick={(s) => setWizardStep(s)} />
+      {isWizardOpen && <TransferWizard onClose={() => setIsWizardOpen(false)} onSaved={reload} />}
 
-          {wizardStep === 1 && (
-            <FormSection title="1. Kaynak Depo Seçimi">
-              <FormField label="Kaynak Depo" required className="sm:col-span-2">
-                <select className="w-full border rounded p-2 text-xs font-semibold">
-                  <option value="MAIN">Didim Ana Depo</option>
-                  <option value="STORE">Didim Mağaza</option>
-                </select>
-              </FormField>
-            </FormSection>
-          )}
-
-          {wizardStep === 2 && (
-            <FormSection title="2. Hedef Depo Seçimi">
-              <FormField label="Hedef Depo" required className="sm:col-span-2">
-                <select className="w-full border rounded p-2 text-xs font-semibold">
-                  <option value="STORE">Didim Mağaza</option>
-                  <option value="OUTLET">Didim Outlet</option>
-                </select>
-              </FormField>
-            </FormSection>
-          )}
-
-          {wizardStep === 3 && (
-            <FormSection title="3. Transfer Edilecek Ürünlerin Barkodunu Okutun">
-              <div className="sm:col-span-2">
-                <BarcodeInput value="" onChange={() => {}} placeholder="Barkod okutun..." />
-              </div>
-            </FormSection>
-          )}
-
-          {wizardStep === 4 && (
-            <FormSection title="4. Miktar Kontrolü">
-              <div className="sm:col-span-2 text-xs">
-                Slim Fit Polo Tişört (Siyah - M) — 15 Adet
-              </div>
-            </FormSection>
-          )}
-
-          {wizardStep === 5 && (
-            <FormSection title="5. Hedef Raf Seçimi">
-              <FormField label="Hedef Raf Kodu" required className="sm:col-span-2">
-                <input type="text" defaultValue="M-01-02-01" className="w-full border rounded p-2 text-xs font-mono font-bold" />
-              </FormField>
-            </FormSection>
-          )}
-
-          {wizardStep === 6 && (
-            <div className="p-4 bg-slate-50 border rounded-xl text-xs space-y-1">
-              <h4 className="font-bold border-b pb-1">Transfer Özeti</h4>
-              <div>Didim Ana Depo → Didim Mağaza</div>
-              <div>Toplam 1 Kalem (15 Adet)</div>
-            </div>
-          )}
-
-          <div className="flex justify-between pt-4 border-t">
-            <button
-              disabled={wizardStep === 1}
-              onClick={() => setWizardStep(wizardStep - 1)}
-              className="bg-white border text-slate-700 text-xs px-3 py-2 rounded disabled:opacity-40"
-            >
-              Geri
-            </button>
-            {wizardStep < 6 ? (
-              <button
-                onClick={() => setWizardStep(wizardStep + 1)}
-                className="bg-slate-900 text-white font-bold text-xs px-4 py-2 rounded"
-              >
-                İleri
-              </button>
-            ) : (
-              <button
-                onClick={() => {
-                  alert('Transfer başlatıldı!');
-                  setIsWizardOpen(false);
-                }}
-                className="bg-emerald-600 text-white font-bold text-xs px-4 py-2 rounded"
-              >
-                Transferi Başlat
-              </button>
-            )}
-          </div>
-        </div>
-      </Modal>
-
-      {/* Transfer Timeline Detail Drawer (Section 10 Timeline) */}
       {selectedTransfer && (
-        <Drawer
-          isOpen={isDetailDrawerOpen}
-          onClose={() => setIsDetailDrawerOpen(false)}
-          title={`Transfer Zaman Çizelgesi — ${selectedTransfer.transferNumber}`}
-        >
+        <Drawer isOpen onClose={() => setSelectedTransfer(null)} title={`Transfer Detayı — ${selectedTransfer.transferNumber}`}>
           <div className="space-y-4 text-xs">
             <div className="p-3 bg-slate-50 border rounded-lg space-y-1">
+              <div><strong>İşlem:</strong> {MOVEMENT_LABELS[selectedTransfer.type]}</div>
               <div><strong>Kaynak:</strong> {selectedTransfer.sourceWarehouse}</div>
               <div><strong>Hedef:</strong> {selectedTransfer.targetWarehouse}</div>
               <div><strong>Oluşturan:</strong> {selectedTransfer.createdBy}</div>
+              <div><strong>Tarih:</strong> {formatDate(selectedTransfer.createdAt, true)}</div>
             </div>
-
-            <div className="border-l-2 border-slate-200 ml-2 space-y-4 pl-4">
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[9px] font-bold">✓</div>
-                <div className="font-bold text-slate-900">1. Transfer Oluşturuldu</div>
-                <div className="text-[11px] text-slate-500">27.07.2026 10:30 (Ayşe Kaya)</div>
-              </div>
-
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[9px] font-bold">✓</div>
-                <div className="font-bold text-slate-900">2. Ürünler Hazırlandı & Raftan Toplandı</div>
-                <div className="text-[11px] text-slate-500">27.07.2026 10:45 (Ahmet Can)</div>
-              </div>
-
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[9px] font-bold">✓</div>
-                <div className="font-bold text-slate-900">3. Sevk Edildi (Transit)</div>
-                <div className="text-[11px] text-slate-500">27.07.2026 11:00 (Sürücü: Mehmet)</div>
-              </div>
-
-              <div className="relative">
-                <div className="absolute -left-6 top-0 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[9px] font-bold">✓</div>
-                <div className="font-bold text-slate-900">4. Hedef Depoda Teslim Alındı</div>
-                <div className="text-[11px] text-slate-500">27.07.2026 11:30 (Mehmet Yılmaz)</div>
-              </div>
-            </div>
+            <ul className="divide-y divide-slate-100">
+              {selectedTransfer.lines.map((line) => (
+                <li key={line.id} className="py-2">
+                  <div className="font-bold text-slate-900">
+                    {line.variant.product.name} ({line.variant.color} - {line.variant.size}) — {line.quantity} Adet
+                  </div>
+                  <div className="font-mono text-slate-500">
+                    {line.sourceLocation?.code} → {line.targetLocation?.code}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         </Drawer>
       )}

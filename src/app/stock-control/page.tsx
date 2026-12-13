@@ -1,6 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { api, newRequestKey } from '@/lib/client/api';
+import { useApi, matchesSearch } from '@/lib/client/use-api';
+import { FormError } from '@/components/ui/FormError';
+import { MOVEMENT_LABELS, STATUS_LABELS } from '@/lib/movement-labels';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
@@ -11,32 +15,26 @@ import { Drawer } from '@/components/ui/Drawer';
 import { formatNumber, formatDate } from '@/lib/formatters';
 import { 
   Layers, 
-  MapPin, 
-  Barcode, 
   Truck, 
   ArrowLeftRight, 
-  FileCheck, 
   Printer, 
   AlertTriangle, 
-  ShieldAlert, 
   SlidersHorizontal,
   History,
   Zap,
-  CheckCircle2,
-  RefreshCw,
-  Plus
 } from 'lucide-react';
 import Link from 'next/link';
 
 interface StockControlItem {
   id: string;
   productName: string;
-  mainSku: string;
+  variantId: string;
   variantSku: string;
   color: string;
   size: string;
   barcode: string;
   warehouseName: string;
+  locationId: string;
   locationCode: string;
   isQuarantine: boolean;
   physicalQty: number;
@@ -44,135 +42,71 @@ interface StockControlItem {
   sellableQty: number;
   quarantineQty: number;
   criticalLevel: number;
-  status: 'NORMAL' | 'CRITICAL' | 'OUT_OF_STOCK' | 'NEGATIVE' | 'QUARANTINE' | 'VARIANCE';
-  lastMovementDate: Date | string;
-  lastCountDate: Date | string;
-  smartAlert?: string;
+  status: 'NORMAL' | 'CRITICAL' | 'OUT_OF_STOCK' | 'NEGATIVE' | 'QUARANTINE';
 }
 
-const SAMPLE_STOCK_DATA: StockControlItem[] = [
-  {
-    id: 'stk-1',
-    productName: 'Slim Fit Pamuk Polo Tişört',
-    mainSku: 'TSH-POLO-01',
-    variantSku: 'TSH-POLO-01-BLK-M',
-    color: 'Siyah',
-    size: 'M',
-    barcode: '868000100102',
-    warehouseName: 'Didim Ana Depo',
-    locationCode: 'A-02-01-04',
-    isQuarantine: false,
-    physicalQty: 4,
-    reservedQty: 1,
-    sellableQty: 3,
-    quarantineQty: 0,
-    criticalLevel: 5,
-    status: 'CRITICAL',
-    lastMovementDate: '2026-07-26T14:20:00',
-    lastCountDate: '2026-07-20T10:00:00',
-    smartAlert: 'Ortalama satış hızına göre 3 gün içinde tükenecek. Yeniden sipariş önerisi: 24 adet.',
-  },
-  {
-    id: 'stk-2',
-    productName: 'Slim Fit Pamuk Polo Tişört',
-    mainSku: 'TSH-POLO-01',
-    variantSku: 'TSH-POLO-01-WHT-L',
-    color: 'Beyaz',
-    size: 'L',
-    barcode: '868000100108',
-    warehouseName: 'Didim Ana Depo',
-    locationCode: 'A-02-01-05',
-    isQuarantine: false,
-    physicalQty: 42,
-    reservedQty: 5,
-    sellableQty: 37,
-    quarantineQty: 0,
-    criticalLevel: 10,
-    status: 'NORMAL',
-    lastMovementDate: '2026-07-27T11:00:00',
-    lastCountDate: '2026-07-20T10:00:00',
-  },
-  {
-    id: 'stk-3',
-    productName: 'Oversize Baskılı Keten Elbise',
-    mainSku: 'DRS-LIN-02',
-    variantSku: 'DRS-LIN-02-BEI-S',
-    color: 'Bej',
-    size: 'S',
-    barcode: '868000200401',
-    warehouseName: 'Didim Ana Depo',
-    locationCode: 'Q-01-00-00',
-    isQuarantine: true,
-    physicalQty: 15,
-    reservedQty: 0,
-    sellableQty: 0,
-    quarantineQty: 15,
-    criticalLevel: 5,
-    status: 'QUARANTINE',
-    lastMovementDate: '2026-07-25T16:45:00',
-    lastCountDate: '2026-07-15T09:30:00',
-    smartAlert: 'Bu ürün 5 gündür Karantina alanında bekliyor.',
-  },
-  {
-    id: 'stk-4',
-    productName: 'Regular Fit Denim Chino Pantolon',
-    mainSku: 'PNT-CHIN-05',
-    variantSku: 'PNT-CHIN-05-NVY-32',
-    color: 'Lacivert',
-    size: '32',
-    barcode: '868000300902',
-    warehouseName: 'Didim Mağaza',
-    locationCode: 'M-01-03-01',
-    isQuarantine: false,
-    physicalQty: 0,
-    reservedQty: 0,
-    sellableQty: 0,
-    quarantineQty: 0,
-    criticalLevel: 5,
-    status: 'OUT_OF_STOCK',
-    lastMovementDate: '2026-07-24T18:10:00',
-    lastCountDate: '2026-07-20T10:00:00',
-    smartAlert: 'Stok tamamen tükendi. Tedarikçiden acil sipariş oluşturulmalı.',
-  },
-  {
-    id: 'stk-5',
-    productName: 'Desenli Plaj Şortu',
-    mainSku: 'SHT-BEACH-01',
-    variantSku: 'SHT-BEACH-01-RED-XL',
-    color: 'Kırmızı',
-    size: 'XL',
-    barcode: '868000400104',
-    warehouseName: 'Didim Ana Depo',
-    locationCode: 'B-04-02-01',
-    isQuarantine: false,
-    physicalQty: 85,
-    reservedQty: 2,
-    sellableQty: 83,
-    quarantineQty: 0,
-    criticalLevel: 10,
-    status: 'NORMAL',
-    lastMovementDate: '2026-04-12T10:00:00',
-    lastCountDate: '2026-07-20T10:00:00',
-    smartAlert: 'Bu ürün 90 gündür hareket görmedi (Ölü Stok).',
-  },
-];
+function toItem(balance: any): StockControlItem {
+  const { variant, location, quantity, reservedQty } = balance;
+  const isQuarantine = location.isQuarantine || location.locationPurpose === 'QUARANTINE';
+  const sellableQty = !isQuarantine && location.isSellable ? quantity - reservedQty : 0;
+  const criticalLevel = variant.product.criticalStockLevel;
+  const status =
+    quantity < 0 ? 'NEGATIVE'
+    : quantity === 0 ? 'OUT_OF_STOCK'
+    : isQuarantine ? 'QUARANTINE'
+    : sellableQty <= criticalLevel ? 'CRITICAL'
+    : 'NORMAL';
+  return {
+    id: balance.id,
+    productName: variant.product.name,
+    variantId: variant.id,
+    variantSku: variant.variantSku,
+    color: variant.color,
+    size: variant.size,
+    barcode: variant.barcodes[0]?.code || '-',
+    warehouseName: location.warehouse.name,
+    locationId: location.id,
+    locationCode: location.code,
+    isQuarantine,
+    physicalQty: quantity,
+    reservedQty,
+    sellableQty,
+    quarantineQty: isQuarantine ? quantity : 0,
+    criticalLevel,
+    status,
+  };
+}
 
 export default function StockControlPage() {
-  const [data, setData] = useState<StockControlItem[]>(SAMPLE_STOCK_DATA);
+  const balances = useApi<any[]>('/api/v1/stock/balances');
+  const alerts = useApi<any[]>('/api/v1/stock/alerts');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [warehouseFilter, setWarehouseFilter] = useState<string>('ALL');
-  const [selectedItemForAction, setSelectedItemForAction] = useState<StockControlItem | null>(null);
-  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
-  const [isHistoryDrawerOpen, setIsHistoryDrawerOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
 
-  const filteredData = useMemo(() => {
-    return data.filter((item) => {
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
-      if (warehouseFilter !== 'ALL' && item.warehouseName !== warehouseFilter) return false;
-      return true;
-    });
-  }, [data, statusFilter, warehouseFilter]);
+  // Dashboard cards link here with ?status=.
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get('status');
+    if (status) setStatusFilter(status === 'SELLABLE' ? 'ALL' : status);
+  }, []);
+
+  const data = useMemo(
+    () => (balances.data || []).filter((b) => !b.variant.product.isDeleted).map(toItem),
+    [balances.data]
+  );
+  const warehouses = Array.from(new Set(data.map((i) => i.warehouseName)));
+  const filteredData = data.filter(
+    (item) =>
+      (statusFilter === 'ALL' || item.status === statusFilter) &&
+      (warehouseFilter === 'ALL' || item.warehouseName === warehouseFilter) &&
+      matchesSearch(search, item.productName, item.variantSku, item.barcode, item.locationCode)
+  );
+  const criticalAlerts = (alerts.data || []).filter((a) => a.alertType === 'CRITICAL_STOCK').slice(0, 6);
+  const adjusting = data.find((i) => i.id === adjustingId);
+  const historyItem = data.find((i) => i.id === historyId);
 
   const columns: Column<StockControlItem>[] = [
     {
@@ -214,7 +148,7 @@ export default function StockControlPage() {
     {
       key: 'status',
       header: 'Durum',
-      accessor: (item) => <StatusBadge status={item.status} />,
+      accessor: (item) => <StatusBadge status={item.status} label={STATUS_LABELS[item.status]} />,
       sortable: true,
     },
     {
@@ -259,8 +193,7 @@ export default function StockControlPage() {
           <button
             type="button"
             onClick={() => {
-              setSelectedItemForAction(item);
-              setIsAdjustModalOpen(true);
+              setAdjustingId(item.id);
             }}
             title="Manuel Stok Düzeltme"
             className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
@@ -271,8 +204,7 @@ export default function StockControlPage() {
           <button
             type="button"
             onClick={() => {
-              setSelectedItemForAction(item);
-              setIsHistoryDrawerOpen(true);
+              setHistoryId(item.id);
             }}
             title="Hareket Geçmişi"
             className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
@@ -281,7 +213,7 @@ export default function StockControlPage() {
           </button>
 
           <Link
-            href={`/labels?variantId=${item.id}`}
+            href={`/labels?variantId=${item.variantId}`}
             title="Etiket Bas"
             className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
           >
@@ -294,7 +226,7 @@ export default function StockControlPage() {
   ];
 
   return (
-    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+    <AppShell>
       <PageHeader
         title="Stok Kontrol Merkezi"
         subtitle="Fiziksel, rezerve, satılabilir ve karantinadaki stok durumlarını anlık yönetin."
@@ -319,35 +251,38 @@ export default function StockControlPage() {
         }
       />
 
-      {/* Akıllı Stok Uyarıları Banner (Section 15) */}
-      <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 mb-6 shadow-xs">
-        <div className="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider mb-2">
-          <Zap className="w-4 h-4 text-amber-600" />
-          <span>Akıllı Stok Öneri Engine Bildirimleri</span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-amber-900">
-          {data.filter(i => i.smartAlert).map((item, idx) => (
-            <div key={idx} className="bg-white/80 border border-amber-200/80 rounded-lg p-2.5 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <span className="font-bold">{item.productName} ({item.size} / {item.color}):</span>{' '}
-                <span className="text-slate-700">{item.smartAlert}</span>
+      {criticalAlerts.length > 0 && (
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4 mb-6 shadow-xs">
+          <div className="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase tracking-wider mb-2">
+            <Zap className="w-4 h-4 text-amber-600" />
+            <span>Akıllı Stok Öneri Engine Bildirimleri</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-amber-900">
+            {criticalAlerts.map((alert) => (
+              <div key={alert.variantId} className="bg-white/80 border border-amber-200/80 rounded-lg p-2.5 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">{alert.productName} ({alert.variantSku}):</span>{' '}
+                  <span className="text-slate-700">{alert.explanation}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
+      <FormError message={balances.error} />
       {/* Filter Options */}
       <DataTable
         columns={columns}
         data={filteredData}
+        isLoading={balances.isLoading && !balances.data}
+        onSearchChange={setSearch}
         keyExtractor={(item) => item.id}
-        totalCount={filteredData.length}
         selectedIds={selectedIds}
         onSelectIdsChange={setSelectedIds}
         exportFileName="didim-stok-kontrol-listesi"
-        searchPlaceholder="Ürün adı, SKU, barkod veya raf kodu arayın..."
+        searchPlaceholder="Ürün adı, SKU, barkod veya raf kodu arayın (Enter)"
         extraFilters={
           <div className="flex items-center gap-2">
             <select
@@ -356,6 +291,7 @@ export default function StockControlPage() {
               className="bg-white border border-slate-200 rounded-lg text-xs font-semibold px-2.5 py-1.5 text-slate-700 focus:outline-none"
             >
               <option value="ALL">Tüm Durumlar</option>
+              <option value="NEGATIVE">Eksi Stok</option>
               <option value="NORMAL">Normal Stok</option>
               <option value="CRITICAL">Kritik Stok</option>
               <option value="OUT_OF_STOCK">Stoksuz</option>
@@ -368,118 +304,144 @@ export default function StockControlPage() {
               className="bg-white border border-slate-200 rounded-lg text-xs font-semibold px-2.5 py-1.5 text-slate-700 focus:outline-none"
             >
               <option value="ALL">Tüm Depolar</option>
-              <option value="Didim Ana Depo">Didim Ana Depo</option>
-              <option value="Didim Mağaza">Didim Mağaza</option>
+              {warehouses.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </div>
         }
       />
 
-      {/* Manuel Stok Düzeltme Modal */}
-      {selectedItemForAction && (
-        <Modal
-          isOpen={isAdjustModalOpen}
-          onClose={() => setIsAdjustModalOpen(false)}
-          title={`Manuel Stok Düzeltme — ${selectedItemForAction.productName}`}
-        >
-          <div className="space-y-4">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
-              <div><strong>Varyant SKU:</strong> {selectedItemForAction.variantSku}</div>
-              <div><strong>Mevcut Fiziksel Stok:</strong> {selectedItemForAction.physicalQty} Adet</div>
-              <div><strong>Lokasyon / Raf:</strong> {selectedItemForAction.locationCode}</div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700">Düzeltme Türü</label>
-              <select className="w-full text-xs border border-slate-300 rounded-lg p-2 font-semibold">
-                <option value="MANUAL_INCREASE">Manuel Stok Artışı (Sayım Fazlası / Giriş)</option>
-                <option value="MANUAL_DECREASE">Manuel Stok Azalışı (Fire / Kayıp / Hasar)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700">Adet</label>
-              <input
-                type="number"
-                defaultValue={1}
-                min={1}
-                className="w-full text-xs border border-slate-300 rounded-lg p-2 font-bold"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700">Açıklama / Sebep</label>
-              <textarea
-                rows={3}
-                placeholder="Düzeltme gerekçesini yazınız (Audit log için zorunlu)..."
-                className="w-full text-xs border border-slate-300 rounded-lg p-2"
-              />
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsAdjustModalOpen(false)}
-                className="bg-white border border-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg"
-              >
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  alert('Stok düzeltme işlemi kaydedildi ve Ledger hareketlerine eklendi.');
-                  setIsAdjustModalOpen(false);
-                }}
-                className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-lg"
-              >
-                Düzeltmeyi Kaydet
-              </button>
-            </div>
-          </div>
-        </Modal>
+      {adjusting && (
+        <AdjustModal
+          item={adjusting}
+          onClose={() => setAdjustingId(null)}
+          onSaved={() => {
+            balances.reload();
+            alerts.reload();
+          }}
+        />
       )}
 
-      {/* Hareket Geçmişi Drawer */}
-      {selectedItemForAction && (
-        <Drawer
-          isOpen={isHistoryDrawerOpen}
-          onClose={() => setIsHistoryDrawerOpen(false)}
-          title={`Hareket Geçmişi — ${selectedItemForAction.variantSku}`}
-        >
-          <div className="space-y-3 text-xs">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-900">{selectedItemForAction.productName}</div>
-              <div className="text-[11px] text-slate-500 font-mono mt-0.5">{selectedItemForAction.barcode}</div>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              <div className="py-2.5">
-                <div className="flex justify-between font-bold text-slate-900">
-                  <span>+45 Adet (Mal Kabul)</span>
-                  <span className="text-slate-400 font-normal">27.07.2026 11:00</span>
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Belge: GRN-2026-0089 (Tedarikçi: ZARA)</div>
-              </div>
-
-              <div className="py-2.5">
-                <div className="flex justify-between font-bold text-slate-900">
-                  <span>-3 Adet (Transfer Çıkışı)</span>
-                  <span className="text-slate-400 font-normal">26.07.2026 14:20</span>
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Belge: TRF-2026-004 (Didim Mağaza)</div>
-              </div>
-
-              <div className="py-2.5">
-                <div className="flex justify-between font-bold text-slate-900">
-                  <span>Sayım Düzeltmesi (-1 Adet)</span>
-                  <span className="text-slate-400 font-normal">20.07.2026 10:00</span>
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Oturum: SAY-2026-003</div>
-              </div>
-            </div>
-          </div>
-        </Drawer>
-      )}
+      {historyItem && <HistoryDrawer item={historyItem} onClose={() => setHistoryId(null)} />}
     </AppShell>
+  );
+}
+
+function AdjustModal({ item, onClose, onSaved }: { item: StockControlItem; onClose: () => void; onSaved: () => void }) {
+  const [adjustmentType, setAdjustmentType] = useState('MANUAL_INCREASE');
+  const [quantity, setQuantity] = useState('1');
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  // One key per opened form, so a resent submit cannot move the stock twice.
+  const [requestKey] = useState(() => newRequestKey('ADJ'));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setError('');
+    try {
+      await api('/api/v1/stock/adjust', {
+        method: 'POST',
+        headers: { 'x-idempotency-key': requestKey },
+        body: JSON.stringify({
+          variantId: item.variantId,
+          locationId: item.locationId,
+          adjustmentType,
+          quantity: Number(quantity),
+          reason,
+        }),
+      });
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Modal isOpen onClose={onClose} title={`Manuel Stok Düzeltme — ${item.productName}`}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-xs">
+          <div><strong>Varyant SKU:</strong> {item.variantSku}</div>
+          <div><strong>Mevcut Fiziksel Stok:</strong> {item.physicalQty} Adet</div>
+          <div><strong>Lokasyon / Raf:</strong> {item.warehouseName} · {item.locationCode}</div>
+        </div>
+
+        <label className="block space-y-1">
+          <span className="block text-xs font-bold text-slate-700">Düzeltme Türü</span>
+          <select value={adjustmentType} onChange={(e) => setAdjustmentType(e.target.value)} className="w-full text-xs border border-slate-300 rounded-lg p-2 font-semibold">
+            <option value="MANUAL_INCREASE">Manuel Stok Artışı (Sayım Fazlası / Giriş)</option>
+            <option value="MANUAL_DECREASE">Manuel Stok Azalışı (Fire / Kayıp / Hasar)</option>
+          </select>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="block text-xs font-bold text-slate-700">Adet</span>
+          <input type="number" required min={1} step={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full text-xs border border-slate-300 rounded-lg p-2 font-bold" />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="block text-xs font-bold text-slate-700">Açıklama / Sebep</span>
+          <textarea rows={3} required minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Düzeltme gerekçesini yazınız (Audit log için zorunlu)..." className="w-full text-xs border border-slate-300 rounded-lg p-2" />
+        </label>
+
+        <FormError message={error} />
+
+        <div className="pt-2 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="bg-white border border-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg">
+            Vazgeç
+          </button>
+          <button type="submit" disabled={isSaving} className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-lg disabled:opacity-50">
+            Düzeltmeyi Kaydet
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function HistoryDrawer({ item, onClose }: { item: StockControlItem; onClose: () => void }) {
+  const { data, error, isLoading } = useApi<any[]>(
+    `/api/v1/stock/movements?variantId=${item.variantId}&locationId=${item.locationId}&limit=50`
+  );
+
+  return (
+    <Drawer isOpen onClose={onClose} title={`Hareket Geçmişi — ${item.variantSku}`}>
+      <div className="space-y-3 text-xs">
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <div className="font-bold text-slate-900">{item.productName}</div>
+          <div className="text-[11px] text-slate-500 font-mono mt-0.5">{item.barcode} · {item.locationCode}</div>
+        </div>
+
+        <FormError message={error} />
+        {!error && !isLoading && data?.length === 0 && (
+          <div className="p-6 text-center text-slate-500">Bu rafta henüz stok hareketi yok.</div>
+        )}
+
+        <div className="divide-y divide-slate-100">
+          {data?.flatMap((movement) =>
+            movement.items
+              .filter((line: any) => line.variantId === item.variantId)
+              .filter((line: any) => line.sourceLocationId === item.locationId || line.targetLocationId === item.locationId)
+              .map((line: any) => (
+                <div key={line.id} className="py-2.5">
+                  <div className="flex justify-between gap-2 font-bold text-slate-900">
+                    <span>
+                      {line.targetLocationId === item.locationId ? '+' : '-'}
+                      {line.quantity} Adet ({MOVEMENT_LABELS[movement.type] || movement.type})
+                    </span>
+                    <span className="text-slate-400 font-normal">{formatDate(movement.createdAt, true)}</span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Belge: {movement.documentNo || movement.movementNumber} · {movement.createdBy?.name}
+                  </div>
+                </div>
+              ))
+          )}
+        </div>
+      </div>
+    </Drawer>
   );
 }
