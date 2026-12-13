@@ -3,9 +3,12 @@
 import React, { useState } from 'react';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { StatusBadge } from '@/components/ui/StatusBadge';
 import { formatDate } from '@/lib/formatters';
-import { Bell, CheckCheck, Filter, AlertTriangle, AlertCircle, Info, CheckCircle2, ArrowRight, Settings } from 'lucide-react';
+import { api } from '@/lib/client/api';
+import { useApi } from '@/lib/client/use-api';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FormError } from '@/components/ui/FormError';
+import { Bell, CheckCheck, AlertTriangle, AlertCircle, Info, CheckCircle2, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 interface NotificationRecord {
@@ -19,58 +22,49 @@ interface NotificationRecord {
   createdAt: Date | string;
 }
 
-const SAMPLE_NOTIFICATIONS: NotificationRecord[] = [
-  {
-    id: 'notif-1',
-    type: 'CRITICAL_STOCK',
-    title: 'Kritik Stok Uyarısı',
-    message: 'Slim Fit Siyah Polo Yaka Tişört (M Beden) stok miktarı kritik seviye (3 adet) altına düştü.',
-    severity: 'WARNING',
-    linkHref: '/stock-control',
-    isRead: false,
-    createdAt: '2026-07-27T11:45:00',
-  },
-  {
-    id: 'notif-2',
-    type: 'INVOICE_MISMATCH',
-    title: 'Fatura Eşleşme Hatası',
-    message: 'FAT-2026-004 numaralı tedarikçi faturasında fiyat farkı tespit edildi.',
-    severity: 'CRITICAL',
-    linkHref: '/invoices',
-    isRead: false,
-    createdAt: '2026-07-27T10:30:00',
-  },
-  {
-    id: 'notif-3',
-    type: 'PO_APPROVED',
-    title: 'Satın Alma Siparişi Onaylandı',
-    message: 'PO-2026-0012 numaralı sipariş yönetici tarafından onaylandı.',
-    severity: 'SUCCESS',
-    linkHref: '/purchase-orders',
-    isRead: true,
-    createdAt: '2026-07-26T16:00:00',
-  },
-];
+// Notifications store the record they are about, not a link.
+const ENTITY_PAGES: Record<string, string> = {
+  Product: '/products',
+  ProductVariant: '/stock-control',
+  StockBalance: '/stock-control',
+  CountSession: '/counts',
+  PurchaseOrder: '/purchase-orders',
+  GoodsReceipt: '/goods-receipts',
+  InvoiceRecord: '/invoices',
+  SupplierReturn: '/supplier-returns',
+};
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<NotificationRecord[]>(SAMPLE_NOTIFICATIONS);
+  const { data, error, isLoading, reload } = useApi<any[]>('/api/v1/notifications');
   const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL');
+  const [actionError, setActionError] = useState('');
 
+  const notifications: NotificationRecord[] = (data || []).map((n) => ({
+    ...n,
+    linkHref: ENTITY_PAGES[n.entityType],
+  }));
   const filtered = notifications.filter(n => filter === 'ALL' || !n.isRead);
 
-  const markAllRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, isRead: true })));
+  const post = async (url: string) => {
+    setActionError('');
+    try {
+      await api(url, { method: 'POST' });
+      reload();
+    } catch (err: any) {
+      setActionError(err.message);
+    }
   };
 
   return (
-    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+    <AppShell>
       <PageHeader
         title="Bildirim Merkezi"
         subtitle="Kritik stok, fatura uyuşmazlığı, fazla mal kabul ve sipariş onay bildirimleri."
         breadcrumbs={[{ label: 'Bildirimler' }]}
         actions={
           <button
-            onClick={markAllRead}
+            type="button"
+            onClick={() => post('/api/v1/notifications/read-all')}
             className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             <CheckCheck className="w-4 h-4 text-emerald-600" />
@@ -97,7 +91,16 @@ export default function NotificationsPage() {
           </div>
         </div>
 
+        <FormError message={error || actionError} />
+
         <div className="divide-y divide-slate-100">
+          {isLoading && !data && <div className="py-8 text-center text-xs text-slate-400">Yükleniyor...</div>}
+          {data && filtered.length === 0 && (
+            <EmptyState
+              title={filter === 'UNREAD' ? 'Okunmamış bildirim yok' : 'Henüz bildirim yok'}
+              description="Yeni bir bildirim oluştuğunda burada görünür."
+            />
+          )}
           {filtered.map((item) => (
             <div key={item.id} className="py-3 flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
@@ -112,7 +115,16 @@ export default function NotificationsPage() {
                   <div className="flex items-center gap-2">
                     <h4 className="text-xs font-bold text-slate-900">{item.title}</h4>
                     {!item.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        <button
+                          type="button"
+                          onClick={() => post(`/api/v1/notifications/${item.id}/read`)}
+                          className="text-[11px] font-semibold text-sky-600 hover:underline cursor-pointer"
+                        >
+                          Okundu yap
+                        </button>
+                      </>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">{item.message}</p>

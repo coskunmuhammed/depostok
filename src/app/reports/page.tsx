@@ -5,176 +5,257 @@ import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { Tabs } from '@/components/ui/Tabs';
-import { formatCurrency, formatNumber } from '@/lib/formatters';
-import { 
-  BarChart3, 
-  FileText, 
-  FileSpreadsheet, 
-  Download, 
-  Calendar, 
-  Building2, 
-  Filter, 
-  TrendingUp, 
-  DollarSign, 
-  ShieldAlert, 
-  RefreshCw,
-  Zap
-} from 'lucide-react';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FormError } from '@/components/ui/FormError';
+import { useApi, matchesSearch } from '@/lib/client/use-api';
+import { MOVEMENT_LABELS, STATUS_LABELS } from '@/lib/movement-labels';
+import { formatCurrency, formatNumber, formatDate } from '@/lib/formatters';
+import { BarChart3, FileText, Download, Printer, TrendingUp, DollarSign, RefreshCw, ShoppingCart, Package } from 'lucide-react';
 
-interface ValuationItem {
-  id: string;
-  productName: string;
-  variantSku: string;
-  color: string;
-  size: string;
-  quantity: number;
-  avgCost: number;
-  totalCostValue: number;
-  salePrice: number;
-  potentialSaleValue: number;
-  grossMarginPct: number;
+const money = (header: string, key: string): Column<any> => ({
+  key,
+  header,
+  accessor: (item) => <span className="font-semibold text-slate-800">{formatCurrency(item[key])}</span>,
+  align: 'right',
+  sortable: true,
+});
+
+const text = (header: string, key: string): Column<any> => ({ key, header, sortable: true });
+
+const amount = (header: string, key: string): Column<any> => ({
+  key,
+  header,
+  accessor: (item) => <span className="font-bold text-slate-900">{formatNumber(item[key])}</span>,
+  align: 'right',
+  sortable: true,
+});
+
+/** One row per variant, priced the way the dashboard and the server's CSV export price it. */
+function valuationRows(balances: any[]) {
+  const rows = new Map<string, any>();
+  for (const b of balances) {
+    const { variant } = b;
+    if (variant.product.isDeleted) continue;
+    const row = rows.get(variant.id) || {
+      id: variant.id,
+      productName: variant.product.name,
+      variantSku: variant.variantSku,
+      variant: `${variant.color} / ${variant.size}`,
+      quantity: 0,
+      unitCost: Number(variant.costPrice || variant.product.purchasePrice || 0),
+      salePrice: Number(variant.salePrice || variant.product.salePrice || 0),
+    };
+    row.quantity += b.quantity;
+    rows.set(variant.id, row);
+  }
+  return Array.from(rows.values()).map((row) => {
+    const totalCostValue = row.quantity * row.unitCost;
+    const potentialSaleValue = row.quantity * row.salePrice;
+    const margin = potentialSaleValue > 0 ? ((potentialSaleValue - totalCostValue) / potentialSaleValue) * 100 : 0;
+    return { ...row, totalCostValue, potentialSaleValue, grossMarginPct: Number(margin.toFixed(1)) };
+  });
 }
 
-const SAMPLE_VALUATION_DATA: ValuationItem[] = [
-  {
-    id: 'val-1',
-    productName: 'Slim Fit Pamuk Polo Tişört',
-    variantSku: 'TSH-POLO-01-BLK-M',
-    color: 'Siyah',
-    size: 'M',
-    quantity: 140,
-    avgCost: 180.00,
-    totalCostValue: 25200.00,
-    salePrice: 450.00,
-    potentialSaleValue: 63000.00,
-    grossMarginPct: 60.00,
-  },
-  {
-    id: 'val-2',
-    productName: 'Oversize Keten Desenli Elbise',
-    variantSku: 'DRS-LIN-02-BEI-S',
-    color: 'Bej',
-    size: 'S',
-    quantity: 68,
-    avgCost: 480.00,
-    totalCostValue: 32640.00,
-    salePrice: 1250.00,
-    potentialSaleValue: 85000.00,
-    grossMarginPct: 61.60,
-  },
-  {
-    id: 'val-3',
-    productName: 'Regular Fit Denim Chino Pantolon',
-    variantSku: 'PNT-CHIN-05-NVY-32',
-    color: 'Lacivert',
-    size: '32',
-    quantity: 45,
-    avgCost: 350.00,
-    totalCostValue: 15750.00,
-    salePrice: 890.00,
-    potentialSaleValue: 40050.00,
-    grossMarginPct: 60.67,
-  },
+const VALUATION_COLUMNS: Column<any>[] = [
+  text('Ürün', 'productName'),
+  text('Varyant SKU', 'variantSku'),
+  text('Renk / Beden', 'variant'),
+  amount('Miktar', 'quantity'),
+  money('Alış Maliyeti', 'unitCost'),
+  money('Toplam Stok Maliyeti', 'totalCostValue'),
+  money('Satış Fiyatı', 'salePrice'),
+  money('Potansiyel Satış Değeri', 'potentialSaleValue'),
+  { ...amount('Tahmini Brüt Marj (%)', 'grossMarginPct') },
 ];
+
+const MOVEMENT_COLUMNS: Column<any>[] = [
+  text('Tarih', 'date'),
+  text('Hareket No', 'movementNumber'),
+  text('İşlem', 'type'),
+  text('Belge No', 'documentNo'),
+  amount('Toplam Adet', 'quantity'),
+  text('Kullanıcı', 'user'),
+];
+
+const PURCHASE_COLUMNS: Column<any>[] = [
+  text('Sipariş No', 'orderNumber'),
+  text('Tedarikçi', 'supplier'),
+  text('Durum', 'status'),
+  text('Tarih', 'date'),
+  amount('Sipariş Adedi', 'ordered'),
+  amount('Teslim Alınan', 'received'),
+  money('Toplam Tutar', 'total'),
+];
+
+function ReportTable({ report, columns, toRows, fileName, empty }: {
+  report: ReturnType<typeof useApi<any[]>>;
+  columns: Column<any>[];
+  toRows: (data: any[]) => any[];
+  fileName: string;
+  empty: string;
+}) {
+  const { data, error, isLoading } = report;
+  const [search, setSearch] = useState('');
+  const rows = toRows(data || []);
+  const visible = rows.filter((row) => matchesSearch(search, ...Object.values(row).map(String)));
+
+  if (error) return <FormError message={error} />;
+  if (data && rows.length === 0) return <EmptyState title={empty} description="Kayıt oluştukça burada listelenecek." />;
+  return (
+    <DataTable
+      columns={columns}
+      data={visible}
+      isLoading={isLoading && !data}
+      onSearchChange={setSearch}
+      keyExtractor={(item) => item.id}
+      exportFileName={fileName}
+      searchPlaceholder="Rapor kalemlerinde ara (Enter)"
+    />
+  );
+}
+
+function RemoteReportTable({ url, ...props }: Omit<React.ComponentProps<typeof ReportTable>, 'report'> & { url: string }) {
+  return <ReportTable report={useApi<any[]>(url)} {...props} />;
+}
+
+function ValuationReport() {
+  const report = useApi<any[]>('/api/v1/stock/balances');
+  const rows = valuationRows(report.data || []);
+  const totalCost = rows.reduce((sum, r) => sum + r.totalCostValue, 0);
+  const totalSale = rows.reduce((sum, r) => sum + r.potentialSaleValue, 0);
+  const margin = totalSale > 0 ? ((totalSale - totalCost) / totalSale) * 100 : 0;
+
+  return (
+    <div className="space-y-6">
+      {rows.length > 0 && (
+        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white p-5 rounded-2xl shadow-lg space-y-1">
+          <div className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
+            <DollarSign className="w-4 h-4" /> Stok Değerleme Özeti
+          </div>
+          <div className="text-2xl font-black">{formatCurrency(totalCost)} (Maliyet)</div>
+          <div className="text-xs text-slate-300">
+            Potansiyel Perakende Satış Değeri: <strong className="text-white">{formatCurrency(totalSale)}</strong> • Tahmini Ort. Marj: <strong className="text-emerald-400">%{margin.toFixed(1)}</strong>
+          </div>
+        </div>
+      )}
+      <ReportTable
+        report={report}
+        columns={VALUATION_COLUMNS}
+        toRows={valuationRows}
+        fileName="didim-stok-degerleme-raporu"
+        empty="Henüz stok yok"
+      />
+    </div>
+  );
+}
+
+const movementRows = (movements: any[]) =>
+  movements.map((m) => ({
+    id: m.id,
+    date: formatDate(m.createdAt, true),
+    movementNumber: m.movementNumber,
+    type: MOVEMENT_LABELS[m.type] || m.type,
+    documentNo: m.documentNo || '-',
+    quantity: m.items.reduce((sum: number, i: any) => sum + i.quantity, 0),
+    user: m.createdBy?.name || '-',
+  }));
+
+const purchaseRows = (orders: any[]) =>
+  orders.map((o) => ({
+    id: o.id,
+    orderNumber: o.orderNumber,
+    supplier: o.supplier?.name || '-',
+    status: STATUS_LABELS[o.status] || o.status,
+    date: formatDate(o.orderDate),
+    ordered: o.items.reduce((sum: number, i: any) => sum + i.orderedQuantity, 0),
+    received: o.items.reduce((sum: number, i: any) => sum + i.receivedQuantity, 0),
+    total: Number(o.totalAmount),
+  }));
+
+function PerformanceReport() {
+  const { data, error } = useApi<any>('/api/v1/analytics/retail');
+  if (error) return <FormError message={error} />;
+  if (!data) return <div className="p-8 text-center text-xs text-slate-400">Yükleniyor...</div>;
+  if (data.transactionCount === 0) {
+    return <EmptyState title="Son 30 günde satış yok" description="Kasadan satış yapıldıkça performans rakamları burada görünür." />;
+  }
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <MetricCard title="Net Satış (30 gün)" value={formatCurrency(data.netSales)} icon={DollarSign} variant="success" />
+      <MetricCard title="Satış Adedi" value={formatNumber(data.transactionCount)} icon={ShoppingCart} variant="info" />
+      <MetricCard title="Satılan Ürün" value={formatNumber(data.unitsSold)} icon={Package} variant="info" />
+      <MetricCard title="Ortalama Sepet" value={formatCurrency(data.averageBasketValue)} icon={TrendingUp} variant="success" />
+      <MetricCard title="Brüt Marj" value={`%${data.grossMarginPercent.toFixed(1)}`} icon={TrendingUp} variant="success" />
+      <MetricCard title="İade Oranı" value={`%${data.returnRatePercent.toFixed(1)}`} icon={RefreshCw} variant="warning" />
+    </div>
+  );
+}
 
 export default function ReportsPage() {
   const [activeCategory, setActiveCategory] = useState('stock');
-  const [valuationMethod, setValuationMethod] = useState<'AVG' | 'LAST'>('AVG');
-  const [data, setData] = useState<ValuationItem[]>(SAMPLE_VALUATION_DATA);
+  const [exportError, setExportError] = useState('');
 
-  const totalCost = data.reduce((acc, i) => acc + i.totalCostValue, 0);
-  const totalPotentialValue = data.reduce((acc, i) => acc + i.potentialSaleValue, 0);
-  const overallMargin = totalPotentialValue > 0 ? ((totalPotentialValue - totalCost) / totalPotentialValue) * 100 : 0;
-
-  const columns: Column<ValuationItem>[] = [
-    {
-      key: 'productName',
-      header: 'Ürün & Varyant',
-      accessor: (item) => (
-        <div>
-          <div className="font-bold text-slate-900">{item.productName}</div>
-          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-            {item.variantSku} ({item.color} / {item.size})
-          </div>
-        </div>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'quantity',
-      header: 'Miktar',
-      accessor: (item) => <span className="font-bold text-slate-900">{formatNumber(item.quantity)}</span>,
-      align: 'right',
-      sortable: true,
-    },
-    {
-      key: 'avgCost',
-      header: valuationMethod === 'AVG' ? 'Ortalama Maliyet' : 'Son Alış Maliyeti',
-      accessor: (item) => <span className="font-semibold text-slate-700">{formatCurrency(item.avgCost)}</span>,
-      align: 'right',
-    },
-    {
-      key: 'totalCostValue',
-      header: 'Toplam Stok Maliyeti',
-      accessor: (item) => <span className="font-bold text-emerald-700">{formatCurrency(item.totalCostValue)}</span>,
-      align: 'right',
-      sortable: true,
-    },
-    {
-      key: 'salePrice',
-      header: 'Satış Fiyatı',
-      accessor: (item) => <span className="font-semibold text-slate-700">{formatCurrency(item.salePrice)}</span>,
-      align: 'right',
-    },
-    {
-      key: 'potentialSaleValue',
-      header: 'Potansiyel Satış Değeri',
-      accessor: (item) => <span className="font-bold text-slate-900">{formatCurrency(item.potentialSaleValue)}</span>,
-      align: 'right',
-      sortable: true,
-    },
-    {
-      key: 'grossMarginPct',
-      header: 'Tahmini Brüt Marj',
-      accessor: (item) => (
-        <span className="font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded text-xs">
-          %{item.grossMarginPct.toFixed(1)}
-        </span>
-      ),
-      align: 'right',
-      sortable: true,
-    },
-  ];
-
-  const handleGeneratePdf = () => {
-    alert('Rapor PDF çıktısı arka plan işi (background job) olarak başlatıldı. Tamamlandığında bildirim gönderilecek.');
+  const downloadValuation = async () => {
+    setExportError('');
+    try {
+      const res = await fetch('/api/v1/reports/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportType: 'STOCK_VALUATION', format: 'CSV' }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Dışa aktarma başarısız (HTTP ${res.status}).`);
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `stok-degerleme-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setExportError(err.message);
+    }
   };
 
   return (
-    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+    <AppShell>
       <PageHeader
         title="Raporlama & Stok Değerleme Merkezi"
-        subtitle="Stok değerleme, maliyet analizi, hareket raporları, tedarikçi performansı ve Excel/PDF aktarımı."
+        subtitle="Stok değerleme, hareket, satın alma ve satış performansı raporları."
         breadcrumbs={[{ label: 'Raporlar' }]}
         actions={
           <div className="flex items-center gap-2">
             <button
-              onClick={handleGeneratePdf}
+              type="button"
+              onClick={downloadValuation}
               className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Download className="w-4 h-4 text-sky-400" />
-              <span>Arka Planda PDF Üret</span>
+              <span>Stok Değerleme CSV İndir</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-4 h-4 text-slate-500" />
+              <span>Yazdır / PDF</span>
             </button>
           </div>
         }
       />
 
-      {/* Report Categories Navigation Tabs (Section 13) */}
+      <FormError message={exportError} />
+
       <div className="mb-6">
         <Tabs
           tabs={[
             { id: 'stock', label: 'Stok & Değerleme Raporları', icon: BarChart3 },
-            { id: 'movements', label: 'Stok Hareket Raporları', icon: RefreshCw },
+            { id: 'movements', label: 'Stok Hareket Raporları (son 100)', icon: RefreshCw },
             { id: 'purchase', label: 'Satın Alma Raporları', icon: FileText },
             { id: 'performance', label: 'Performans & Analiz', icon: TrendingUp },
           ]}
@@ -183,47 +264,28 @@ export default function ReportsPage() {
         />
       </div>
 
-      {/* Stock Valuation Summary Banner (Section 14) */}
-      {activeCategory === 'stock' && (
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950 text-white p-5 rounded-2xl shadow-lg mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-              <DollarSign className="w-4 h-4" /> Stok Değerleme Özeti (Decimal Precision Engine)
-            </div>
-            <div className="text-2xl font-black">{formatCurrency(totalCost)} (Maliyet)</div>
-            <div className="text-xs text-slate-300">
-              Potansiyel Perakende Satış Değeri: <strong className="text-white">{formatCurrency(totalPotentialValue)}</strong> • Tahmini Ort. Marj: <strong className="text-emerald-400">%{overallMargin.toFixed(1)}</strong>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="bg-slate-800 border border-slate-700 rounded-xl p-1 flex items-center text-xs">
-              <button
-                onClick={() => setValuationMethod('AVG')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${valuationMethod === 'AVG' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}
-              >
-                Ortalama Maliyet
-              </button>
-              <button
-                onClick={() => setValuationMethod('LAST')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${valuationMethod === 'LAST' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}
-              >
-                Son Alış Maliyeti
-              </button>
-            </div>
-          </div>
-        </div>
+      {activeCategory === 'stock' && <ValuationReport />}
+      {activeCategory === 'movements' && (
+        <RemoteReportTable
+          key="movements"
+          url="/api/v1/stock/movements?limit=100"
+          columns={MOVEMENT_COLUMNS}
+          toRows={movementRows}
+          fileName="didim-stok-hareket-raporu"
+          empty="Henüz stok hareketi yok"
+        />
       )}
-
-      {/* Main Report Data Table */}
-      <DataTable
-        columns={columns}
-        data={data}
-        keyExtractor={(item) => item.id}
-        totalCount={data.length}
-        exportFileName={`didim-stok-degerleme-raporu-${activeCategory}`}
-        searchPlaceholder="Rapor kalemlerinde ara..."
-      />
+      {activeCategory === 'purchase' && (
+        <RemoteReportTable
+          key="purchase"
+          url="/api/v1/purchase-orders"
+          columns={PURCHASE_COLUMNS}
+          toRows={purchaseRows}
+          fileName="didim-satin-alma-raporu"
+          empty="Henüz satın alma siparişi yok"
+        />
+      )}
+      {activeCategory === 'performance' && <PerformanceReport />}
     </AppShell>
   );
 }

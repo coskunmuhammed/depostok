@@ -102,7 +102,7 @@ export async function getDashboardSummary({
     const sumQty = v.stockBalances.reduce((acc, sb) => acc + sb.quantity, 0);
     if (sumQty <= 0) {
       outOfStockCount++;
-    } else if (sumQty <= (v.product.criticalStockLevel || 5)) {
+    } else if (sumQty <= (v.product.criticalStockLevel ?? 5)) {
       criticalStockCount++;
     }
   });

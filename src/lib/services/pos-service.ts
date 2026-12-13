@@ -495,7 +495,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       });
 
       if (variant) {
-        const criticalLevel = variant.product.criticalStockLevel || 5;
+        const criticalLevel = variant.product.criticalStockLevel ?? 5;
         if (totalWarehouseStock <= criticalLevel) {
           const title = totalWarehouseStock === 0 ? 'STOK TÜKENDİ' : 'DÜŞÜK STOK UYARISI';
           const severity = totalWarehouseStock === 0 ? 'CRITICAL' : 'WARNING';

@@ -5,6 +5,7 @@ import { MetricCard } from '@/components/ui/MetricCard';
 import { ActivityTimeline } from '@/components/ui/ActivityTimeline';
 import { formatCurrency, formatNumber } from '@/lib/formatters';
 import { getDashboardSummary } from '@/lib/services/dashboard-service';
+import { getPageSession } from '@/lib/page-auth';
 import { 
   Package, 
   Layers, 
@@ -29,7 +30,8 @@ import Link from 'next/link';
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-  const tenantId = 'DIDIM-001'; // Default tenant ID or header resolution
+  const session = await getPageSession();
+  const { tenantId } = session;
 
   let kpiData;
   try {
@@ -58,10 +60,10 @@ export default async function DashboardPage() {
   }
 
   return (
-    <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
+    <AppShell tenantId={session.tenantCode} tenantName={session.tenantName} userEmail={session.email} roles={session.roles}>
       <PageHeader
         title="Operasyon Komuta Merkezi"
-        subtitle="Didim Kıyı Export depo, stok, mal kabul ve operasyonel canlı performans özeti (PostgreSQL Real-Time Data)."
+        subtitle={`${session.tenantName} depo, stok, mal kabul ve operasyonel canlı performans özeti (PostgreSQL Real-Time Data).`}
         actions={
           <div className="flex items-center gap-2">
             <Link

@@ -1,0 +1,300 @@
+// Intent: each depot screen shows the signed-in tenant's records from the
+// database, its save buttons reach the server, and an empty database shows an empty state, not sample rows.
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+import fs from 'fs';
+import { requireEnv } from '../support/env';
+
+const prisma = new PrismaClient();
+const run = Date.now().toString(36).toUpperCase();
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+async function tenantId() {
+  return (await prisma.tenant.findUniqueOrThrow({ where: { code: 'DIDIM-001' } })).id;
+}
+
+/** A warehouse of its own, so a test's count and transfer see only the stock it put there. */
+async function makeWarehouse(name: string, shelves: string[]) {
+  const tenant = await tenantId();
+  const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
+  return prisma.warehouse.create({
+    data: {
+      tenantId: tenant,
+      branchId: branch.id,
+      name: `${name} ${run}`,
+      code: `${name}-${run}`.toUpperCase(),
+      locations: {
+        create: shelves.map((code) => ({
+          tenantId: tenant,
+          zone: code[0],
+          aisle: '01',
+          rack: '01',
+          shelf: '01',
+          code,
+          barcode: `LOC-${code}-${name}-${run}`,
+        })),
+      },
+    },
+    include: { locations: { orderBy: { code: 'asc' } } },
+  });
+}
+
+/** One product with one variant, created through the app's own routes, holding `quantity` on a shelf. */
+async function makeStock(request: APIRequestContext, name: string, locationId: string, quantity: number) {
+  const sku = `${name}-${run}`.toUpperCase();
+  const product = await (await request.post('/api/product', {
+    data: { name: `Keten Gömlek ${name} ${run}`, mainSku: sku, purchasePrice: 200, salePrice: 500 },
+  })).json();
+  const variants = await (await request.post('/api/product/generate-variants', {
+    data: { productId: product.data.id, sizes: ['M'], colors: ['Beyaz'] },
+  })).json();
+  const variant = variants.data[0];
+  const adjusted = await request.post('/api/v1/stock/adjust', {
+    data: { variantId: variant.id, locationId, adjustmentType: 'MANUAL_INCREASE', quantity, reason: 'Açılış stoğu' },
+  });
+  expect(adjusted.ok()).toBeTruthy();
+  const barcode = await prisma.barcode.findFirstOrThrow({ where: { variantId: variant.id } });
+  return { product: product.data, variant, barcode: barcode.code, name: product.data.name as string };
+}
+
+const stockAt = async (variantId: string, locationId: string) =>
+  (await prisma.stockBalance.findUnique({ where: { locationId_variantId: { locationId, variantId } } }))?.quantity ?? 0;
+
+async function search(page: Page, term: string) {
+  const box = page.getByPlaceholder(/\(Enter\)/);
+  await box.fill(term);
+  await box.press('Enter');
+}
+
+/** The whole text of the physical stock tile, so that 0 does not also match 10 or 250. */
+const tileWith = (value: string) =>
+  new RegExp(`^Toplam Fiziksel Stok\\s*${value.replace(/\./g, '\\.')}\\s*Tüm Depolar`);
+
+test('dashboard shows the signed-in tenant totals', async ({ page }) => {
+  const total = await prisma.stockBalance.aggregate({
+    where: { tenantId: await tenantId(), variant: { product: { isDeleted: false } } },
+    _sum: { quantity: true },
+  });
+  expect(total._sum.quantity).toBeGreaterThan(0);
+
+  await page.goto('/');
+  const card = page.getByRole('link', { name: /Toplam Fiziksel Stok/ });
+  await expect(card).toHaveText(tileWith(new Intl.NumberFormat('tr-TR').format(total._sum.quantity!)));
+});
+
+test('products: a new product with generated variants is saved', async ({ page }) => {
+  const name = `Pamuk Sweatshirt ${run}`;
+  await page.goto('/products');
+  await page.getByRole('button', { name: 'Yeni Ürün Oluştur' }).click();
+  await page.getByLabel('Ürün adı').fill(name);
+  await page.getByLabel('Stok kodu (SKU)').fill(`SWT-${run}`);
+  await page.getByLabel('Alış fiyatı (TL)').fill('240');
+  await page.getByLabel('Satış fiyatı (TL)').fill('690');
+  await page.getByLabel('Bedenler (virgülle)').fill('S, M');
+  await page.getByLabel('Renkler (virgülle)').fill('Gri, Haki');
+  await page.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(page.getByLabel('Ürün adı')).toBeHidden();
+
+  await page.reload();
+  await search(page, name);
+  const row = page.getByRole('row', { name: new RegExp(name) });
+  await expect(row).toContainText('4 Varyant');
+  await row.getByRole('button', { name: 'Detay' }).click();
+  await expect(page.getByRole('cell', { name: /0 Adet/ })).toHaveCount(4);
+});
+
+test('stock control: a manual decrease is booked and shows in the history', async ({ page, request }) => {
+  const warehouse = await makeWarehouse('STOK', ['A-01-01-01']);
+  const shelf = warehouse.locations[0].id;
+  const stock = await makeStock(request, 'STK', shelf, 12);
+
+  await page.goto('/stock-control');
+  await search(page, stock.variant.variantSku);
+  await page.getByTitle('Manuel Stok Düzeltme').click();
+  await page.getByLabel('Düzeltme Türü').selectOption('MANUAL_DECREASE');
+  await page.getByLabel('Adet').fill('50');
+  await page.getByLabel('Açıklama / Sebep').fill('Rafta yırtık ürün ayrıldı');
+  await page.getByRole('button', { name: 'Düzeltmeyi Kaydet' }).click();
+  await expect(page.getByText('Yetersiz stok')).toBeVisible();
+  expect(await stockAt(stock.variant.id, shelf)).toBe(12);
+
+  await page.getByLabel('Adet').fill('2');
+  await page.getByRole('button', { name: 'Düzeltmeyi Kaydet' }).click();
+  await expect(page.getByRole('button', { name: 'Düzeltmeyi Kaydet' })).toBeHidden();
+  expect(await stockAt(stock.variant.id, shelf)).toBe(10);
+
+  // A drawer opened from a scrolled page must still cover the screen, not stay with the top of the page.
+  await page.evaluate(() => window.scrollTo(0, 250));
+  await page.getByTitle('Hareket Geçmişi').click();
+  await expect(page.getByRole('heading', { name: /Hareket Geçmişi/ })).toBeInViewport();
+  await expect(page.getByText('-2 Adet (Manuel Azalış)')).toBeInViewport();
+});
+
+test('counts: a counted and approved session sets the stock to what was counted', async ({ page, request }) => {
+  const warehouse = await makeWarehouse('SAYIM', ['C-01-01-01']);
+  const shelf = warehouse.locations[0].id;
+  const stock = await makeStock(request, 'CNT', shelf, 9);
+
+  await page.goto('/counts');
+  await page.getByRole('button', { name: 'Yeni Sayım Başlat' }).click();
+  await page.getByLabel('Depo').selectOption(warehouse.id);
+  await page.getByRole('button', { name: 'Sayımı Başlat' }).click();
+
+  const input = page.getByLabel(`${stock.variant.variantSku} C-01-01-01 sayılan`);
+  await expect(input).toBeVisible();
+  // Blind by default: the counter is not told what the system expects.
+  await expect(page.getByRole('cell', { name: '***' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Sayımı Tamamla' }).click();
+  await expect(page.getByText('1 satır henüz sayılmadı')).toBeVisible();
+
+  await input.fill('7');
+  await page.getByRole('button', { name: 'Sayımı Tamamla' }).click();
+  await page.getByRole('button', { name: 'Sayım Farklarını Onayla & Düzelt' }).click();
+  await expect(page.getByText('Sayım farkları onaylandı')).toBeVisible();
+  expect(await stockAt(stock.variant.id, shelf)).toBe(7);
+});
+
+test('transfers: the wizard moves scanned stock to the target shelf', async ({ page, request }) => {
+  const source = await makeWarehouse('KAYNAK', ['A-01-01-01']);
+  const target = await makeWarehouse('HEDEF', ['B-01-01-01']);
+  const stock = await makeStock(request, 'TRF', source.locations[0].id, 8);
+
+  await page.goto('/transfers');
+  await page.getByRole('button', { name: 'Yeni Transfer Oluştur' }).click();
+  const next = page.getByRole('button', { name: 'İleri' });
+  await page.getByRole('combobox').last().selectOption(source.id);
+  await next.click();
+  await page.getByRole('combobox').last().selectOption(target.id);
+  await next.click();
+  const scan = page.getByPlaceholder(/Barkod okutun/);
+  await scan.fill(stock.barcode);
+  await scan.press('Enter');
+  await next.click();
+  await page.getByRole('spinbutton').fill('20');
+  await next.click();
+  await expect(page.getByText('1 ile 8 arasında')).toBeVisible();
+  await page.getByRole('spinbutton').fill('3');
+  await next.click();
+  await page.getByRole('combobox').last().selectOption(target.locations[0].id);
+  await next.click();
+  await page.getByRole('button', { name: 'Transferi Başlat' }).click();
+  await expect(page.getByRole('button', { name: 'Transferi Başlat' })).toBeHidden();
+
+  expect(await stockAt(stock.variant.id, source.locations[0].id)).toBe(5);
+  expect(await stockAt(stock.variant.id, target.locations[0].id)).toBe(3);
+  await search(page, source.name);
+  await expect(page.getByRole('row', { name: new RegExp(source.name) })).toContainText('3 Adet');
+});
+
+test('reports: valuation shows database stock and the CSV carries it', async ({ page, request }) => {
+  const warehouse = await makeWarehouse('RAPOR', ['R-01-01-01']);
+  const stock = await makeStock(request, 'RPR', warehouse.locations[0].id, 6);
+
+  await page.goto('/reports');
+  await search(page, stock.variant.variantSku);
+  // 6 pieces bought at 200 and sold at 500.
+  const row = page.getByRole('row', { name: new RegExp(stock.variant.variantSku) });
+  await expect(row).toContainText('1.200,00');
+  await expect(row).toContainText('3.000,00');
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Stok Değerleme CSV İndir' }).click();
+  const csv = fs.readFileSync(await (await download).path(), 'utf8');
+  expect(csv).toContain(`"${stock.variant.variantSku}"`);
+  expect(csv).toContain('"1200.00"');
+
+  await page.getByRole('button', { name: 'Stok Hareket Raporları' }).click();
+  await expect(page.getByRole('row', { name: /Manuel Artış/ }).first()).toBeVisible();
+});
+
+test('notifications: database notifications are listed and stay read', async ({ page }) => {
+  const title = `Kritik stok: Keten Gömlek ${run}`;
+  const notification = await prisma.notification.create({
+    data: {
+      tenantId: await tenantId(),
+      type: 'CRITICAL_STOCK',
+      severity: 'WARNING',
+      title,
+      message: 'Beyaz M beden stoğu 3 adede düştü.',
+      entityType: 'ProductVariant',
+    },
+  });
+
+  await page.goto('/notifications');
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await page.getByRole('button', { name: 'Tümünü Okundu Yap' }).click();
+  await expect(page.getByRole('button', { name: /Okunmamış \(0\)/ })).toBeVisible();
+  const saved = await prisma.notification.findUniqueOrThrow({ where: { id: notification.id } });
+  expect(saved.isRead).toBe(true);
+});
+
+test('mobile drafts: sending and deleting a draft changes it on the server', async ({ page, request }) => {
+  const stock = await makeStock(request, 'DRF', (await makeWarehouse('TASLAK', ['T-01-01-01'])).locations[0].id, 1);
+  const makeDraft = async () => {
+    const draft = await (await request.post('/api/v1/mobile/drafts', { data: { action: 'CREATE_DRAFT', type: 'COUNT' } })).json();
+    await request.post('/api/v1/mobile/drafts', { data: { action: 'ADD_SCAN', draftId: draft.data.id, barcode: stock.barcode } });
+    return draft.data as { id: string; draftNumber: string };
+  };
+  const sent = await makeDraft();
+  const deleted = await makeDraft();
+  const status = async (id: string) => (await prisma.operationDraft.findUniqueOrThrow({ where: { id } })).status;
+  const card = (number: string) => page.locator('div.rounded-2xl').filter({ has: page.getByRole('heading', { name: number }) });
+
+  await page.goto('/mobile/drafts');
+  await card(sent.draftNumber).getByRole('button', { name: 'Eşitle' }).click();
+  await expect(page.getByText('Sayım taslağı sunucuya kaydedildi')).toBeVisible();
+  await expect(card(sent.draftNumber)).toHaveCount(0);
+  expect(await status(sent.id)).toBe('SYNCED');
+
+  await card(deleted.draftNumber).getByTitle('Sil').click();
+  await expect(card(deleted.draftNumber)).toHaveCount(0);
+  expect(await status(deleted.id)).toBe('CANCELLED');
+});
+
+test('an empty tenant sees empty states and its own name, not another tenant or sample rows', async ({ browser, baseURL }) => {
+  const name = `Boş Mağaza ${run}`;
+  const email = `bos-${run.toLowerCase()}@example.com`;
+  const password = requireEnv('ADMIN_SEED_PASSWORD');
+  const tenant = await prisma.tenant.create({ data: { name, code: `BOS-${run}` } });
+  const role = await prisma.role.create({ data: { tenantId: tenant.id, name: 'ADMIN' } });
+  const user = await prisma.user.create({
+    data: {
+      tenantId: tenant.id,
+      name: 'Deniz Yılmaz',
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: false,
+      userRoles: { create: { roleId: role.id } },
+    },
+  });
+  const permissions = await prisma.permission.findMany();
+  await prisma.rolePermission.createMany({ data: permissions.map((p) => ({ roleId: role.id, permissionId: p.id })) });
+
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+    const page = await context.newPage();
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Toplam Fiziksel Stok/ })).toHaveText(tileWith('0'));
+
+    for (const path of ['/products', '/stock-control', '/counts', '/transfers']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: 'Kayıt Bulunamadı' }), path).toBeVisible();
+    }
+    await page.goto('/reports');
+    await expect(page.getByRole('heading', { name: 'Henüz stok yok' })).toBeVisible();
+    await page.goto('/notifications');
+    await expect(page.getByRole('heading', { name: 'Henüz bildirim yok' })).toBeVisible();
+    await page.goto('/mobile/drafts');
+    await expect(page.getByRole('heading', { name: 'Bekleyen Taslak Yok' })).toBeVisible();
+  } finally {
+    await context.close();
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
+  }
+});

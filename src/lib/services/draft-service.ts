@@ -184,3 +184,36 @@ export async function getDraftDetails(tenantId: string, draftId: string) {
     });
   });
 }
+
+const CLOSED_STATUSES = [DraftStatus.SYNCED, DraftStatus.CANCELLED];
+
+export async function listOpenDrafts(tenantId: string, userId: string) {
+  return withTenantTransaction(tenantId, async (tx) => {
+    return tx.operationDraft.findMany({
+      // The count screen opens a draft on every visit; only drafts holding a scan are work to send.
+      where: { tenantId, userId, status: { notIn: CLOSED_STATUSES }, scanEvents: { some: { isReversed: false } } },
+      include: { items: { select: { quantity: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+}
+
+export async function cancelDraft(tenantId: string, userId: string, draftId: string) {
+  return withTenantTransaction(tenantId, async (tx) => {
+    const { count } = await tx.operationDraft.updateMany({
+      where: { id: draftId, tenantId, userId, status: { notIn: CLOSED_STATUSES } },
+      data: { status: DraftStatus.CANCELLED },
+    });
+    if (count === 0) {
+      throw new Error('Silinecek açık taslak bulunamadı.');
+    }
+    await createAuditLog({
+      tenantId,
+      userId,
+      action: 'DRAFT_CANCEL',
+      entity: 'OperationDraft',
+      entityId: draftId,
+      details: {},
+    }, tx);
+  });
+}

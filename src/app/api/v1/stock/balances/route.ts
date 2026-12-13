@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
     const variantId = searchParams.get('variantId');
 
     const where: any = { tenantId: auth.tenantId };
-    if (warehouseId) where.warehouseId = warehouseId;
+    // A balance carries no warehouse of its own; it belongs to the warehouse of its shelf.
+    if (warehouseId) where.location = { warehouseId };
     if (variantId) where.variantId = variantId;
 
     const balances = await prisma.stockBalance.findMany({
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
           include: { warehouse: true },
         },
         variant: {
-          include: { product: true },
+          include: { product: true, barcodes: true },
         },
       },
       orderBy: { updatedAt: 'desc' },

@@ -41,6 +41,20 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
     },
   });
 
+  const outflows = await prisma.stockMovementItem.groupBy({
+    by: ['variantId'],
+    where: {
+      tenantId,
+      variant: { product: { isDeleted: false } },
+      movement: {
+        createdAt: { gte: windowStartDate },
+        type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DEPO_TO_MAGAZA', 'DISPOSAL'] },
+      },
+    },
+    _sum: { quantity: true },
+  });
+  const outflowByVariant = new Map(outflows.map((o) => [o.variantId, o._sum.quantity || 0]));
+
   const alerts: SmartAlertItem[] = [];
 
   for (const variant of variants) {
@@ -54,20 +68,7 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
       0
     );
 
-    // Get outflows in the last N days
-    const outflowAggregate = await prisma.stockMovementItem.aggregate({
-      where: {
-        tenantId,
-        variantId: variant.id,
-        movement: {
-          createdAt: { gte: windowStartDate },
-          type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DEPO_TO_MAGAZA', 'DISPOSAL'] },
-        },
-      },
-      _sum: { quantity: true },
-    });
-
-    const totalOutflow = outflowAggregate._sum.quantity || 0;
+    const totalOutflow = outflowByVariant.get(variant.id) || 0;
     const averageDailyOutflow = Math.max(0, totalOutflow / daysWindow);
 
     let daysUntilStockout: number | null = null;
@@ -76,7 +77,7 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
     }
 
     const supplierLeadTimeDays = 7;
-    const safetyStock = variant.product.criticalStockLevel || 5;
+    const safetyStock = variant.product.criticalStockLevel ?? 5;
     const targetStock = variant.product.minOrderLevel || 20;
 
     const reorderPoint = Math.ceil(averageDailyOutflow * supplierLeadTimeDays + safetyStock);

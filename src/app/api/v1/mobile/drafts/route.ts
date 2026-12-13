@@ -5,6 +5,8 @@ import {
   addScanEventToDraft,
   undoLastScanEvent,
   getDraftDetails,
+  listOpenDrafts,
+  cancelDraft,
 } from '@/lib/services/draft-service';
 
 export async function GET(request: NextRequest) {
@@ -13,7 +15,8 @@ export async function GET(request: NextRequest) {
     const draftId = request.nextUrl.searchParams.get('id');
 
     if (!draftId) {
-      return NextResponse.json({ error: 'id parametresi gereklidir.' }, { status: 400 });
+      const drafts = await listOpenDrafts(auth.tenantId, auth.userId);
+      return NextResponse.json({ success: true, data: drafts });
     }
 
     const draft = await getDraftDetails(auth.tenantId, draftId);
@@ -59,6 +62,20 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ error: 'Geçersiz action parametresi.' }, { status: 400 });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: error.statusCode || 400 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await requireAuthContext(request, 'STOCK_VIEW');
+    const draftId = request.nextUrl.searchParams.get('id');
+    if (!draftId) {
+      return NextResponse.json({ error: 'id parametresi gereklidir.' }, { status: 400 });
+    }
+    await cancelDraft(auth.tenantId, auth.userId, draftId);
+    return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: error.statusCode || 400 });
   }

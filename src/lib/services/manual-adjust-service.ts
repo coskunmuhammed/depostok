@@ -25,8 +25,8 @@ export async function processManualStockAdjustment(params: ManualStockAdjustment
   }
 
   // Fetch location to get warehouse
-  const location = await prisma.location.findUnique({
-    where: { id: locationId },
+  const location = await prisma.location.findFirst({
+    where: { id: locationId, tenantId },
   });
 
   if (!location) {
@@ -39,7 +39,7 @@ export async function processManualStockAdjustment(params: ManualStockAdjustment
   const movement = await executeStockMovement({
     tenantId,
     type: adjustmentType,
-    createdById: userId,
+    userId,
     documentNo,
     notes: `MANUEL DÜZELTME (${adjustmentType}): ${reason}`,
     idempotencyKey: idempotencyKey || `ADJ-KEY-${tenantId}-${locationId}-${variantId}-${Date.now()}`,

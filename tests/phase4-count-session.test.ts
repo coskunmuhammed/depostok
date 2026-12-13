@@ -119,7 +119,7 @@ describe('Phase 4 Count Session & Approval Integration Test Suite', () => {
     // 2. Count Items: Scanned 105 items (+5 surplus found in warehouse)
     await superuserPrisma.countItem.updateMany({
       where: { sessionId: session.id, variantId },
-      data: { countedQuantity: 105, difference: 5 },
+      data: { countedQuantity: 105, difference: 5, scannedByUserId: userId },
     });
 
     // 3. Complete Count Session
@@ -154,5 +154,21 @@ describe('Phase 4 Count Session & Approval Integration Test Suite', () => {
         sessionId: session.id,
       })
     ).rejects.toThrow(/zaten/);
+  });
+
+  // Intent: a line nobody counted still holds 0, so neither completing nor approving may write it to stock.
+  it('2. Should refuse to complete with an uncounted line, or to approve a count still in progress', async () => {
+    const stock = async () =>
+      (await superuserPrisma.stockBalance.findFirstOrThrow({ where: { tenantId, locationId, variantId } })).quantity;
+    const before = await stock();
+    const session = await startCountSession({ tenantId, userId, warehouseId, notes: 'Raf kontrolü' });
+
+    await expect(completeCountSession({ tenantId, userId, sessionId: session.id })).rejects.toThrow(
+      /1 satır henüz sayılmadı/
+    );
+    await expect(approveCountSession({ tenantId, userId, sessionId: session.id })).rejects.toThrow(
+      /tamamlanmadan onaylanamaz/
+    );
+    expect(await stock()).toBe(before);
   });
 });

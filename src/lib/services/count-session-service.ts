@@ -45,6 +45,7 @@ export async function startCountSession(input: StartCountInput) {
         warehouseId: input.warehouseId,
         createdById: input.userId,
         status: CountStatus.IN_PROGRESS,
+        isBlindCount: input.isBlindCount ?? true,
         notes: input.notes,
       },
     });
@@ -84,6 +85,44 @@ export async function startCountSession(input: StartCountInput) {
   });
 }
 
+export interface RecordCountInput {
+  tenantId: string;
+  userId: string;
+  sessionId: string;
+  items: Array<{ id: string; countedQuantity: number }>;
+}
+
+export async function recordCountedQuantities(input: RecordCountInput) {
+  return withTenantTransaction(input.tenantId, async (tx) => {
+    const session = await tx.countSession.findFirst({
+      where: { id: input.sessionId, tenantId: input.tenantId, status: CountStatus.IN_PROGRESS },
+    });
+    if (!session) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Yalnızca devam eden sayıma miktar girilebilir.');
+    }
+
+    for (const entry of input.items) {
+      if (!Number.isInteger(entry.countedQuantity) || entry.countedQuantity < 0) {
+        throw new LedgerError('INSUFFICIENT_STOCK', 'Sayılan miktar 0 veya pozitif tam sayı olmalıdır.');
+      }
+      const item = await tx.countItem.findFirst({
+        where: { id: entry.id, sessionId: session.id, tenantId: input.tenantId },
+      });
+      if (!item) {
+        throw new LedgerError('CROSS_TENANT_REFERENCE', 'Sayım satırı bu oturuma ait değil.');
+      }
+      await tx.countItem.update({
+        where: { id: item.id },
+        data: {
+          countedQuantity: entry.countedQuantity,
+          difference: entry.countedQuantity - item.expectedQuantity,
+          scannedByUserId: input.userId,
+        },
+      });
+    }
+  });
+}
+
 export async function completeCountSession(input: CompleteCountInput) {
   return withTenantTransaction(input.tenantId, async (tx) => {
     const session = await tx.countSession.findFirst({
@@ -96,6 +135,14 @@ export async function completeCountSession(input: CompleteCountInput) {
 
     if (session.status !== CountStatus.IN_PROGRESS) {
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Yalnızca DEVAM EDEN sayım oturumları tamamlanabilir.');
+    }
+
+    // An untouched line still holds 0, so approving it would write the whole shelf off.
+    const uncounted = await tx.countItem.count({
+      where: { sessionId: session.id, tenantId: input.tenantId, scannedByUserId: null },
+    });
+    if (uncounted > 0) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', `${uncounted} satır henüz sayılmadı. Boş rafa 0 girin.`);
     }
 
     const updated = await tx.countSession.update({
@@ -128,7 +175,11 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Bu sayım oturumu zaten onaylanmış.', 409);
     }
 
-    if (session.status !== CountStatus.WAITING_APPROVAL && session.status !== CountStatus.IN_PROGRESS) {
+    if (session.status === CountStatus.IN_PROGRESS) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım tamamlanmadan onaylanamaz.');
+    }
+
+    if (session.status !== CountStatus.WAITING_APPROVAL) {
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu onaya uygun durumda değil.');
     }
 
