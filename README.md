@@ -12,7 +12,6 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 
 - ÖKC (yazar kasa) ve e-Arşiv bağlantısı
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
-- Seed betiği olmadan ilk mağaza kurulumu ve ürün içe aktarma ekranı
 - Stok öneri motorunun uygulama içi bildirimleri
 - Fatura uyuşmazlığını onaylama ya da reddetme akışı
 - Kasada nakit giriş-çıkışı, gün sonu (Z) raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
@@ -47,6 +46,22 @@ Tarayıcıdan `http://localhost:3000` adresine gidin. Yönetici e-postası `admi
 
 Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldurun ve `docker compose up -d postgres`, `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npx prisma db seed` komutlarını sırayla çalıştırın.
 
+## Seed olmadan mağaza kurulumu
+
+Gerçek bir mağaza için örnek veri yüklemeden kurulum:
+
+1. `.env` dosyasını hazırlayın (`.env.example`). `SETUP_TOKEN` için en az 16 karakterlik rastgele bir değer yazın.
+2. `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın; `db seed` çalıştırmayın.
+3. Uygulamayı başlatıp `http://localhost:3000/setup` adresini açın. Mağaza adı, yönetici hesabı ve kurulum anahtarı istenir. Bu sayfa yalnızca veritabanında hiç mağaza yokken çalışır.
+4. Açılan **Kurulum sihirbazı** (`/onboarding`) sırayla firma, şube, depo, raf, kasa, kullanıcı ve yönetici PIN'i, ürünler ve açılış stoğunu tamamlatır. Tanımlar sonradan **Ayarlar** ekranından değiştirilir.
+
+## Dosyadan içe aktarma
+
+**İçe Aktarma** ekranı (`/import`) Excel (`.xlsx`) ve CSV (UTF-8 ya da Windows-1254; `;`, `,` veya sekme ayraçlı) okur. Dosya önce önizlenir; hatalı satır varsa hiçbir kayıt yazılmaz.
+
+- **Ürünler:** bir satır bir çeşittir (ürün kodu, beden, renk). Aynı dosyayı yeniden yüklemek çift kayıt açmaz; değişen ad, marka, kategori, KDV ve fiyatlar güncellenir. Boş barkoda mağaza içi bir EAN-13 verilir. Ürün oluşturma, ürün güncelleme ve fiyat güncelleme yetkileri gerekir.
+- **Açılış stoğu:** indirilen sayım listesine adetler yazılıp yüklenir. Yalnızca hareketi ve stoğu olmayan raf-ürün çiftine yazılır; sonrası sayım veya stok düzeltmeyle yapılır. Stok düzeltme yetkisi gerekir.
+
 ## Ortam değişkenleri
 
 | Değişken | Açıklama |
@@ -56,6 +71,7 @@ Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldu
 | `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı |
 | `RUNTIME_DATABASE_URL` | Uygulamanın çalışırken kullandığı bağlantı; boşsa uygulama açılmaz |
 | `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı. Yerleşik bir yedek anahtar yoktur; boşsa ya da `CHANGE_ME` ise uygulama açılmaz |
+| `SETUP_TOKEN` | Boş veritabanında `/setup` sayfasının istediği anahtar (en az 16 karakter); boşsa ilk kurulum sayfası kapalıdır |
 | `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının ilk şifresi |
 | `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
@@ -65,12 +81,14 @@ Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bi
 
 - Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
 - API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
-- Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır ve `npm run db:seed` ile veritabanına işlenir. Güncellemeden sonra seed'i çalıştırın.
+- Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır. `npm run db:seed` bunları yalnızca seed ile kurulan örnek mağazaya (`DIDIM-001`) işler; o kurulumda güncellemeden sonra seed'i çalıştırın. `/setup` ile kurulan mağazada seed çalıştırmayın: örnek mağazayı, `admin@didimkiyi.com` hesabını ve örnek ürün ile rafları gerçek veritabanına ekler.
+- Yönetici, her rolün yetkilerini Kullanıcılar ekranındaki "Rol yetkileri" sayfasından (`/users/roles`) ekleyip çıkarır. Sayfa `USER_MANAGE` yetkisi ister; değişiklik bir sonraki istekte geçerli olur ve denetim kaydına yazılır. `ADMIN` rolü her yetkiye sahiptir ve değiştirilemez. `/setup` ile kurulan mağazada sonraki sürümlerde eklenen yetkiler rollerde işaretsiz görünür; hangi role verileceğine yönetici karar verir. Sunucunun henüz denetlemediği yetkiler listelenmez. Seed ile kurulan örnek mağazada `db:seed` yeniden çalıştırılırsa çıkarılan varsayılan yetkiler geri eklenir.
+  - Karar (13 Aralık 2026): rollerin yetkilerini mağaza yöneticisi belirler. Gerekçe: hangi rolün ne yapabileceği mağazaya göre değişir ve sonradan eklenen bir yetkiyi kimseye sorulmadan bir role vermek doğru değildir.
 - POS test laboratuvarının veri yükleme ve sıfırlama uçları canlı ortamda (`NODE_ENV=production`) kapalıdır.
 
 ### Mevcut kurulumu güncelleme
 
-`.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy`, `node scripts/provision_runtime_user.js`, `npm run db:seed` çalıştırın.
+`.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın. Yalnızca seed ile kurulan örnek mağazada ardından `npm run db:seed` çalıştırın; `/setup` ile kurulan mağazada çalıştırmayın.
 
 ## Yönetici onayı
 
@@ -78,7 +96,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 
 - Eşiği aşan kasa farkında yöneticinin kendi e-postası ve şifresi istenir.
 - Kasiyerin indirim sınırını (%10) aşan satış, `POST /api/v1/pos/manager-override` ile alınmış bir onay kimliği (`managerApprovalId`) ister. Onay 15 dakika geçerlidir, bir kez ve onaylanan yüzdeye kadar kullanılır.
-- PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN atayan bir ekran henüz yoktur.
+- PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN, **Kullanıcılar** ekranından yalnızca yöneticilere atanır (4-8 rakam) ve iki kullanıcı aynı PIN'i alamaz.
 
 ## Veritabanı ve migration'lar
 
@@ -109,7 +127,7 @@ Betik önce veritabanının `prisma/schema.prisma` ile birebir aynı olduğunu d
 | `npm run build` | Prisma client üretir ve uygulamayı derler |
 | `npm test` | Vitest birim ve entegrasyon testleri (veritabanı gerekir) |
 | `npm run test:e2e` | Playwright uçtan uca testleri (uygulama ve veritabanı gerekir) |
-| `npm run db:seed` | Başlangıç verisini yeniden yükler |
+| `npm run db:seed` | Örnek mağaza verisini yeniden yükler; `/setup` ile kurulan mağazada çalıştırmayın |
 
 Testler `DATABASE_URL` ve `RUNTIME_DATABASE_URL` değerlerini `.env` dosyasından okur. Testler tek bir veritabanını paylaştığı için sırayla çalışır.
 

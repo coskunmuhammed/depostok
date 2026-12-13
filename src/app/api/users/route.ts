@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
+import { hashPassword } from '@/lib/auth';
+import { userAccessInclude } from '@/lib/auth-context';
+import { isManagerUser } from '@/lib/manager';
 
 export const GET = apiRoute('USER_VIEW', async (request, auth) => {
   const users = await prisma.user.findMany({
     where: { tenantId: auth.tenantId },
     include: {
-      userRoles: {
-        include: { role: true },
-      },
+      ...userAccessInclude,
       locationAccess: {
         include: { warehouse: true },
       },
@@ -24,6 +25,8 @@ export const GET = apiRoute('USER_VIEW', async (request, auth) => {
     status: u.status,
     createdAt: u.createdAt,
     roles: u.userRoles.map((ur) => ur.role.name),
+    isManager: isManagerUser(u),
+    hasPin: u.pinHash !== null,
     warehouses: u.locationAccess.map((la) => la.warehouse.name),
   }));
 
@@ -33,7 +36,7 @@ export const GET = apiRoute('USER_VIEW', async (request, auth) => {
 export const POST = apiRoute('USER_MANAGE', async (request, auth) => {
   const body = await request.json();
 
-  const { name, email, password, roleName = 'DEPO_SORUMLUSU' } = body;
+  const { name, email, password, roleName = 'WAREHOUSE_STAFF' } = body;
 
   if (!name || !email || !password) {
     return NextResponse.json({ error: 'Ad, e-posta ve şifre zorunludur.' }, { status: 400 });
@@ -47,19 +50,13 @@ export const POST = apiRoute('USER_MANAGE', async (request, auth) => {
     return NextResponse.json({ error: 'Bu e-posta adresiyle kayıtlı kullanıcı zaten mevcut.' }, { status: 400 });
   }
 
-  // Ensure role exists
-  let role = await prisma.role.findFirst({
+  // A role made up on the fly would hold no permission, leaving a user who can do nothing.
+  const role = await prisma.role.findFirst({
     where: { tenantId: auth.tenantId, name: roleName },
   });
 
   if (!role) {
-    role = await prisma.role.create({
-      data: {
-        tenantId: auth.tenantId,
-        name: roleName,
-        description: `${roleName} Yetki Rolü`,
-      },
-    });
+    return NextResponse.json({ error: 'Geçersiz yetki rolü.' }, { status: 400 });
   }
 
   const user = await prisma.user.create({
@@ -67,7 +64,7 @@ export const POST = apiRoute('USER_MANAGE', async (request, auth) => {
       tenantId: auth.tenantId,
       name,
       email: email.toLowerCase().trim(),
-      passwordHash: password, // In production, bcrypt hash
+      passwordHash: await hashPassword(password),
       status: 'ACTIVE',
       userRoles: {
         create: {

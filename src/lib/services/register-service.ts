@@ -49,6 +49,15 @@ export async function createRegister(auth: AuthContext, input: CreateRegisterInp
       throw new AppError('Kasa oluşturma yetkiniz bulunmamaktadır.', 403);
     }
 
+    // The shelf sales leave from has to be in the register's warehouse, and that warehouse in its branch.
+    const location = await tx.location.findFirst({
+      where: { id: input.defaultLocationId, warehouseId: input.warehouseId, tenantId: auth.tenantId },
+      include: { warehouse: true },
+    });
+    if (!location || location.warehouse.branchId !== input.branchId) {
+      throw new AppError('Şube, depo ve raf birbiriyle uyuşmuyor.');
+    }
+
     // 2. Check duplicate code
     const existing = await tx.cashRegister.findFirst({
       where: { tenantId: auth.tenantId, code: input.code },

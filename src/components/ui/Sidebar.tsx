@@ -28,7 +28,8 @@ import {
   Store,
   Calculator,
   X,
-  ShieldCheck
+  ShieldCheck,
+  Upload
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { PermissionGuard } from './PermissionGuard';
@@ -60,6 +61,7 @@ export function Sidebar({
     { label: 'Kasa Dashboard', href: '/pos/dashboard', icon: Calculator, permission: 'RETAIL_REGISTER_VIEW' },
     { label: 'Satış Geçmişi', href: '/sales', icon: Receipt, permission: 'RETAIL_SALE_VIEW' },
     { label: 'Ürünler', href: '/products', icon: Package, permission: 'PRODUCT_VIEW' },
+    { label: 'İçe Aktarma', href: '/import', icon: Upload, permission: 'PRODUCT_CREATE' },
     { label: 'Barkod ve Etiket', href: '/labels', icon: Barcode, permission: 'LABEL_PRINT' },
     { label: 'Stok', href: '/stock-control', icon: Layers, permission: 'STOCK_VIEW' },
     { label: 'Mal Kabul', href: '/goods-receipts', icon: Truck, permission: 'STOCK_RECEIVE' },

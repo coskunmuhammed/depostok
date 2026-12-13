@@ -61,7 +61,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 | Tarih | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- |
-| 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. | Henüz yok |
+| 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. Sonradan eklenen bir yetki de kimseye sorulmadan bir role verilmesin. | Uygulandı |
 
 ## Bekleyen kararlar
 

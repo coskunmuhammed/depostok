@@ -2,7 +2,11 @@
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json', ...init?.headers } : init?.headers,
+    // A FormData body names its own content type, with the boundary only the browser knows.
+    headers:
+      init?.body && !(init.body instanceof FormData)
+        ? { 'Content-Type': 'application/json', ...init?.headers }
+        : init?.headers,
   });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || body.success === false) {

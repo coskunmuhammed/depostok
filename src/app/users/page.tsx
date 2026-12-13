@@ -19,6 +19,9 @@ import {
   Loader2
 } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
+import { PinModal } from './PinModal';
+import Link from 'next/link';
+import { ROLE_LABELS } from '@/lib/permission-labels';
 
 interface UserItem {
   id: string;
@@ -28,6 +31,8 @@ interface UserItem {
   createdAt: string;
   roles: string[];
   warehouses: string[];
+  isManager: boolean;
+  hasPin: boolean;
 }
 
 export default function UsersPage() {
@@ -43,8 +48,10 @@ export default function UsersPage() {
     name: '',
     email: '',
     password: '',
-    roleName: 'DEPO_SORUMLUSU',
+    roleName: 'WAREHOUSE_STAFF',
   });
+
+  const [pinUser, setPinUser] = useState<UserItem | null>(null);
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -92,7 +99,7 @@ export default function UsersPage() {
         name: '',
         email: '',
         password: '',
-        roleName: 'DEPO_SORUMLUSU',
+        roleName: 'WAREHOUSE_STAFF',
       });
       fetchUsers();
     } catch (err: any) {
@@ -169,6 +176,22 @@ export default function UsersPage() {
       ),
     },
     {
+      key: 'pin',
+      header: 'Yönetici PIN',
+      accessor: (row: UserItem) =>
+        row.isManager && row.status === 'ACTIVE' ? (
+          <button
+            type="button"
+            onClick={() => setPinUser(row)}
+            className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer whitespace-nowrap"
+          >
+            {row.hasPin ? 'PIN Değiştir' : 'PIN Ata'}
+          </button>
+        ) : (
+          <span className="text-[11px] text-slate-400">—</span>
+        ),
+    },
+    {
       key: 'createdAt',
       header: 'Kayıt Tarihi',
       accessor: (row: UserItem) => (
@@ -199,6 +222,9 @@ export default function UsersPage() {
         subtitle="Sistem kullanıcıları, yetki rolleri, mobil terminal erişimleri ve depo izin yetkileri."
         actions={
           <div className="flex items-center gap-2">
+            <Link href="/users/roles" className="bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-700 font-semibold text-xs px-3.5 py-2 transition-colors">
+              Rol yetkileri
+            </Link>
             <button
               onClick={fetchUsers}
               className="p-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-700 transition-colors cursor-pointer"
@@ -264,6 +290,8 @@ export default function UsersPage() {
           keyExtractor={(row) => row.id}
         />
       </div>
+
+      {pinUser && <PinModal user={pinUser} onClose={() => setPinUser(null)} onSaved={fetchUsers} />}
 
       {/* Add User Modal */}
       {isModalOpen && (
@@ -333,10 +361,9 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
                   className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
                 >
-                  <option value="ADMIN">ADMIN (Tam Yetkili Yönetici)</option>
-                  <option value="DEPO_SORUMLUSU">DEPO_SORUMLUSU (Depo Operasyonları)</option>
-                  <option value="MAL_KABUL">MAL_KABUL (Mal Kabul Elemanı)</option>
-                  <option value="SAYIM_ELEMANI">SAYIM_ELEMANI (Mobil Terminal Sayım)</option>
+                  {Object.entries(ROLE_LABELS).map(([name, label]) => (
+                    <option key={name} value={name}>{name === 'ADMIN' ? `${label} (tam yetki)` : label}</option>
+                  ))}
                 </select>
               </div>
 

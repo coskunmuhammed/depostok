@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shield, Lock, Mail, Store, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { AvenqFooter, PoweredByAvenqButton } from '@/components/ui/AvenqFooter';
@@ -12,6 +12,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
+
+  // An empty install has no account to sign in with.
+  useEffect(() => {
+    fetch('/api/setup')
+      .then((res) => res.json())
+      .then((body) => setNeedsSetup(body.data?.needed === true))
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +92,12 @@ export default function LoginPage() {
               <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-400" />
               <span>Giriş başarılı! Yönlendiriliyorsunuz...</span>
             </div>
+          )}
+
+          {needsSetup && (
+            <a href="/setup" className="block text-sm font-semibold text-sky-300 bg-sky-950/60 border border-sky-800/50 p-3.5 rounded-xl hover:underline">
+              Henüz mağaza yok. İlk kurulumu başlatın.
+            </a>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">

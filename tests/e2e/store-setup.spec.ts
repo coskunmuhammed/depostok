@@ -1,0 +1,65 @@
+// Intent (the captain's ask): products load from a file with a preview, and a manager gets a PIN on the
+// users screen. The screens' own wiring: the file upload and the PIN form.
+import { test, expect } from '@playwright/test';
+
+const run = Date.now().toString().slice(-8);
+
+test('import screen: a previewed file is imported and a second preview finds nothing new', async ({ page }) => {
+  const file = {
+    name: 'urunler.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Ürün Kodu;Ürün Adı;Beden;Renk;Alış Fiyatı;Satış Fiyatı\nE2E-${run};Keten Gömlek;M;Beyaz;210,50;549,90\n`),
+  };
+  await page.goto('/import');
+  await page.locator('input[type=file]').setInputFiles(file);
+  await page.getByRole('button', { name: 'Önizle' }).click();
+  await expect(page.getByRole('status')).toHaveText('Önizleme: henüz hiçbir kayıt yazılmadı.');
+
+  await page.getByRole('button', { name: 'İçe Aktar' }).click();
+  await expect(page.getByRole('status')).toHaveText('İçe aktarma tamamlandı.');
+  await expect(page.getByRole('row', { name: new RegExp(`E2E-${run}`) })).toContainText('Yeni çeşit, barkod otomatik verildi');
+
+  await page.getByRole('button', { name: 'Önizle' }).click();
+  await expect(page.getByRole('status')).toHaveText('Aktarılacak yeni bir şey yok.');
+});
+
+test('users screen: a manager is given a PIN', async ({ page }) => {
+  const email = `pin-${run}@didimkiyi.test`;
+  const created = await page.request.post('/api/users', {
+    data: { name: `Müdür ${run}`, email, password: 'Mudur-Sifresi-7', roleName: 'MANAGER' },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.goto('/users');
+  const row = page.getByRole('row', { name: new RegExp(email) });
+  await row.getByRole('button', { name: 'PIN Ata' }).click();
+  await page.getByLabel('Yeni PIN', { exact: true }).fill(run);
+  await page.getByLabel('Yeni PIN (tekrar)').fill(run);
+  await page.getByRole('button', { name: "PIN'i Kaydet" }).click();
+  await expect(row.getByRole('button', { name: 'PIN Değiştir' })).toBeVisible();
+});
+
+// Intent (the captain's ruling): the administrator adds and removes what a role can do.
+test('role screen: a ticked permission is still ticked after reload, and can be removed again', async ({ page }) => {
+  await page.goto('/users');
+  await page.getByRole('link', { name: 'Rol yetkileri', exact: true }).click();
+  const open = () => page.getByRole('button', { name: 'Sayım personeli' }).click();
+  const box = page.getByRole('checkbox', { name: 'Denetim kayıtlarını görme' });
+  const save = async () => {
+    await page.getByRole('button', { name: 'Yetkileri Kaydet' }).click();
+    await expect(page.getByRole('status')).toContainText('Kaydedildi');
+  };
+
+  await open();
+  await box.check();
+  await save();
+  await page.reload();
+  await open();
+  await expect(box).toBeChecked();
+
+  await box.uncheck();
+  await save();
+  await page.reload();
+  await open();
+  await expect(box).not.toBeChecked();
+});
