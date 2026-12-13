@@ -169,7 +169,8 @@ test('invoice wizard records the invoice of a goods receipt and matches it', asy
   await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
 
   const row = page.getByRole('row').filter({ hasText: invoiceNumber });
-  await expect(row).toContainText('Eşleşti');
+  // Exact, because the row's "Yeniden Eşleştir" button also contains the word.
+  await expect(row.getByText('Eşleşti', { exact: true })).toBeVisible();
   await expect(row).toContainText('2.160,00');
 });
 
