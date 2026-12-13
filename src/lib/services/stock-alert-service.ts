@@ -104,6 +104,23 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
         alertType: 'CRITICAL_STOCK',
         explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre ${daysText} tükenecek. Yeniden sipariş önerisi: ${recommendedOrderQuantity} adet.`,
       });
+    } else if (sellableQuantity + openPoQuantity <= reorderPoint) {
+      // Open orders count here so that a variant already ordered in sufficient quantity stays quiet.
+      const suggestion = recommendedOrderQuantity > 0 ? ` Yeniden sipariş önerisi: ${recommendedOrderQuantity} adet.` : '';
+      alerts.push({
+        variantId: variant.id,
+        productName: variant.product.name,
+        variantSku: variant.variantSku,
+        barcode,
+        sellableQuantity,
+        openPoQuantity,
+        averageDailyOutflow: Number(averageDailyOutflow.toFixed(2)),
+        daysUntilStockout,
+        reorderPoint,
+        recommendedOrderQuantity,
+        alertType: 'REORDER_RECOMMENDED',
+        explanation: `Veri tabanlı öneri: Son ${daysWindow} gündeki çıkış hızına (${averageDailyOutflow.toFixed(1)} adet/gün) göre eldeki ve siparişteki toplam ${sellableQuantity + openPoQuantity} adet, yeniden sipariş noktasında veya altında (${reorderPoint} adet).${suggestion}`,
+      });
     } else if (totalOutflow === 0 && sellableQuantity > 10) {
       alerts.push({
         variantId: variant.id,

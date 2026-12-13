@@ -4,11 +4,13 @@ import { prisma } from '@/lib/prisma';
 import { calculateSmartStockAlerts } from '@/lib/services/stock-alert-service';
 
 // Intent: the smart stock recommendation engine creates notifications, and a repeat of the same
-// alert is not duplicated.
+// alert is not duplicated. A variant above its critical level but, with open orders, at or below its
+// reorder point is announced too.
 describe('Smart stock engine notifications', () => {
   const tenantId = `tenant_stock_notify_${Date.now()}`;
   let lowVariantId: string;
   let emptyVariantId: string;
+  let reorderVariantId: string;
 
   beforeAll(async () => {
     await prisma.tenant.create({ data: { id: tenantId, name: 'Didim Bildirim Tenant', code: `SN_${Date.now()}` } });
@@ -41,6 +43,34 @@ describe('Smart stock engine notifications', () => {
     lowVariantId = await addVariant('S', 2);
     emptyVariantId = await addVariant('M', 0);
     await addVariant('L', 40); // healthy: reported only as dead stock
+
+    // 30 sold in 30 days: 1 a day, so the reorder point is 7 days of sales plus the critical level, 12.
+    reorderVariantId = await addVariant('XL', 8);
+    const orderedVariantId = await addVariant('XXL', 8); // 8 on hand and 10 on order: above the point
+    const user = await prisma.user.create({
+      data: { tenantId, name: 'Satın Alma', email: `satinalma_${Date.now()}@didim.com`, passwordHash: 'x' },
+    });
+    await prisma.stockMovement.create({
+      data: {
+        tenantId, movementNumber: 'SM-SATIS-1', type: 'SATIS', createdById: user.id,
+        items: {
+          create: [reorderVariantId, orderedVariantId].map((variantId) => ({ tenantId, variantId, quantity: 30 })),
+        },
+      },
+    });
+    const supplier = await prisma.supplier.create({ data: { tenantId, company: 'Ege Tekstil' } });
+    await prisma.purchaseOrder.create({
+      data: {
+        tenantId, orderNumber: 'PO-1', supplierId: supplier.id, status: 'SENT',
+        subtotal: 3000, vatAmount: 600, totalAmount: 3600,
+        items: {
+          create: {
+            tenantId, variantId: orderedVariantId, orderedQuantity: 10,
+            unitCost: 300, vatAmount: 600, lineTotal: 3600,
+          },
+        },
+      },
+    });
   });
 
   afterAll(async () => {
@@ -55,13 +85,14 @@ describe('Smart stock engine notifications', () => {
       select: { entityId: true, type: true, title: true, severity: true, isRead: true },
     });
 
-  it('writes one unread notification per critical variant, however often and concurrently it runs', async () => {
+  it('writes one unread notification per critical or reorder-due variant, however often and concurrently it runs', async () => {
     await Promise.all([1, 2, 3, 4, 5].map(() => calculateSmartStockAlerts(tenantId)));
     await calculateSmartStockAlerts(tenantId);
 
     expect(await stored()).toEqual([
       { entityId: lowVariantId, type: 'CRITICAL_STOCK', title: 'DÜŞÜK STOK UYARISI', severity: 'WARNING', isRead: false },
       { entityId: emptyVariantId, type: 'CRITICAL_STOCK', title: 'STOK TÜKENDİ', severity: 'CRITICAL', isRead: false },
+      { entityId: reorderVariantId, type: 'REORDER_RECOMMENDED', title: 'YENİDEN SİPARİŞ ÖNERİSİ', severity: 'WARNING', isRead: false },
     ]);
   });
 });
