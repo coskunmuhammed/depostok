@@ -10,7 +10,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { FormError } from '@/components/ui/FormError';
 import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency, formatDate, formatNumber } from '@/lib/formatters';
 
 const field = 'w-full mt-1 border border-slate-200 rounded-lg p-2 text-xs';
 const primary = 'inline-flex items-center gap-2 bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50';
@@ -60,7 +60,7 @@ function CustomerDrawer({ customer, groups, onClose, onChanged }: { customer: an
 
         <div className="grid grid-cols-3 gap-2 text-center">
           {[
-            ['Sadakat puanı', loyalty.data ? Number(loyalty.data.pointsBalance) : '-'],
+            ['Sadakat puanı', loyalty.data ? formatNumber(loyalty.data.pointsBalance) : '-'],
             ['Alışveriş', history.data?.stats.totalSalesCount ?? '-'],
             ['Toplam', history.data ? formatCurrency(history.data.stats.totalSpent) : '-'],
           ].map(([label, value]) => (

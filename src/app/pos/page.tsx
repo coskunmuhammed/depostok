@@ -11,6 +11,7 @@ import { ManagerPinModal } from '@/components/pos/manager-pin-modal';
 import { api } from '@/lib/client/api';
 import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
+import { formatNumber } from '@/lib/formatters';
 import {
   ShoppingCart,
   Barcode as BarcodeIcon,
@@ -937,7 +938,7 @@ export default function PosTerminalPage() {
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/40 text-xs max-w-[240px]">
                 <button onClick={() => setShowCustomerModal(true)} className="text-left min-w-0">
                   <div className="font-bold text-white truncate">{selectedCustomer.firstName} {selectedCustomer.lastName}</div>
-                  <div className="text-indigo-300">{loyaltyPoints === null ? 'Müşteri' : `${loyaltyPoints} puan`}</div>
+                  <div className="text-indigo-300">{loyaltyPoints === null ? 'Müşteri' : `${formatNumber(loyaltyPoints)} puan`}</div>
                 </button>
                 <button onClick={() => setSelectedCustomer(null)} aria-label="Müşteriyi kaldır" className="text-slate-400 hover:text-white">
                   <X className="w-4 h-4" />
@@ -1277,7 +1278,7 @@ export default function PosTerminalPage() {
               {tenderError && <p role="alert" className="font-bold text-rose-400">{tenderError}</p>}
               {selectedCustomer && loyaltyPoints !== null && loyaltyPoints > 0 && (
                 <label className="flex items-center justify-between gap-3 text-slate-300 font-bold">
-                  <span>Kullanılacak puan (bakiye {loyaltyPoints}, 1 puan = {DEFAULT_LOYALTY_POLICY.redeemRate} ₺)</span>
+                  <span>Kullanılacak puan (bakiye {formatNumber(loyaltyPoints)}, 1 puan = {DEFAULT_LOYALTY_POLICY.redeemRate} ₺)</span>
                   <input
                     type="text"
                     inputMode="decimal"
