@@ -15,7 +15,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 | Tarih | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- |
-| 13 Aralık 2026 | depostok tamamlanacak; çalışma planlanarak yürütülecek. | Yarım kalan proje bitirilsin. | Kod işi yok |
+| 13 Aralık 2026 | depostok tamamlanacak; çalışma planlanarak yürütülecek. | Projeyi tamamlama işi üstlenildi. | Kod işi yok |
 | 13 Aralık 2026 | Çalışma doğrudan `coskunmuhammed/depostok` deposunda yürür; yeni özel depo ya da çatal (fork) açılmaz. | Taşıma gerekmiyor. Bedeli: depo herkese açık kalır. | Uygulandı |
 | 13 Aralık 2026 | Değişiklikler `development` dalına birleştirilir; doğrudan ana dala birleştirilmez. | Geliştirme için ayrı bir dal istendi. | Uygulandı |
 | 13 Aralık 2026 | Kritik güvenlik, yetki ve satır düzeyi güvenlik ile ÖKC bağlantısı işleri ayrıca bağımsız incelemeden geçer. | Bu parçalarda hatanın bedeli yüksek. | Kod işi yok |
@@ -39,7 +39,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Henüz yok |
 | 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Henüz yok |
 | 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Henüz yok |
-| 13 Aralık 2026 | Pilot sunucusu (VPS) dışarıdan sağlanır, satın alma yapılmaz; demo pilot hazır olunca kurulur. | Pilot hazır olmadan sunucu masrafı gerekmiyor. | Henüz yok |
+| 13 Aralık 2026 | Pilot sunucusu (VPS) dışarıdan sağlanır, satın alma yapılmaz; demo pilot hazır olunca kurulur. | Sunucu dışarıdan sağlanacağı için satın alma gerekmiyor. | Henüz yok |
 
 ## Stok bildirimleri
 
