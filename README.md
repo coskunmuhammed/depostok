@@ -38,12 +38,14 @@ Elle kurulum yapmak isterseniz `.env.example` dosyasındaki değişkenleri doldu
 | --- | --- |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Docker Compose'daki PostgreSQL ayarları |
 | `DATABASE_URL` | Migration, seed ve yönetim betikleri için süper kullanıcı bağlantısı |
-| `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Uygulamanın çalışma zamanı rolü (en az yetkili, RLS bu rol için geçerlidir) |
-| `RUNTIME_DATABASE_URL` | Çalışma zamanı rolüyle bağlantı; RLS testleri bunu kullanır |
+| `APP_DB_USERNAME`, `APP_DB_PASSWORD` | Çalışma zamanı rolünün hesabı. Rol hazırlanır ama uygulama henüz bu rolle bağlanmaz |
+| `RUNTIME_DATABASE_URL` | Çalışma zamanı rolüyle bağlantı; yalnızca RLS testleri bunu kullanır |
 | `JWT_SECRET` | Oturum belirteçlerinin imza anahtarı |
 | `ADMIN_SEED_PASSWORD` | Başlangıç yönetici kullanıcısının şifresi |
 
-Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir. (Uygulama içindeki JWT ve giriş ekranı varsayılanları bu değişikliğin kapsamı dışındadır.)
+Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
+
+Bugün uygulama `DATABASE_URL` ile süper kullanıcı olarak bağlanır. Bu yüzden RLS politikaları, uygulamanın kendisini değil, çalışma zamanı rolünü bağlayan testleri ve doğrudan rol bağlantılarını korur. Uygulamanın çalışma zamanı rolüne geçmesi ayrı bir iştir.
 
 ## Veritabanı ve migration'lar
 

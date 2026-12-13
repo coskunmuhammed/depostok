@@ -110,7 +110,7 @@ async function main() {
     },
   });
 
-  await prisma.location.upsert({
+  const storeLocation = await prisma.location.upsert({
     where: { warehouseId_code: { warehouseId: storeWarehouse.id, code: 'M-01-01-01' } },
     update: { barcode: 'LOC-M010101' },
     create: {
@@ -122,6 +122,20 @@ async function main() {
       shelf: '01',
       code: 'M-01-01-01',
       barcode: 'LOC-M010101',
+    },
+  });
+
+  // Default POS register on the store warehouse, so the terminal can open a session on a fresh install.
+  await prisma.cashRegister.upsert({
+    where: { tenantId_code: { tenantId: tenant.id, code: 'KASA-01' } },
+    update: {},
+    create: {
+      tenantId: tenant.id,
+      branchId: branch.id,
+      warehouseId: storeWarehouse.id,
+      defaultLocationId: storeLocation.id,
+      code: 'KASA-01',
+      name: 'Kasa 1',
     },
   });
 
