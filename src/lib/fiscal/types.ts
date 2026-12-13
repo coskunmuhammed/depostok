@@ -30,7 +30,7 @@ export interface CardPayment {
 export type FinalizeResult =
   | { kind: 'printed'; receiptNo: string; total: number; vatTotal: number | null; cardPayment?: CardPayment }
   /** The card was charged but the receipt did not come out (paper, battery). The same document is finished later. */
-  | { kind: 'paidNotPrinted'; message: string }
+  | { kind: 'paidNotPrinted'; message: string; cardPayment?: CardPayment }
   /** The device certainly printed nothing. */
   | { kind: 'rejected'; message: string }
   /** No trustworthy answer: the receipt may or may not exist. */
@@ -56,6 +56,8 @@ export interface ZTotals {
 
 export interface FiscalDeviceProvider {
   status(serialNo: string): Promise<DeviceState>;
+  /** The number of a printed sale still in the open day, or null; lastDocuments does not carry it. */
+  findReceipt(serialNo: string, documentId: string): Promise<{ receiptNo: string; total: number } | null>;
   startDocument(serialNo: string): Promise<StartResult>;
   finalize(serialNo: string, documentId: string, sale: FiscalSaleRequest): Promise<FinalizeResult>;
   cancelDocument(serialNo: string, documentId: string): Promise<MoneyResult>;

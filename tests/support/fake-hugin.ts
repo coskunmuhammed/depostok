@@ -7,7 +7,9 @@ export type Fault =
   | 'decline' // the register refuses the payment, the document stays open
   | 'print-then-drop' // the receipt comes out and the answer is lost
   | 'drop' // the request dies and nothing happens
-  | 'paid-not-printed'
+  | 'paid-not-printed' // the card is charged; the answer is the payment's alone
+  | 'late' // HTTP 408: the register did not answer in time
+  | 'other-total' // the receipt's total differs from what was asked
   | 'offline';
 
 export interface Printed {
@@ -16,6 +18,7 @@ export interface Printed {
   cash: number;
   card: number;
   body: any;
+  documentId?: string;
 }
 
 export class FakeHugin {
@@ -52,7 +55,7 @@ export class FakeHugin {
   private print(body: any, total: number) {
     const sum = (type: string) =>
       body.payments.filter((p: any) => p.type === type).reduce((s: number, p: any) => s + Number(p.amount), 0);
-    const receipt = {
+    const receipt: Printed = {
       receiptNo: `${String(this.zNo).padStart(4, '0')}_${String(this.receipts.length + 1).padStart(4, '0')}`,
       total,
       cash: sum('CASH'),
@@ -89,6 +92,7 @@ export class FakeHugin {
     if (key) this.faults.delete(key);
     if (fault === 'offline') return fail(503, 'DEVICE_OFFLINE');
     if (fault === 'drop') return req.socket.destroy();
+    if (fault === 'late') return fail(408, 'TIMEOUT');
 
     if (call === 'GET /v1/status') {
       return send(200, {
@@ -99,9 +103,23 @@ export class FakeHugin {
         },
       });
     }
+    if (call === 'GET /v1/reports/X') {
+      const today = this.receipts.filter((r) => Number(r.receiptNo.split('_')[0]) === this.zNo);
+      return send(200, {
+        data: {
+          reportHeader: { receiptNo: `${String(this.zNo).padStart(4, '0')}_9998` },
+          netSales: today.map((r) => ({
+            receiptId: Number(r.receiptNo.split('_')[1]),
+            documentId: r.documentId,
+            total: r.total.toFixed(2),
+          })),
+        },
+      });
+    }
     if (call === 'POST /v1/documents') {
       if (this.active) return fail(409, 'DOCUMENT_ALREADY_OPEN');
       this.active = `doc-${++this.sequence}`;
+      if (fault === 'print-then-drop') return req.socket.destroy();
       return send(200, { data: { documentId: this.active } });
     }
 
@@ -114,7 +132,9 @@ export class FakeHugin {
         return send(200, { data: {} });
       }
       if (fault === 'decline') return fail(400, 'PAYMENT_DECLINED');
-      if (fault === 'paid-not-printed') return send(206, { error: { code: 'PAPER_OUT', title: 'Kağıt bitti' } });
+      if (fault === 'paid-not-printed') {
+        return send(206, { data: { transactionId: 900, authorizationCode: 'A9', bankId: 46, bankReferenceNo: 'REF900' } });
+      }
 
       const lines = body.items.reduce((s: number, i: any) => s + Number(i.amount) - Number(i.discount?.amount ?? 0), 0);
       const total = Number(body.totals?.netTotal ?? lines.toFixed(2));
@@ -124,6 +144,8 @@ export class FakeHugin {
         return s + (gross - gross / (1 + i.vatRate / 100)) * (total / lines);
       }, 0);
       const receipt = this.print(body, total);
+      receipt.documentId = this.active;
+      if (fault === 'other-total') receipt.total += 1;
       this.documents.push({ documentId: this.active, documentStatus: 'COMPLETED', amount: total.toFixed(2) });
       this.active = null;
       if (fault === 'print-then-drop') return req.socket.destroy();
@@ -132,7 +154,7 @@ export class FakeHugin {
       return send(200, {
         data: {
           receiptNo: receipt.receiptNo,
-          totals: { documentTotal: total.toFixed(2), vatTotal: vat.toFixed(2) },
+          totals: { documentTotal: receipt.total.toFixed(2), vatTotal: vat.toFixed(2) },
           ...(card
             ? { eftPayment: { transactionId: 500 + this.receipts.length, authorizationCode: 'A1', bankId: 46, bankReferenceNo: `REF${this.receipts.length}` } }
             : {}),

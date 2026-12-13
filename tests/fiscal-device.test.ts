@@ -181,7 +181,7 @@ describe('Till sales on a fiscal device', () => {
     expect((await sendSaleToDevice(auth, next.id)).saleStatus).toBe('COMPLETED');
   });
 
-  it('never prints twice when the answer to a printed receipt is lost', async () => {
+  it('never prints twice when the answer to a printed receipt is lost, and reads its number from the device', async () => {
     const printed = device.receipts.length;
     const sale = (await sell(card()))!;
     device.faults.set('PUT /v1/documents/', 'print-then-drop');
@@ -189,14 +189,42 @@ describe('Till sales on a fiscal device', () => {
     expect((await sendSaleToDevice(auth, sale.id)).jobStatus).toBe('UNKNOWN');
     await expect(cancelWaitingSale(auth, sale.id)).rejects.toThrow('kesinleşmeden');
 
-    expect((await sendSaleToDevice(auth, sale.id)).jobStatus).toBe('NEEDS_NUMBER');
-    expect((await sendSaleToDevice(auth, sale.id)).jobStatus).toBe('NEEDS_NUMBER');
+    const done = await sendSaleToDevice(auth, sale.id);
+    expect(done).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: device.receipts.at(-1)!.receiptNo });
     expect(printedSince(printed)).toBe(1);
+  });
+
+  it('asks for the slip number only when the device cannot give it, and records that it was typed', async () => {
+    const printed = device.receipts.length;
+    const sale = (await sell(card()))!;
+    device.faults.set('PUT /v1/documents/', 'print-then-drop');
+    await sendSaleToDevice(auth, sale.id);
+    device.faults.set('GET /v1/reports/X', 'offline');
+    expect((await sendSaleToDevice(auth, sale.id)).jobStatus).toBe('NEEDS_NUMBER');
 
     const slip = device.receipts.at(-1)!.receiptNo;
-    const done = await confirmReceiptNumber(auth, sale.id, slip);
-    expect(done).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: slip });
+    device.faults.set('GET /v1/reports/X', 'offline');
+    expect(await confirmReceiptNumber(auth, sale.id, slip)).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: slip });
     expect(printedSince(printed)).toBe(1);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: 'FISCAL_RECEIPT_ISSUED', entityId: sale.id } });
+    expect(JSON.stringify(log)).toContain('"typed":true');
+  });
+
+  it('takes over the document a lost start left open instead of locking the till', async () => {
+    const sale = (await sell(card()))!;
+    const asked = device.calls.length;
+    device.faults.set('POST /v1/documents', 'print-then-drop');
+
+    expect((await sendSaleToDevice(auth, sale.id)).saleStatus).toBe('COMPLETED');
+    expect(device.calls.slice(asked).filter((c) => c === 'POST /v1/documents').length).toBe(1);
+  });
+
+  it('warns when the device prints another total than the sale', async () => {
+    const sale = (await sell(card()))!;
+    device.faults.set('PUT /v1/documents/', 'other-total');
+    await sendSaleToDevice(auth, sale.id);
+
+    expect(await prisma.notification.count({ where: { tenantId, type: 'FISCAL_MISMATCH', entityId: sale.id } })).toBe(1);
   });
 
   it('finishes the same open document when the request never arrived', async () => {
@@ -216,6 +244,9 @@ describe('Till sales on a fiscal device', () => {
     const sale = (await sell(card()))!;
     device.faults.set('PUT /v1/documents/', 'paid-not-printed');
     expect((await sendSaleToDevice(auth, sale.id)).jobStatus).toBe('PAID');
+    // Without these the charged card could not be voided or refunded from the app.
+    const job = await prisma.fiscalJob.findFirstOrThrow({ where: { saleId: sale.id } });
+    expect(job.cardPayment).toMatchObject({ transactionId: 900, bankReferenceNo: 'REF900' });
     await expect(cancelWaitingSale(auth, sale.id)).rejects.toThrow('kesinleşmeden');
 
     expect((await sendSaleToDevice(auth, sale.id)).saleStatus).toBe('COMPLETED');
@@ -395,6 +426,40 @@ describe('Till sales on a fiscal device', () => {
     await expect(sell(card(), { invoice: { ...buyer, taxNumber: '1234567890' } })).rejects.toThrow('vergi dairesi');
     await expect(sell(card(), { invoice: buyer, as: cashier })).rejects.toThrow('RETAIL_EINVOICE_ISSUE');
     expect(await stock()).toBe(before);
+  });
+
+  it('takes a timed out refund as unknown, not as refused', async () => {
+    const { salesReturn } = await soldAndReturned(2, 1);
+    device.faults.set('POST /v1/pos/refunds', 'late');
+
+    expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
+
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: 'FISCAL_JOB_RESULT', entityId: salesReturn.id } });
+    expect(JSON.stringify(log)).toContain('"status":"UNKNOWN"');
+  });
+
+  it('returns what was paid for goods sold with a cart discount', async () => {
+    const sale = (await sell(card(900), { quantity: 2, cartDiscount: 99.8 }))!;
+    await sendSaleToDevice(auth, sale.id);
+    const row = await saleRow(sale.id);
+
+    const salesReturn = (await processSalesReturn(auth, {
+      saleId: sale.id,
+      reason: 'Beden uymadı',
+      items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+    }))!;
+
+    // 900,00 was paid for two.
+    expect(Number(salesReturn.refundAmount)).toBe(450);
+    expect((await sendCardRefund(auth, salesReturn.id))?.amount).toBe(450);
+    expect(await expenseVoucherHtml(auth, salesReturn.id)).toContain('<td>375.00 ₺</td><td>75.00 ₺</td><td>450.00 ₺</td>');
+  });
+
+  // Prisma does not know this index, so a generated migration can drop it unnoticed.
+  it('has the database index that allows one waiting sale per register', async () => {
+    const found = await prisma.$queryRaw<unknown[]>`
+      SELECT 1 FROM pg_indexes WHERE indexname = 'Sale_one_awaiting_fiscal_per_register'`;
+    expect(found).toHaveLength(1);
   });
 
   it('matches the day against the device Z report and flags a receipt the app does not have', async () => {

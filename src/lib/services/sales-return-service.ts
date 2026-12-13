@@ -99,6 +99,11 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       }
     }
 
+    // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid.
+    const beforeCartDiscount = sale.items.reduce((sum, i) => sum + Number(i.lineTotal), 0);
+    const fiscal = await tx.fiscalJob.count({ where: { saleId: sale.id } });
+    const paidShare = fiscal && beforeCartDiscount ? Number(sale.finalAmount) / beforeCartDiscount : 1;
+
     let totalRefundAmount = 0;
     const validatedReturnItems: any[] = [];
     const stockMovementItems: any[] = [];
@@ -122,7 +127,8 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         );
       }
 
-      const unitRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
+      const listRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
+      const unitRefundPrice = fiscal ? Math.round(listRefundPrice * paidShare * 100) / 100 : listRefundPrice;
       const lineRefundTotal = unitRefundPrice * itemInput.quantity;
       totalRefundAmount += lineRefundTotal;
 

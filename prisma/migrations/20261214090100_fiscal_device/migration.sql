@@ -28,6 +28,7 @@ CREATE TABLE "FiscalJob" (
     "returnId" TEXT,
     "amount" DECIMAL(12,2),
     "documentId" TEXT,
+    "cardPayment" JSONB,
     "lastError" TEXT,
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "claimedAt" TIMESTAMP(3),

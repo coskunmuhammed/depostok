@@ -135,6 +135,10 @@ export default function PosTerminalPage() {
   const [completedSaleData, setCompletedSaleData] = useState<any>(null);
 
   // Fiscal device (yazar kasa)
+  // Kept while a completion's outcome is unknown, so pressing again cannot make a second sale and card charge.
+  const saleKey = useRef<string | null>(null);
+  // Whether the sale in the fiscal dialog is the one in the cart; only then may finishing it empty the cart.
+  const dialogOwnsCart = useRef(false);
   const [wantsInvoice, setWantsInvoice] = useState(false);
   const [invoiceCustomer, setInvoiceCustomer] = useState({ taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' });
   const [fiscalSale, setFiscalSale] = useState<FiscalState | null>(null);
@@ -237,18 +241,19 @@ export default function PosTerminalPage() {
         setFiscalProblem(data.data.problem);
       })
       .catch(() => {});
-    fetch(`/api/v1/fiscal/unfinished?registerId=${selectedRegisterId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!current || !data.success || !data.data.sales.length) return;
-        setFiscalSale(data.data.sales[0]);
-        setShowFiscalDialog(true);
-      })
-      .catch(() => {});
+    openWaitingSale(selectedRegisterId, () => current).catch(() => {});
     return () => {
       current = false;
     };
   }, [selectedRegisterId]);
+
+  const openWaitingSale = async (regId: string, stillWanted = () => true) => {
+    const data = await fetch(`/api/v1/fiscal/unfinished?registerId=${regId}`).then((r) => r.json());
+    if (!stillWanted() || !data.success || !data.data.sales.length) return;
+    dialogOwnsCart.current = false;
+    setFiscalSale(data.data.sales[0]);
+    setShowFiscalDialog(true);
+  };
 
   const handleRegisterChange = (regId: string) => {
     setSelectedRegisterId(regId);
@@ -701,7 +706,7 @@ export default function PosTerminalPage() {
         }
       }
 
-      const idempotencyKey = `POS_SALE_${selectedRegisterId}_${Date.now()}`;
+      const idempotencyKey = (saleKey.current ??= `POS_SALE_${selectedRegisterId}_${Date.now()}`);
 
       const res = await fetch('/api/v1/sales/complete', {
         method: 'POST',
@@ -728,7 +733,9 @@ export default function PosTerminalPage() {
       });
 
       const data = await res.json();
+      if (res.status < 500) saleKey.current = null;
       if (data.success && data.fiscal) {
+        dialogOwnsCart.current = true;
         // The receipt is the device's, so no preview here; the cart stays until the receipt is out.
         setShowPaymentModal(false);
         setWantsInvoice(false);
@@ -749,6 +756,10 @@ export default function PosTerminalPage() {
         setApprovalPercent((totalDiscount / subtotal) * 100);
       } else {
         showToast(data.error || 'Satış tamamlanamadı', 'error');
+        if (data.code === 'FISCAL_SALE_PENDING') {
+          setShowPaymentModal(false);
+          await openWaitingSale(selectedRegisterId);
+        }
       }
     } catch (err) {
       showToast('İşlem hatası', 'error');
@@ -1942,17 +1953,19 @@ export default function PosTerminalPage() {
           state={fiscalSale}
           onChange={(next) => {
             setFiscalSale(next);
-            if (next.saleStatus === 'COMPLETED') {
+            if (next.saleStatus === 'COMPLETED' && dialogOwnsCart.current) {
               clearCart();
               setSelectedCustomer(null);
             }
           }}
           onClose={() => {
             // Set aside, the sale is already recorded: its items must not be rung up a second time.
-            if (fiscalSale.saleStatus === 'AWAITING_FISCAL') {
+            if (fiscalSale.saleStatus === 'AWAITING_FISCAL' && dialogOwnsCart.current) {
               clearCart();
               setSelectedCustomer(null);
             }
+            // Reopened from the banner, it no longer speaks for whatever is in the cart by then.
+            dialogOwnsCart.current = false;
             setShowFiscalDialog(false);
           }}
         />

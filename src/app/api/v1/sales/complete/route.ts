@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { completeSale } from '@/lib/services/pos-service';
-import { sendSaleToDevice } from '@/lib/services/fiscal-service';
+import { getFiscalState, sendSaleToDevice } from '@/lib/services/fiscal-service';
 
 export const POST = apiRoute('RETAIL_SALE_CREATE', async (req, auth) => {
   const body = await req.json();
@@ -15,7 +15,13 @@ export const POST = apiRoute('RETAIL_SALE_CREATE', async (req, auth) => {
   });
 
   // The device is spoken to only after the sale is committed: it takes as long as a card payment does.
-  const fiscal = sale?.status === 'AWAITING_FISCAL' ? await sendSaleToDevice(auth, sale.id) : null;
+  // A repeated request for a fiscal sale gets its device state, never a look-alike receipt.
+  const state = sale ? await getFiscalState(auth, sale.id) : null;
+  const fiscal = !state?.jobStatus
+    ? null
+    : state.saleStatus === 'AWAITING_FISCAL'
+      ? await sendSaleToDevice(auth, state.saleId)
+      : state;
 
   return NextResponse.json({
     success: true,

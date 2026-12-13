@@ -240,12 +240,39 @@ async function claim(auth: AuthContext, job: FiscalJob, allowed: FiscalJobStatus
   return claimed.count === 1 ? was : null;
 }
 
-function setJob(auth: AuthContext, jobId: string, status: FiscalJobStatus, message: string | null, documentId?: string | null) {
-  return withTenantTransaction(auth.tenantId, (tx) =>
-    tx.fiscalJob.update({
+/** Records what became of a job, in the job and in the audit log. */
+function setJob(
+  auth: AuthContext,
+  jobId: string,
+  status: FiscalJobStatus,
+  message: string | null,
+  extra: { documentId?: string | null; cardPayment?: CardPayment } = {}
+) {
+  return withTenantTransaction(auth.tenantId, async (tx) => {
+    const job = await tx.fiscalJob.update({
       where: { id: jobId },
-      data: { status, lastError: message, ...(documentId !== undefined ? { documentId } : {}) },
-    })
+      data: {
+        status,
+        lastError: message,
+        documentId: extra.documentId,
+        cardPayment: extra.cardPayment ? { ...extra.cardPayment } : undefined,
+      },
+    });
+    await auditResult(tx, auth, job, status, message);
+  });
+}
+
+function auditResult(tx: Tx, auth: AuthContext, job: FiscalJob, status: FiscalJobStatus, message: string | null) {
+  return createAuditLog(
+    {
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      action: 'FISCAL_JOB_RESULT',
+      entity: job.kind === 'REFUND' ? 'SalesReturn' : 'Sale',
+      entityId: job.returnId ?? job.saleId,
+      details: { kind: job.kind, status, message },
+    },
+    tx
   );
 }
 
@@ -254,6 +281,8 @@ interface Printed {
   total: number;
   vatTotal: number | null;
   cardPayment?: CardPayment;
+  /** The number was typed from the slip, not read from the device. */
+  typed?: boolean;
 }
 
 async function completeWithReceipt(auth: AuthContext, saleId: string, jobId: string, printed: Printed) {
@@ -274,7 +303,7 @@ async function completeWithReceipt(auth: AuthContext, saleId: string, jobId: str
         total: printed.total,
         vatTotal: printed.vatTotal,
         ...paidBy(sale),
-        cardPayment: printed.cardPayment ? { ...printed.cardPayment } : Prisma.JsonNull,
+        cardPayment: printed.cardPayment ? { ...printed.cardPayment } : (job.cardPayment ?? Prisma.JsonNull),
       },
     });
     await tx.sale.update({ where: { id: saleId }, data: { status: SaleStatus.COMPLETED, completedAt: new Date() } });
@@ -308,7 +337,7 @@ async function completeWithReceipt(auth: AuthContext, saleId: string, jobId: str
         action: 'FISCAL_RECEIPT_ISSUED',
         entity: 'Sale',
         entityId: saleId,
-        details: { saleNumber: sale.saleNumber, receiptNo: printed.receiptNo },
+        details: { saleNumber: sale.saleNumber, receiptNo: printed.receiptNo, typed: !!printed.typed },
       },
       tx
     );
@@ -353,7 +382,8 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
     if (sale.payments.every((p) => p.paymentType === PaymentType.BANK_TRANSFER)) {
       await withTenantTransaction(auth.tenantId, async (tx) => {
         await tx.sale.update({ where: { id: saleId }, data: { status: SaleStatus.COMPLETED, completedAt: new Date() } });
-        await tx.fiscalJob.update({ where: { id: job.id }, data: { status: 'DONE', lastError: null } });
+        const done = await tx.fiscalJob.update({ where: { id: job.id }, data: { status: 'DONE', lastError: null } });
+        await auditResult(tx, auth, done, 'DONE', null);
       });
       return getFiscalState(auth, saleId);
     }
@@ -363,6 +393,11 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
     if (documentId) {
       const state = await provider.status(serial);
       if (state.activeDocumentId !== documentId) {
+        const read = await provider.findReceipt(serial, documentId).catch(() => null);
+        if (read) {
+          await completeWithReceipt(auth, saleId, job.id, { ...read, vatTotal: null });
+          return getFiscalState(auth, saleId);
+        }
         const outcome = state.documentOutcome(documentId);
         if (outcome === 'completed') {
           await setJob(auth, job.id, 'NEEDS_NUMBER', PRINTED_NUMBER_UNKNOWN);
@@ -379,11 +414,15 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
 
     if (!documentId) {
       const started = await provider.startDocument(serial);
-      if (!started.ok) {
-        await setJob(auth, job.id, 'FAILED', `Yazar kasada belge açılamadı: ${started.message}`, null);
+      // A start whose answer was lost leaves its document open, and a register has only one sale waiting.
+      documentId = started.ok
+        ? started.documentId
+        : ((await provider.status(serial).catch(() => null))?.activeDocumentId ?? null);
+      if (!documentId) {
+        const reason = started.ok ? '' : started.message;
+        await setJob(auth, job.id, 'FAILED', `Yazar kasada belge açılamadı: ${reason}`, { documentId: null });
         return getFiscalState(auth, saleId);
       }
-      documentId = started.documentId;
       await withTenantTransaction(auth.tenantId, (tx) =>
         tx.fiscalJob.update({ where: { id: job.id }, data: { documentId } })
       );
@@ -395,7 +434,9 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
     if (result.kind === 'printed') {
       await completeWithReceipt(auth, saleId, job.id, result);
     } else if (result.kind === 'paidNotPrinted') {
-      await setJob(auth, job.id, 'PAID', `Kart çekildi, fiş basılamadı: ${result.message}. Kağıdı ya da pili kontrol edip yeniden deneyin.`);
+      await setJob(auth, job.id, 'PAID', `Kart çekildi, fiş basılamadı: ${result.message}. Kağıdı ya da pili kontrol edip yeniden deneyin.`, {
+        cardPayment: result.cardPayment,
+      });
     } else if (result.kind === 'rejected') {
       // A charged card stays charged even if this later attempt is refused.
       await setJob(auth, job.id, was === 'PAID' ? 'PAID' : 'FAILED', `Yazar kasa satışı kabul etmedi: ${result.message}`);
@@ -430,6 +471,14 @@ export async function cancelWaitingSale(auth: AuthContext, saleId: string): Prom
     await setJob(auth, job.id, status, message);
     return new AppError(message, 409);
   };
+
+  const neverReachedDevice = sale.eInvoice && sale.eInvoice.status !== 'ISSUED';
+  if (!job.documentId && job.attempts && !neverReachedDevice) {
+    // A lost start may have left a document open. If it cannot be closed now, the next sale takes it over.
+    const provider = fiscalProvider();
+    const open = (await provider.status(job.device.serialNo).catch(() => null))?.activeDocumentId;
+    if (open) await provider.cancelDocument(job.device.serialNo, open);
+  }
 
   if (job.documentId) {
     const provider = fiscalProvider();
@@ -513,9 +562,12 @@ export async function confirmReceiptNumber(auth: AuthContext, saleId: string, re
   const was = await claim(auth, job, ['UNKNOWN', 'NEEDS_NUMBER']);
   if (!was) throw new AppError('Bu satış için elle fiş numarası girilemez.', 409);
   try {
+    // The device's own number wins over a typed one whenever it can still be read.
+    const read = job.documentId
+      ? await fiscalProvider().findReceipt(job.device.serialNo, job.documentId).catch(() => null)
+      : null;
     await completeWithReceipt(auth, saleId, job.id, {
-      receiptNo: normalized,
-      total: Number(sale.finalAmount),
+      ...(read ?? { receiptNo: normalized, total: Number(sale.finalAmount), typed: true }),
       vatTotal: null,
     });
   } catch (error) {
@@ -539,8 +591,10 @@ export async function declareNotPrinted(auth: AuthContext, saleId: string): Prom
 
   if (job.documentId) {
     // The device's own word wins over a person's when it can still be heard.
-    const state = await fiscalProvider().status(job.device.serialNo).catch(() => null);
-    if (state?.documentOutcome(job.documentId) === 'completed') {
+    const provider = fiscalProvider();
+    const state = await provider.status(job.device.serialNo).catch(() => null);
+    const read = await provider.findReceipt(job.device.serialNo, job.documentId).catch(() => null);
+    if (read || state?.documentOutcome(job.documentId) === 'completed') {
       await setJob(auth, job.id, 'NEEDS_NUMBER', PRINTED_NUMBER_UNKNOWN);
       throw new AppError(PRINTED_NUMBER_UNKNOWN, 409);
     }

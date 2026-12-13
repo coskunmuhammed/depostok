@@ -2,6 +2,7 @@
 // The gateway relays each request to the register over its own connection; nothing is installed in the shop.
 import { AppError } from '@/lib/errors/app-error';
 import type {
+  CardPayment,
   DeviceState,
   FinalizeResult,
   FiscalDeviceProvider,
@@ -51,6 +52,9 @@ function errorText(reply: Reply): string {
   return [error?.title, error?.description, error?.code].filter(Boolean).join(' — ') || `HTTP ${reply.status}`;
 }
 
+/** A 4xx is a refusal, except 408: the register may have done the work and only answered late. */
+const refused = (status: number) => status >= 400 && status < 500 && status !== 408;
+
 /** The documentation shows some fields at the top level and in its schema under `data`. */
 function payload(body: any): any {
   return body?.data ?? body ?? {};
@@ -65,6 +69,16 @@ export function parseAmount(value: unknown): number {
 }
 
 const money = (amount: number) => amount.toFixed(2);
+
+function cardPaymentOf(eft: any): CardPayment | undefined {
+  if (eft?.transactionId === undefined && !eft?.bankReferenceNo) return undefined;
+  return {
+    transactionId: eft.transactionId,
+    authorizationCode: eft.authorizationCode,
+    bankId: eft.bankId,
+    bankReferenceNo: eft.bankReferenceNo,
+  };
+}
 
 export function saleBody(sale: FiscalSaleRequest) {
   const netBeforeCartDiscount = sale.total + sale.cartDiscount;
@@ -197,6 +211,18 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
     };
   }
 
+  async findReceipt(serialNo: string, documentId: string) {
+    const outcome = await this.call(serialNo, 'GET', '/v1/reports/X');
+    if ('failure' in outcome) throw new AppError(`Yazar kasadan X raporu okunamadı: ${outcome.failure}`, 502);
+    const data = payload(outcome.reply.body);
+    if (outcome.reply.status !== 200) throw new AppError(`Yazar kasadan X raporu okunamadı: ${errorText(outcome.reply)}`, 502);
+    const sale = (data.netSales ?? []).find?.((s: any) => s.documentId === documentId);
+    const zNo = Number(String(data.reportHeader?.receiptNo ?? '').split('_')[0]);
+    if (!sale || !zNo) return null;
+    const pad = (n: number) => String(n).padStart(4, '0');
+    return { receiptNo: `${pad(zNo)}_${pad(Number(sale.receiptId))}`, total: parseAmount(sale.total) };
+  }
+
   async startDocument(serialNo: string): Promise<StartResult> {
     const outcome = await this.call(serialNo, 'POST', '/v1/documents', { docCategory: 'SALE' });
     if ('failure' in outcome) return { ok: false, message: outcome.failure };
@@ -211,28 +237,24 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
       return { kind: outcome.reachedDevice ? 'unknown' : 'rejected', message: outcome.failure };
     }
     const { reply } = outcome;
-    if (reply.status === 206) return { kind: 'paidNotPrinted', message: errorText(reply) };
+    if (reply.status === 206) {
+      // The body is the partial payment's answer: the only chance to learn how to void or refund it.
+      const data = payload(reply.body);
+      return { kind: 'paidNotPrinted', message: errorText(reply), cardPayment: cardPaymentOf(data.eftPayment ?? data) };
+    }
     if (reply.status === 200) {
       const data = payload(reply.body);
       if (!data.receiptNo) return { kind: 'unknown', message: 'Yazar kasa fiş numarası döndürmedi.' };
-      const eft = data.eftPayment;
       return {
         kind: 'printed',
         receiptNo: String(data.receiptNo),
         total: parseAmount(data.totals?.netTotal ?? data.totals?.documentTotal ?? sale.total),
         vatTotal: data.totals?.vatTotal != null ? parseAmount(data.totals.vatTotal) : null,
-        cardPayment: eft
-          ? {
-              transactionId: eft.transactionId,
-              authorizationCode: eft.authorizationCode,
-              bankId: eft.bankId,
-              bankReferenceNo: eft.bankReferenceNo,
-            }
-          : undefined,
+        cardPayment: cardPaymentOf(data.eftPayment),
       };
     }
     // 4xx is a refusal; a server error may follow a printed receipt.
-    return { kind: reply.status >= 400 && reply.status < 500 ? 'rejected' : 'unknown', message: errorText(reply) };
+    return { kind: refused(reply.status) ? 'rejected' : 'unknown', message: errorText(reply) };
   }
 
   private async moneyCall(serialNo: string, path: string, body?: unknown): Promise<MoneyResult> {
@@ -243,7 +265,7 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
     const { status } = outcome.reply;
     // 206: a refund the device turned into a same-day void.
     if (status === 200 || status === 206) return { kind: 'done' };
-    return { kind: status >= 400 && status < 500 ? 'rejected' : 'unknown', message: errorText(outcome.reply) };
+    return { kind: refused(status) ? 'rejected' : 'unknown', message: errorText(outcome.reply) };
   }
 
   cancelDocument(serialNo: string, documentId: string) {
