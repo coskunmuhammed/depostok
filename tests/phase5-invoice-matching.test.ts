@@ -4,7 +4,7 @@ import { PrismaClient, InvoiceStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { createPurchaseOrder, approvePurchaseOrder } from '../src/lib/services/purchase-order-service';
 import { createGoodsReceipt, completeGoodsReceipt } from '../src/lib/services/goods-receipt-service';
-import { createInvoiceRecord, matchSupplierInvoice } from '../src/lib/services/invoice-matching-service';
+import { createInvoiceRecord, matchSupplierInvoice, DEFAULT_MATCHING_POLICY } from '../src/lib/services/invoice-matching-service';
 
 const superuserPrisma = new PrismaClient({
   datasources: {
@@ -220,8 +220,6 @@ describe('Phase 5 Three-Way Invoice Matching Integration Test Suite', () => {
     return po;
   }
 
-  // Tests 3-6 cover a defect: matching never read VAT or line totals, so an invoice charging the wrong
-  // VAT was MATCHED and its snapshot recorded vatDifference and totalDifference as 0.
   it('3. Should detect TAX_MISMATCH and record the real VAT and total differences when the invoice charges a different VAT rate', async () => {
     const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20 }]);
 
@@ -325,5 +323,44 @@ describe('Phase 5 Three-Way Invoice Matching Integration Test Suite', () => {
     // 2160.00 billed against (1800.00 - 100.00) * 1.20 = 2040.00.
     expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
     expect(result.snapshot.totalDifference.toFixed(2)).toBe('120.00');
+  });
+
+  it('7. Should keep an invoice MATCHED when its only difference is a quantity within the quantity tolerance', async () => {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20 }]);
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MATCH-QTY-TOLERANCE-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 11, unitPrice: 180.0, vatRate: 20 }],
+    });
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id, {
+      ...DEFAULT_MATCHING_POLICY,
+      quantityTolerance: 1,
+    });
+    expect(result.invoice.status).toBe(InvoiceStatus.MATCHED);
+    // 2376.00 billed for 11 units against 2160.00 for the 10 ordered.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('216.00');
+  });
+
+  it('8. Should report MULTIPLE_MISMATCH when the invoice both charges a different VAT rate and drops the agreed discount', async () => {
+    const po = await approvedOrder([{ variantId, orderedQuantity: 10, unitCost: 180.0, vatRate: 20, discountAmount: 100 }]);
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MISMATCH-TAX-DISCOUNT-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: [{ purchaseOrderItemId: po.items[0].id, variantId, invoicedQuantity: 10, unitPrice: 180.0, vatRate: 10 }],
+    });
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.MULTIPLE_MISMATCH);
+    // 180.00 VAT charged against 360.00 at 20% on the invoiced 1800.00 base; 1980.00 billed against 2040.00.
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('-180.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('-60.00');
   });
 });

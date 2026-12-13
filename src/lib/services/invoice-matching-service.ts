@@ -168,6 +168,7 @@ export async function matchSupplierInvoice(
     let totalPriceDiff = new Prisma.Decimal(0);
     let expectedVatSum = new Prisma.Decimal(0);
     let expectedTotalSum = new Prisma.Decimal(0);
+    let netPriceTotalDiff = new Prisma.Decimal(0);
 
     const itemAnalysis: Array<{
       variantId: string;
@@ -207,10 +208,12 @@ export async function matchSupplierInvoice(
       // Only an order line records the agreed VAT rate and discount; a receipt line reaches them through its order line.
       const orderLine = poItem ?? grItem?.purchaseOrderItem ?? null;
       const expectedVatRate = orderLine ? orderLine.vatRate : invItem.vatRate;
-      // The order line's discount covers its whole ordered quantity, so it is scaled to the quantity expected on this invoice line.
-      const expectedDiscount = orderLine && orderLine.orderedQuantity > 0
-        ? orderLine.discountAmount.mul(expectedQty).div(orderLine.orderedQuantity)
-        : invItem.discountAmount;
+      // The order line's discount covers its whole ordered quantity, so it is scaled to the quantity at hand.
+      const orderDiscountFor = (quantity: number) =>
+        orderLine && orderLine.orderedQuantity > 0
+          ? orderLine.discountAmount.mul(quantity).div(orderLine.orderedQuantity)
+          : invItem.discountAmount;
+      const expectedDiscount = orderDiscountFor(expectedQty);
 
       const qtyDiff = invItem.invoicedQuantity - expectedQty;
       const priceDiff = Number(invItem.unitPrice) - expectedPrice;
@@ -237,10 +240,16 @@ export async function matchSupplierInvoice(
       const expectedLineTotal = expectedBase.add(expectedBase.mul(expectedVatRate).div(100));
       const lineTotalDiff = invItem.lineTotal.sub(toCents(expectedLineTotal));
 
+      // Priced at the invoiced quantity, so a quantity difference stays out of the net price difference.
+      const netPriceDiff = invoicedBase.sub(
+        expectedUnitPrice.mul(invItem.invoicedQuantity).sub(orderDiscountFor(invItem.invoicedQuantity))
+      );
+
       totalQtyDiff += qtyDiff;
       totalPriceDiff = totalPriceDiff.add(priceDiff);
       expectedVatSum = expectedVatSum.add(expectedVat);
       expectedTotalSum = expectedTotalSum.add(expectedLineTotal);
+      netPriceTotalDiff = netPriceTotalDiff.add(netPriceDiff.add(netPriceDiff.mul(expectedVatRate).div(100)));
 
       itemAnalysis.push({
         variantId: invItem.variantId,
@@ -269,14 +278,10 @@ export async function matchSupplierInvoice(
       hasTaxMismatch = true;
     }
 
-    // With quantity and VAT within tolerance, a total still off by more than its tolerance comes from the
-    // net price: a discount that differs from the order, or unit price differences under their own
-    // tolerance that add up over the quantity.
-    if (
-      !hasQtyMismatch &&
-      !hasTaxMismatch &&
-      totalDifference.abs().greaterThan(policy.totalAmountTolerance)
-    ) {
+    // The share of the total difference that the net price makes at the agreed VAT rate: a discount that
+    // differs from the order, or unit price differences under their own tolerance that add up over the
+    // quantity. Quantity and VAT differences are left to their own tolerances.
+    if (netPriceTotalDiff.abs().greaterThan(policy.totalAmountTolerance)) {
       hasPriceMismatch = true;
     }
 
