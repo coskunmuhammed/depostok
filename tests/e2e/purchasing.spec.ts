@@ -109,6 +109,14 @@ const next = async (page: Page, times: number) => {
   for (let i = 0; i < times; i++) await page.getByRole('button', { name: 'İleri →' }).click();
 };
 
+// Under next dev the first call to a route compiles it, which can outlast the 5 s expect wait, so a click
+// that posts stock waits for its own response before the list is checked.
+async function clickAndAwaitPost(page: Page, path: RegExp, click: () => Promise<void>) {
+  const posted = page.waitForResponse((r) => r.request().method() === 'POST' && path.test(new URL(r.url()).pathname));
+  await click();
+  expect((await posted).ok()).toBe(true);
+}
+
 test('purchase order wizard saves a draft order for the chosen supplier and product', async ({ page }) => {
   const f = await fixtures(page.request);
   await page.goto('/purchase-orders');
@@ -146,12 +154,9 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
   await page.getByLabel('Sağlam Ürün Yerleştirilecek Raf').selectOption(f.location.id);
   await page.getByLabel('Hasarlı Ürün Karantina Lokasyonu').selectOption(f.location.id);
   await next(page, 1);
-  // Under next dev the first call to the complete route compiles it, which can outlast the 5 s expect wait.
-  const posted = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && /\/api\/v1\/goods-receipts\/[^/]+\/complete$/.test(new URL(r.url()).pathname)
+  await clickAndAwaitPost(page, /^\/api\/v1\/goods-receipts\/[^/]+\/complete$/, () =>
+    page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click()
   );
-  await page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click();
-  expect((await posted).ok()).toBe(true);
 
   await expect(page.getByRole('row').filter({ hasText: deliveryNote })).toContainText('Tamamlandı');
   expect(await stockOnShelf(page.request, f.location.id)).toBe(before + 5);
@@ -269,7 +274,9 @@ test('supplier return wizard drafts a return that takes stock off the shelf when
 
   const row = page.getByRole('row').filter({ hasText: f.supplier.company });
   await expect(row).toContainText('Taslak');
-  await row.getByRole('button', { name: 'İadeyi Tamamla' }).click();
+  await clickAndAwaitPost(page, /^\/api\/v1\/supplier-returns\/[^/]+\/complete$/, () =>
+    row.getByRole('button', { name: 'İadeyi Tamamla' }).click()
+  );
   await expect(row).toContainText('Tamamlandı');
   expect(await stockOnShelf(page.request, f.location.id)).toBe(before - 2);
 });
