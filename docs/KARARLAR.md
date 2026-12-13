@@ -62,6 +62,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | Tarih | Karar | Gerekçe | Durum |
 | --- | --- | --- | --- |
 | 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. Sonradan eklenen bir yetki de kimseye sorulmadan bir role verilmesin. | Uygulandı |
+| 14 Aralık 2026 | Kasaya nakit giriş-çıkışı yetkisi yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; diğer rollere "Rol yetkileri" ekranından verilir. | Çekmece parası müdürde kalır ve müdür için ek ayar gerekmez. Bedeli: kasiyer bu hareketi kendisi kaydedemez. | Uygulandı |
 
 ## Bekleyen kararlar
 
@@ -71,7 +72,6 @@ Bunlar henüz karara bağlanmadı:
 - ÖKC: gün sonu alınmadan istenen kısmi kart iadesi nasıl ödensin?
 - ÖKC: bir kasanın yazar kasası değişince eski ve yeni cihazın kayıtları nasıl tutulsun?
 - Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
-- Kasaya nakit giriş-çıkışını hangi roller kaydedebilsin?
 - Canlı ortam için alan adı.
 - Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı.
 - Pilot için mağazadan gelecekler: ürün listesi (barkod, beden, renk, fiyat), personel ve görevleri, donanım ve pilot günü.

@@ -101,6 +101,8 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 ## Kasa, müşteri ve gün sonu
 
 - Kasa ekranında: nakit giriş-çıkışı, müşteri seçimi (F7), satır indirimi, hediye kartı ve sadakat puanı ile ödeme.
+- Nakit giriş-çıkışı yeni kurulumda `ADMIN` ve `MANAGER` rollerinde açıktır; diğer rollere "Rol yetkileri" sayfasından verilir. Daha önce `/setup` ile kurulmuş mağazada müdür için de bu sayfadan açılır.
+  - Karar (14 Aralık 2026): çekmece parası müdürde kalır ve müdür için ek ayar gerekmez; kasiyer bu hareketi kendisi kaydedemez.
 - Sadakat puanı: para ile ödenen her 100 ₺ için 1 puan kazanılır, 1 puan 1 ₺ olarak harcanır (`src/lib/loyalty-policy.ts`). İade, o satışta kazanılan puanı oranında geri alır. Harcanan puan ve hediye kartı bakiyesi iadede geri yüklenmez.
 - İade edilen satışın nakit ödenmiş payı, iadenin alındığı kasanın açık oturumundan "iade ödemesi" hareketi olarak düşülür; o kasada açık oturum yoksa satışın yapıldığı kasanın açık oturumundan düşülür.
 - Gün sonu raporu (`/pos/z-report`) oturum özetidir ve yazdırılabilir; mali Z raporu değildir.

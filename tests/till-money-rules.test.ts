@@ -9,6 +9,7 @@ import { openRegisterSession } from '@/lib/services/register-service';
 import { completeSale } from '@/lib/services/pos-service';
 import { processSalesReturn } from '@/lib/services/sales-return-service';
 import { createCashMovement, calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
+import { DEFAULT_ROLE_PERMISSIONS } from '@/lib/permissions';
 
 const run = `${Date.now()}`;
 const tenantId = `till-${run}`;
@@ -92,6 +93,20 @@ describe('money taken at the till', () => {
   it('refuses a drawer movement of a kind only sales and returns may book', async () => {
     await expect(createCashMovement(auth, { registerSessionId: sessionId, type: 'SALE_CASH_IN', amount: 100, reason: 'Elle giriş' }))
       .rejects.toThrow('Geçersiz kasa hareketi türü.');
+    expect((await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash).toBe(500);
+  });
+
+  // The owner's choice (docs/KARARLAR.md): a new store's manager records drawer cash, a cashier does not.
+  it('lets the default manager role, not the default cashier role, put cash in and take it out', async () => {
+    const as = (role: 'MANAGER' | 'CASHIER') => ({ ...auth, roles: [role], permissions: DEFAULT_ROLE_PERMISSIONS[role] }) as AuthContext;
+    const move = (role: 'MANAGER' | 'CASHIER', type: 'CASH_IN' | 'CASH_OUT') =>
+      createCashMovement(as(role), { registerSessionId: sessionId, type, amount: 200, reason: 'Bozuk para takviyesi' });
+
+    await expect(move('CASHIER', 'CASH_IN')).rejects.toThrow(/RETAIL_CASH_IN/);
+    await expect(move('CASHIER', 'CASH_OUT')).rejects.toThrow(/RETAIL_CASH_OUT/);
+    await move('MANAGER', 'CASH_IN');
+    expect((await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash).toBe(700);
+    await move('MANAGER', 'CASH_OUT');
     expect((await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash).toBe(500);
   });
 });
