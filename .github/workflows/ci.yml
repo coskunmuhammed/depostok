@@ -1,0 +1,137 @@
+name: CI
+# Passwords are generated per run from github.run_id: throwaway values for the CI database service only.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Type check, lint, build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-db
+          POSTGRES_DB: didim_depo_stok
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci-${{ github.run_id }}-db@localhost:5432/didim_depo_stok?schema=public
+      RUNTIME_DATABASE_URL: postgresql://didim_app_user:ci-${{ github.run_id }}-app@localhost:5432/didim_depo_stok?schema=public
+      APP_DB_USERNAME: didim_app_user
+      APP_DB_PASSWORD: ci-${{ github.run_id }}-app
+      ADMIN_SEED_PASSWORD: ci-${{ github.run_id }}-admin
+      JWT_SECRET: ci-${{ github.run_id }}-jwt-secret-value-0123456789
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Apply migrations to the empty CI database
+        run: npx prisma migrate deploy
+
+      - name: Provision the runtime database role
+        run: node scripts/provision_runtime_user.js
+
+      - name: Seed
+        run: npx prisma db seed
+
+      - name: Unit and integration tests (Vitest)
+        run: npx vitest run
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: verify
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-db
+          POSTGRES_DB: didim_depo_stok
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CI: true
+      DATABASE_URL: postgresql://postgres:ci-${{ github.run_id }}-db@localhost:5432/didim_depo_stok?schema=public
+      RUNTIME_DATABASE_URL: postgresql://didim_app_user:ci-${{ github.run_id }}-app@localhost:5432/didim_depo_stok?schema=public
+      APP_DB_USERNAME: didim_app_user
+      APP_DB_PASSWORD: ci-${{ github.run_id }}-app
+      ADMIN_SEED_PASSWORD: ci-${{ github.run_id }}-admin
+      JWT_SECRET: ci-${{ github.run_id }}-jwt-secret-value-0123456789
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrate, provision and seed
+        run: |
+          npx prisma migrate deploy
+          node scripts/provision_runtime_user.js
+          npx prisma db seed
+
+      - name: Playwright e2e
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore

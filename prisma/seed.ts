@@ -165,7 +165,10 @@ async function main() {
     where: { tenantId: tenant.id, name: 'ADMIN' },
   });
 
-  const adminPassword = process.env.ADMIN_SEED_PASSWORD || 'DidimAdminPassword2026!';
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminPassword) {
+    throw new Error('ADMIN_SEED_PASSWORD is not set. Set it in .env (scripts/setup-local.sh generates one).');
+  }
   const passwordHash = await bcrypt.hash(adminPassword, 10);
 
   const adminUser = await prisma.user.upsert({

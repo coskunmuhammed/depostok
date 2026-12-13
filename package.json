@@ -1,17 +1,22 @@
 {
-  "name": "didim-depo-stok",
+  "name": "depostok",
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "setup": "bash scripts/setup-local.sh",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run",
+    "test:e2e": "node --env-file-if-exists=.env ./node_modules/@playwright/test/cli.js test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:provision": "node scripts/provision_runtime_user.js",
+    "db:adopt": "node scripts/adopt-existing-db.js",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio",
-    "test": "vitest run"
+    "db:studio": "prisma studio"
   },
   "prisma": {
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
@@ -33,17 +38,27 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@next/eslint-plugin-next": "^15.5.21",
+    "@playwright/test": "^1.66.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.9.0",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
     "postcss": "^8.4.49",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.15",
     "ts-node": "^10.9.2",
     "typescript": "^5.6.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^2.1.5"
+  },
+  "engines": {
+    "node": ">=22 <23"
   }
 }

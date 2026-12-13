@@ -157,12 +157,12 @@ export async function matchSupplierInvoice(
 
     let hasQtyMismatch = false;
     let hasPriceMismatch = false;
-    let hasTaxMismatch = false;
+    const hasTaxMismatch = false;
 
     let totalQtyDiff = 0;
     let totalPriceDiff = new Prisma.Decimal(0);
-    let totalVatDiff = new Prisma.Decimal(0);
-    let totalTotalDiff = new Prisma.Decimal(0);
+    const totalVatDiff = new Prisma.Decimal(0);
+    const totalTotalDiff = new Prisma.Decimal(0);
 
     const itemAnalysis: Array<{
       variantId: string;

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, expect } from '@playwright/test';
 
 test.describe('Phase 6.3 Retail Sales / POS Terminal Playwright E2E Suite', () => {

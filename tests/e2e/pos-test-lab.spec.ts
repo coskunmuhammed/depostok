@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, expect } from '@playwright/test';
 
 test.describe('POS Test Lab & Sandbox E2E Automated Test Suite', () => {

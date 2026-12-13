@@ -10,9 +10,16 @@ async function provisionRuntimeUser() {
   });
 
   const username = process.env.APP_DB_USERNAME || 'didim_app_user';
-  const password = process.env.APP_DB_PASSWORD || 'DidimSecureAppPass2026_Rotated32Chars';
+  const password = process.env.APP_DB_PASSWORD;
+  if (!password) {
+    throw new Error('APP_DB_PASSWORD is not set. Set it in .env before provisioning the runtime role.');
+  }
 
   try {
+    // The migrations grant and attach policies to this exact role name.
+    if (username !== 'didim_app_user') {
+      throw new Error('APP_DB_USERNAME must be didim_app_user: the RLS migration grants to that role.');
+    }
     console.log(`🔒 Provisioning runtime PostgreSQL database role: ${username}`);
 
     // Check if role exists

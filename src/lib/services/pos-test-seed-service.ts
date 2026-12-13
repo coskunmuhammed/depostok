@@ -380,7 +380,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
             });
 
             // Upsert StockBalance
-            let balance = await tx.stockBalance.findFirst({
+            const balance = await tx.stockBalance.findFirst({
               where: { tenantId, locationId: sellableLocation.id, variantId: targetVariantId },
             });
 
@@ -430,7 +430,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
               },
             });
 
-            let qBalance = await tx.stockBalance.findFirst({
+            const qBalance = await tx.stockBalance.findFirst({
               where: { tenantId, locationId: quarantineLocation.id, variantId: targetVariantId },
             });
 
@@ -459,7 +459,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
   // 10. Campaigns
   // Campaign 1: TEST Tişört %20
   const tShirtCat = categoryMap.get('Tişört');
-  let camp1 = await prisma.campaign.findFirst({
+  const camp1 = await prisma.campaign.findFirst({
     where: { tenantId, code: 'TEST_TSHIRT_20' },
   });
 
@@ -479,7 +479,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
   }
 
   // Campaign 2: TEST 2000 TL Üzeri 200 TL İndirim
-  let camp2 = await prisma.campaign.findFirst({
+  const camp2 = await prisma.campaign.findFirst({
     where: { tenantId, code: 'TEST_CART_2000' },
   });
 
@@ -499,7 +499,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
   }
 
   // Campaign 3: TEST 3 Çorap 299.90
-  let camp3 = await prisma.campaign.findFirst({
+  const camp3 = await prisma.campaign.findFirst({
     where: { tenantId, code: 'TEST_SOCKS_3_PACK' },
   });
 

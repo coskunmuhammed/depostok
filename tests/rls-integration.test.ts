@@ -1,3 +1,4 @@
+import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient, MovementType, MovementStatus } from '@prisma/client';
 
@@ -5,7 +6,7 @@ import { PrismaClient, MovementType, MovementStatus } from '@prisma/client';
 const superuserPrisma = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5434/didim_depo_stok?schema=public',
+      url: requireEnv('DATABASE_URL'),
     },
   },
 });
@@ -14,7 +15,7 @@ const superuserPrisma = new PrismaClient({
 const appPrisma = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.RUNTIME_DATABASE_URL || 'postgresql://didim_app_user:DidimSecureAppPass2026_Rotated32Chars@localhost:5434/didim_depo_stok?schema=public',
+      url: requireEnv('RUNTIME_DATABASE_URL'),
     },
   },
 });

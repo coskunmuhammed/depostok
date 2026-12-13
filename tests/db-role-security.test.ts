@@ -1,10 +1,11 @@
+import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 
 const adminPrisma = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5434/didim_depo_stok?schema=public',
+      url: requireEnv('DATABASE_URL'),
     },
   },
 });

@@ -1,3 +1,4 @@
+import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient, SupplierReturnStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -7,7 +8,7 @@ import { executeStockMovement } from '../src/lib/services/ledger-service';
 const superuserPrisma = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5434/didim_depo_stok?schema=public',
+      url: requireEnv('DATABASE_URL'),
     },
   },
 });

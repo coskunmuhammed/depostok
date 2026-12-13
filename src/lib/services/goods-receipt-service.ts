@@ -265,7 +265,7 @@ export async function completeGoodsReceipt(
 
     // 6. Update PurchaseOrderItem receivedQuantity & PurchaseOrder status
     if (receipt.purchaseOrderId && receipt.purchaseOrder) {
-      let allItemsFullyReceived = true;
+      const allItemsFullyReceived = true;
 
       for (const item of receipt.items) {
         if (item.purchaseOrderItemId) {

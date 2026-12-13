@@ -60,7 +60,9 @@ export default function MobileCountPage() {
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(60);
-      } catch (e) {}
+      } catch {
+        // Vibration is optional; some devices refuse it.
+      }
     }
   };
 

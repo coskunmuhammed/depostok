@@ -270,7 +270,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         unitPrice = item.unitPrice;
       }
 
-      let lineDiscount = item.discountAmount || 0;
+      const lineDiscount = item.discountAmount || 0;
       if (lineDiscount > 0 && !canDiscountLine) {
         throw new Error('Satır indirimi uygulama yetkiniz bulunmamaktadır.');
       }
