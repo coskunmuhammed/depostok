@@ -264,7 +264,7 @@ export default function UsersPage() {
         <MetricCard
           title="Güvenlik & Rol Uyumu"
           value="Rol Denetimi Etkin"
-          subtext="Oturumlar imzalı belirteçle korunur"
+          subtext="Oturumlar imzayla korunur"
           icon={ShieldCheck}
           variant="default"
         />

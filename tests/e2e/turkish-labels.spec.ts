@@ -104,7 +104,7 @@ test('the product table offers its CSV export in Turkish and the button still do
 test('the users screen describes role checks and sessions in Turkish', async ({ page }) => {
   await page.goto('/users');
   await expect(page.getByText('Rol Denetimi Etkin', { exact: true })).toBeVisible();
-  await expect(page.getByText('Oturumlar imzalı belirteçle korunur', { exact: true })).toBeVisible();
+  await expect(page.getByText('Oturumlar imzayla korunur', { exact: true })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('RBAC');
   await expect(page.locator('body')).not.toContainText('JWT Session');
 });

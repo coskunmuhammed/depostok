@@ -156,7 +156,7 @@ export default function AuditLogsPage() {
         <MetricCard
           title="Kayıt Bütünlüğü"
           value="Değiştirilemez"
-          subtext="PostgreSQL tetikleyicisiyle korunuyor"
+          subtext="Tetikleyiciyle korunur"
           icon={ShieldCheck}
           variant="success"
         />
