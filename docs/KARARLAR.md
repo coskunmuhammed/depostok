@@ -57,6 +57,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 13 Aralık 2026 | Fatura uyuşmazlığını çözme akışı (farkı gösterme, gerekçeli onay ya da ret, ayrı onay yetkisi, yanlış faturayı düzeltme) için önce plan hazırlanır. | Uyuşmazlık bugün elle çözülemiyor. | Henüz yok (plan onay bekliyor) |
 | 13 Aralık 2026 | Fatura eşleştirme, KDV ve toplam denetiminde saklanan satır tutarlarını kullanır; birim fiyattan yeniden hesaplamaz. | Kuruşun altında birim fiyatlı doğru faturalar yanlış KDV alarmı vermesin; her fiyat girilebilsin. | Uygulandı |
+| 14 Aralık 2026 | Fatura kayıt sihirbazının kalemlerinde satır iskontosu (₺) alanı olur. Alan siparişteki satır iskontosunu getirir; mal kabul siparişin bir kısmını kapsıyorsa kabul edilen miktara düşen payını yazar. Kullanıcı faturada yazan iskontoya göre değiştirebilir. | İskontolu siparişin ekrandan girilen faturası, iskonto alanı olmadığı için hep fiyat farkı veriyordu. Onaylanan çözüm planında yanlış faturayı düzeltme ekranı da bu alanı kullanır. | Uygulandı |
 
 ## Roller ve yetkiler
 

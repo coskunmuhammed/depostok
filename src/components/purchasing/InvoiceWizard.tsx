@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { api } from '@/lib/client/api';
-import { postJson, lineTotal } from './api';
+import { postJson, lineTotal, discountShare } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import { FormError } from '@/components/ui/FormError';
 
@@ -16,6 +16,7 @@ interface Line {
   quantity: number;
   unitPrice: number;
   vatRate: number;
+  discount: number;
 }
 
 const STEPS: StepItem[] = [
@@ -59,14 +60,16 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
       (selected?.items ?? [])
         .map((i: any) => {
           const orderItem = orderItems.find((o) => o.id === i.purchaseOrderItemId);
+          const quantity = i.acceptedQuantity + i.damagedAcceptedQuantity;
           return {
             goodsReceiptItemId: i.id,
             purchaseOrderItemId: i.purchaseOrderItemId ?? undefined,
             variantId: i.variantId,
             label: `${i.variant.product.name} (${i.variant.color} - ${i.variant.size}) · ${i.variant.variantSku}`,
-            quantity: i.acceptedQuantity + i.damagedAcceptedQuantity,
+            quantity,
             unitPrice: Number(i.unitCostSnapshot),
             vatRate: Number(orderItem?.vatRate ?? i.variant.product.vatRate),
+            discount: orderItem ? discountShare(Number(orderItem.discountAmount), orderItem.orderedQuantity, quantity) : 0,
           };
         })
         .filter((l: Line) => l.quantity > 0)
@@ -76,7 +79,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
   const update = (id: string, patch: Partial<Line>) =>
     setLines((prev) => prev.map((l) => (l.goodsReceiptItemId === id ? { ...l, ...patch } : l)));
 
-  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, l.unitPrice, l.vatRate), 0);
+  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, l.unitPrice, l.vatRate, l.discount), 0);
 
   const submit = async () => {
     if (!receipt || !number.trim() || !date || lines.length === 0) {
@@ -103,6 +106,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
           variantId: l.variantId,
           invoicedQuantity: l.quantity,
           unitPrice: l.unitPrice,
+          discountAmount: l.discount,
           vatRate: l.vatRate,
         })),
       });
@@ -158,10 +162,11 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
             {lines.map((l) => (
               <div key={l.goodsReceiptItemId} className="p-3 bg-slate-50 border rounded-lg space-y-2">
                 <div className="font-bold text-slate-900">{l.label}</div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {([
                     ['quantity', 'Fatura Miktarı'],
                     ['unitPrice', 'Birim Fiyat (₺)'],
+                    ['discount', 'Satır İskontosu (₺)'],
                     ['vatRate', 'KDV Oranı (%)'],
                   ] as const).map(([key, label]) => (
                     <label key={key} className="block">

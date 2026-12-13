@@ -29,13 +29,14 @@ async function stockOnShelf(api: APIRequestContext, locationId: string) {
   return variant.stockBalances.find((b: any) => b.locationId === locationId)?.quantity ?? 0;
 }
 
-async function approvedOrder(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>) {
+// 10 units at 180 with 20% VAT, less `discountAmount` (₺) on the line.
+async function approvedOrder(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>, discountAmount = 0) {
   const order = await data(
     await api.post('/api/v1/purchase-orders', {
       data: {
         supplierId: f.supplier.id,
         warehouseId: f.warehouse.id,
-        items: [{ variantId: f.variant.id, orderedQuantity: 10, unitCost: 180 }],
+        items: [{ variantId: f.variant.id, orderedQuantity: 10, unitCost: 180, discountAmount }],
       },
     })
   );
@@ -43,8 +44,8 @@ async function approvedOrder(api: APIRequestContext, f: Awaited<ReturnType<typeo
   return order;
 }
 
-// The approved order's 10 units received in full.
-async function completedReceipt(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>, order: any) {
+// `quantity` of the approved order's 10 units received, all of them unless said otherwise.
+async function completedReceipt(api: APIRequestContext, f: Awaited<ReturnType<typeof fixtures>>, order: any, quantity = 10) {
   const receipt = await data(
     await api.post('/api/v1/goods-receipts', {
       data: {
@@ -57,8 +58,8 @@ async function completedReceipt(api: APIRequestContext, f: Awaited<ReturnType<ty
             variantId: f.variant.id,
             purchaseOrderItemId: order.items[0].id,
             targetLocationId: f.location.id,
-            deliveredQuantity: 10,
-            acceptedQuantity: 10,
+            deliveredQuantity: quantity,
+            acceptedQuantity: quantity,
             unitCostSnapshot: 180,
           },
         ],
@@ -108,6 +109,20 @@ async function freshVariant(api: APIRequestContext, f: Awaited<ReturnType<typeof
 const next = async (page: Page, times: number) => {
   for (let i = 0; i < times; i++) await page.getByRole('button', { name: 'İleri →' }).click();
 };
+
+// Opens the invoice wizard on a goods receipt and stops at its lines; returns the invoice number it typed.
+async function invoiceWizardAtLines(page: Page, receiptId: string) {
+  await page.goto('/invoices');
+  await page.getByRole('button', { name: 'Yeni Fatura Kaydet' }).click();
+  await page.getByLabel('Tamamlanmış Mal Kabul').selectOption(receiptId);
+  await next(page, 1);
+  const invoiceNumber = `FAT-${unique()}`;
+  await page.getByLabel('Fatura Numarası').fill(invoiceNumber);
+  await next(page, 1);
+  return invoiceNumber;
+}
+
+const lineDiscount = (page: Page) => page.getByLabel(/^Satır İskontosu \(₺\):/);
 
 // Under next dev the first call to a route compiles it, which can outlast the 5 s expect wait, so a click
 // that posts stock waits for its own response before the list is checked.
@@ -169,19 +184,66 @@ test('invoice wizard records the invoice of a goods receipt and matches it', asy
   const order = await approvedOrder(page.request, f);
   const receipt = await completedReceipt(page.request, f, order);
 
-  await page.goto('/invoices');
-  await page.getByRole('button', { name: 'Yeni Fatura Kaydet' }).click();
-  await page.getByLabel('Tamamlanmış Mal Kabul').selectOption(receipt.id);
+  const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
   await next(page, 1);
-  const invoiceNumber = `FAT-${unique()}`;
-  await page.getByLabel('Fatura Numarası').fill(invoiceNumber);
-  await next(page, 2);
   await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
 
   const row = page.getByRole('row').filter({ hasText: invoiceNumber });
   // Exact, because the row's "Yeniden Eşleştir" button also contains the word.
   await expect(row.getByText('Eşleşti', { exact: true })).toBeVisible();
   await expect(row).toContainText('2.160,00');
+});
+
+// Intent (this test and the next two): the invoice wizard brings each order line's discount and lets it be
+// edited, so the invoice of an order with a line discount, entered on screen as the supplier billed it, matches.
+test('invoice wizard brings the order line discount and the invoice of a discounted order matches', async ({ page }) => {
+  const f = await fixtures(page.request);
+  const order = await approvedOrder(page.request, f, 100);
+  const receipt = await completedReceipt(page.request, f, order);
+
+  const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+  await expect(lineDiscount(page)).toHaveValue('100');
+  await next(page, 1);
+  await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+  const row = page.getByRole('row').filter({ hasText: invoiceNumber });
+  await expect(row.getByText('Eşleşti', { exact: true })).toBeVisible();
+  // (10 × 180 − 100) × 1.20
+  await expect(row).toContainText('2.040,00');
+});
+
+test('invoice wizard gives a partial goods receipt its share of the order line discount', async ({ page }) => {
+  const f = await fixtures(page.request);
+  const order = await approvedOrder(page.request, f, 100);
+  const receipt = await completedReceipt(page.request, f, order, 5);
+
+  const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+  // 100 × 5 / 10
+  await expect(lineDiscount(page)).toHaveValue('50');
+  await next(page, 1);
+  await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+  const row = page.getByRole('row').filter({ hasText: invoiceNumber });
+  await expect(row.getByText('Eşleşti', { exact: true })).toBeVisible();
+  // (5 × 180 − 50) × 1.20
+  await expect(row).toContainText('1.020,00');
+});
+
+test('invoice wizard saves the discount typed over the one brought from the order', async ({ page }) => {
+  const f = await fixtures(page.request);
+  const order = await approvedOrder(page.request, f, 100);
+  const receipt = await completedReceipt(page.request, f, order);
+
+  const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+  // The supplier's invoice gives 60 off instead of the 100 agreed on the order.
+  await lineDiscount(page).fill('60');
+  await next(page, 1);
+  await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+  // (10 × 180 − 60) × 1.20
+  await expect(page.getByRole('row').filter({ hasText: invoiceNumber })).toContainText('2.088,00');
+  const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
+  expect(Number(stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber).items[0].discountAmount)).toBe(60);
 });
 
 // Intent: the panel is in Turkish, so the invoice list names each match outcome in Turkish while the stored
