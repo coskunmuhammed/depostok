@@ -27,7 +27,7 @@ import * as saleComplete from '@/app/api/v1/sales/complete/route';
 import * as saleCancel from '@/app/api/v1/sales/[id]/cancel/route';
 import * as saleReturn from '@/app/api/v1/sales/[id]/return/route';
 import * as saleReceipt from '@/app/api/v1/sales/[id]/receipt/route';
-import * as stockAdjust from '@/app/api/v1/stock/adjust/route';
+import * as stockMovements from '@/app/api/v1/stock/movements/route';
 import * as testLabSeed from '@/app/api/v1/pos-test-lab/seed/route';
 
 // Fixtures and checks go through the table owner; the application code under test never does.
@@ -289,14 +289,24 @@ describe('the application sees one tenant at a time', () => {
     expect(balance.quantity).toBe(25);
   });
 
-  it('writes a stock adjustment on the runtime role', async () => {
-    const res = await call(stockAdjust.POST, {
-      cookie: manager.cookie,
-      body: { variantId: other.variant.id, locationId: other.location.id, adjustmentType: 'INCREASE', quantity: 3, reason: 'Sayım' },
-    });
-    expect(res.status).toBe(400);
-    const theirs = await owner.stockBalance.findFirstOrThrow({ where: { tenantId: other.tenantId } });
-    expect(theirs.quantity).toBe(25);
+  it('moves stock for its own tenant and none for another', async () => {
+    const receive = (store: Store) =>
+      call(stockMovements.POST, {
+        cookie: manager.cookie,
+        body: {
+          type: 'MAL_KABUL',
+          targetWarehouseId: store.warehouse.id,
+          idempotencyKey: `acc-move-${store.tenantId}`,
+          items: [{ variantId: store.variant.id, targetLocationId: store.location.id, quantity: 3 }],
+        },
+      });
+    const quantity = async (store: Store) =>
+      (await owner.stockBalance.findFirstOrThrow({ where: { tenantId: store.tenantId } })).quantity;
+
+    expect((await receive(own)).status).toBe(200);
+    expect(await quantity(own)).toBe(28);
+    expect((await receive(other)).status).toBe(400);
+    expect(await quantity(other)).toBe(25);
   });
 });
 
