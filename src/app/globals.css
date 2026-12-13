@@ -56,7 +56,8 @@ body {
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s ease-out forwards;
+  /* No fill mode: a transform left on <main> would make its fixed dialogs and drawers position against it. */
+  animation: fadeIn 0.2s ease-out;
 }
 
 /* Table Sticky Header Styling */

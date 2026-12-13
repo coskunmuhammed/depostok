@@ -127,8 +127,11 @@ test('stock control: a manual decrease is booked and shows in the history', asyn
   await expect(page.getByRole('button', { name: 'Düzeltmeyi Kaydet' })).toBeHidden();
   expect(await stockAt(stock.variant.id, shelf)).toBe(10);
 
+  // A drawer opened from a scrolled page must still cover the screen, not stay with the top of the page.
+  await page.evaluate(() => window.scrollTo(0, 250));
   await page.getByTitle('Hareket Geçmişi').click();
-  await expect(page.getByText('-2 Adet (Manuel Azalış)')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Hareket Geçmişi/ })).toBeInViewport();
+  await expect(page.getByText('-2 Adet (Manuel Azalış)')).toBeInViewport();
 });
 
 test('counts: a counted and approved session sets the stock to what was counted', async ({ page, request }) => {
