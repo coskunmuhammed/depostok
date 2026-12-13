@@ -76,7 +76,8 @@ function pairLines(items: InvoiceLine[], details: LineMatch[]) {
   return [...pairs, ...[...unused].map((line) => ({ line, match: undefined }))];
 }
 
-// Which kinds of difference a line carries, judged with the tolerances the match ran with.
+// Which kinds of difference a line carries. Quantity and the VAT amount are judged with the match's tolerances;
+// price with its unit price tolerance, or by any net price difference at all; the VAT rate with no tolerance.
 function differenceKinds(
   line: InvoiceLine,
   match: LineMatch,
