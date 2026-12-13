@@ -1,4 +1,4 @@
-// Intent (SCR-190 part "ekran-depo"): each depot screen shows the signed-in tenant's records from the
+// Intent: each depot screen shows the signed-in tenant's records from the
 // database, its save buttons reach the server, and an empty database shows an empty state, not sample rows.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
@@ -70,6 +70,10 @@ async function search(page: Page, term: string) {
   await box.press('Enter');
 }
 
+/** The whole text of the physical stock tile, so that 0 does not also match 10 or 250. */
+const tileWith = (value: string) =>
+  new RegExp(`^Toplam Fiziksel Stok\\s*${value.replace(/\./g, '\\.')}\\s*Tüm Depolar`);
+
 test('dashboard shows the signed-in tenant totals', async ({ page }) => {
   const total = await prisma.stockBalance.aggregate({
     where: { tenantId: await tenantId(), variant: { product: { isDeleted: false } } },
@@ -79,7 +83,7 @@ test('dashboard shows the signed-in tenant totals', async ({ page }) => {
 
   await page.goto('/');
   const card = page.getByRole('link', { name: /Toplam Fiziksel Stok/ });
-  await expect(card).toContainText(new Intl.NumberFormat('tr-TR').format(total._sum.quantity!));
+  await expect(card).toHaveText(tileWith(new Intl.NumberFormat('tr-TR').format(total._sum.quantity!)));
 });
 
 test('products: a new product with generated variants is saved', async ({ page }) => {
@@ -274,7 +278,7 @@ test('an empty tenant sees empty states and its own name, not another tenant or 
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Toplam Fiziksel Stok/ })).toContainText('0');
+    await expect(page.getByRole('link', { name: /Toplam Fiziksel Stok/ })).toHaveText(tileWith('0'));
 
     for (const path of ['/products', '/stock-control', '/counts', '/transfers']) {
       await page.goto(path);

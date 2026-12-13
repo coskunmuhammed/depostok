@@ -255,7 +255,7 @@ export default function ReportsPage() {
         <Tabs
           tabs={[
             { id: 'stock', label: 'Stok & Değerleme Raporları', icon: BarChart3 },
-            { id: 'movements', label: 'Stok Hareket Raporları', icon: RefreshCw },
+            { id: 'movements', label: 'Stok Hareket Raporları (son 100)', icon: RefreshCw },
             { id: 'purchase', label: 'Satın Alma Raporları', icon: FileText },
             { id: 'performance', label: 'Performans & Analiz', icon: TrendingUp },
           ]}

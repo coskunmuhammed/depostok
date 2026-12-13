@@ -137,6 +137,14 @@ export async function completeCountSession(input: CompleteCountInput) {
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Yalnızca DEVAM EDEN sayım oturumları tamamlanabilir.');
     }
 
+    // An untouched line still holds 0, so approving it would write the whole shelf off.
+    const uncounted = await tx.countItem.count({
+      where: { sessionId: session.id, tenantId: input.tenantId, scannedByUserId: null },
+    });
+    if (uncounted > 0) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', `${uncounted} satır henüz sayılmadı. Boş rafa 0 girin.`);
+    }
+
     const updated = await tx.countSession.update({
       where: { id: session.id },
       data: { status: CountStatus.WAITING_APPROVAL },
@@ -167,7 +175,11 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Bu sayım oturumu zaten onaylanmış.', 409);
     }
 
-    if (session.status !== CountStatus.WAITING_APPROVAL && session.status !== CountStatus.IN_PROGRESS) {
+    if (session.status === CountStatus.IN_PROGRESS) {
+      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım tamamlanmadan onaylanamaz.');
+    }
+
+    if (session.status !== CountStatus.WAITING_APPROVAL) {
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu onaya uygun durumda değil.');
     }
 
