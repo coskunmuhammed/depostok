@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthContext } from '@/lib/auth-context';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/permissions';
 import { createInvoiceRecord } from '@/lib/services/invoice-matching-service';
 import { prisma } from '@/lib/prisma';
@@ -28,48 +28,38 @@ const createInvoiceSchema = z.object({
   ).min(1, 'En az 1 fatura kalemi gereklidir.'),
 });
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.INVOICE_MATCH_MANAGE);
-    const { searchParams } = new URL(req.url);
-    const supplierId = searchParams.get('supplierId');
-    const status = searchParams.get('status');
+export const GET = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (req, auth) => {
+  const { searchParams } = new URL(req.url);
+  const supplierId = searchParams.get('supplierId');
+  const status = searchParams.get('status');
 
-    const where: any = { tenantId: auth.tenantId };
-    if (supplierId) where.supplierId = supplierId;
-    if (status) where.status = status;
+  const where: any = { tenantId: auth.tenantId };
+  if (supplierId) where.supplierId = supplierId;
+  if (status) where.status = status;
 
-    const invoices = await prisma.invoiceRecord.findMany({
-      where,
-      include: {
-        supplier: true,
-        purchaseOrder: true,
-        goodsReceipt: true,
-        snapshot: true,
-        items: {
-          include: {
-            variant: { include: { product: true } },
-          },
+  const invoices = await prisma.invoiceRecord.findMany({
+    where,
+    include: {
+      supplier: true,
+      purchaseOrder: true,
+      goodsReceipt: true,
+      snapshot: true,
+      items: {
+        include: {
+          variant: { include: { product: true } },
         },
       },
-      orderBy: { createdAt: 'desc' },
-    });
+    },
+    orderBy: { createdAt: 'desc' },
+  });
 
-    return NextResponse.json({ success: true, data: invoices });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: invoices });
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.INVOICE_MATCH_MANAGE);
-    const body = await req.json();
-    const validated = createInvoiceSchema.parse(body);
+export const POST = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (req, auth) => {
+  const body = await req.json();
+  const validated = createInvoiceSchema.parse(body);
 
-    const invoice = await createInvoiceRecord(auth.tenantId, auth.userId, validated);
-    return NextResponse.json({ success: true, data: invoice }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  const invoice = await createInvoiceRecord(auth.tenantId, auth.userId, validated);
+  return NextResponse.json({ success: true, data: invoice }, { status: 201 });
+});

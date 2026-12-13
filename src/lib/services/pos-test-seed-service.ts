@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { MovementType, MovementStatus } from '@prisma/client';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface SeedSummary {
   tenantName: string;
@@ -591,7 +592,7 @@ export async function seedPosTestData(targetTenantId?: string): Promise<SeedSumm
  */
 export async function resetPosTestData(tenantId: string) {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('Test verilerini sıfırlama işlemi production ortamında KESİNLİKLE YASAKTIR!');
+    throw new AppError('Test verilerini sıfırlama işlemi production ortamında KESİNLİKLE YASAKTIR!');
   }
 
   return await prisma.$transaction(async (tx) => {

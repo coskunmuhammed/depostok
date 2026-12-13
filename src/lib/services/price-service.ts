@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface ResolvePriceInput {
   tenantId: string;
@@ -38,7 +39,7 @@ export async function resolveRetailPrice(input: ResolvePriceInput): Promise<Reso
   });
 
   if (!variant) {
-    throw new Error(`Varyant bulunamadı: "${input.variantId}"`);
+    throw new AppError(`Varyant bulunamadı: "${input.variantId}"`);
   }
 
   const defaultVariantPrice = Number(variant.salePrice ?? variant.product.salePrice ?? 0);
@@ -162,7 +163,7 @@ export async function createPriceList(auth: AuthContext, data: {
   items?: { variantId: string; price: number; compareAtPrice?: number; validFrom?: Date; validTo?: Date }[];
 }) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('PRICE_LIST_MANAGE')) {
-    throw new Error('Fiyat listesi oluşturma yetkiniz bulunmamaktadır (PRICE_LIST_MANAGE).');
+    throw new AppError('Fiyat listesi oluşturma yetkiniz bulunmamaktadır (PRICE_LIST_MANAGE).', 403);
   }
 
   return await prisma.priceList.create({
@@ -208,7 +209,7 @@ export interface BulkPriceUpdateInput {
 
 export async function executeBulkPriceUpdate(auth: AuthContext, input: BulkPriceUpdateInput) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('PRICE_LIST_MANAGE')) {
-    throw new Error('Toplu fiyat güncelleme yetkiniz bulunmamaktadır.');
+    throw new AppError('Toplu fiyat güncelleme yetkiniz bulunmamaktadır.', 403);
   }
 
   // Build variant filter

@@ -2,6 +2,7 @@ import { Prisma, InvoiceStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateInvoiceItemInput {
   purchaseOrderItemId?: string;
@@ -46,7 +47,7 @@ export async function createInvoiceRecord(
   input: CreateInvoiceInput
 ) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('Tedarikçi faturası en az 1 kalem ürün içermelidir.');
+    throw new AppError('Tedarikçi faturası en az 1 kalem ürün içermelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -59,7 +60,7 @@ export async function createInvoiceRecord(
       },
     });
     if (existing) {
-      throw new Error(`Aynı tedarikçi için '${input.supplierInvoiceNumber}' numaralı fatura kaydı zaten mevcut.`);
+      throw new AppError(`Aynı tedarikçi için '${input.supplierInvoiceNumber}' numaralı fatura kaydı zaten mevcut.`);
     }
 
     let subtotal = new Prisma.Decimal(0);
@@ -68,7 +69,7 @@ export async function createInvoiceRecord(
 
     const preparedItems = input.items.map((item) => {
       if (item.invoicedQuantity <= 0) {
-        throw new Error('Fatura kalemi miktarı pozitif bir sayı olmalıdır.');
+        throw new AppError('Fatura kalemi miktarı pozitif bir sayı olmalıdır.');
       }
       const qty = item.invoicedQuantity;
       const price = new Prisma.Decimal(item.unitPrice);
@@ -152,7 +153,7 @@ export async function matchSupplierInvoice(
     });
 
     if (!invoice) {
-      throw new Error('Fatura kaydı bulunamadı.');
+      throw new AppError('Fatura kaydı bulunamadı.');
     }
 
     let hasQtyMismatch = false;

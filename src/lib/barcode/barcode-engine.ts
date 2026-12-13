@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { BarcodeType } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface GenerateBarcodeOptions {
   tenantId: string;
@@ -14,7 +15,7 @@ export interface GenerateBarcodeOptions {
  */
 export function calculateEan13Checksum(code12: string): number {
   if (!/^\d{12}$/.test(code12)) {
-    throw new Error('EAN-13 basamak hesabı için 12 adet rakam gereklidir.');
+    throw new AppError('EAN-13 basamak hesabı için 12 adet rakam gereklidir.');
   }
   let sum = 0;
   for (let i = 0; i < 12; i++) {
@@ -75,7 +76,7 @@ export async function createVariantBarcodeAtomic(options: GenerateBarcodeOptions
     });
 
     if (!variant) {
-      throw new Error('Varyant bulunamadı veya yetkisiz tenant erişimi.');
+      throw new AppError('Varyant bulunamadı veya yetkisiz tenant erişimi.');
     }
 
     // 2. Check GS1 Settings in SystemSettings
@@ -128,7 +129,7 @@ export async function createVariantBarcodeAtomic(options: GenerateBarcodeOptions
     // 4. Validate Format & Duplicate Check
     const validation = validateBarcodeFormat(generatedCode);
     if (!validation.isValid) {
-      throw new Error(`Üretilen barkod formata uymuyor: ${validation.message}`);
+      throw new AppError(`Üretilen barkod formata uymuyor: ${validation.message}`);
     }
 
     const existing = await tx.barcode.findFirst({
@@ -136,7 +137,7 @@ export async function createVariantBarcodeAtomic(options: GenerateBarcodeOptions
     });
 
     if (existing) {
-      throw new Error(`Çakışma tespit edildi: ${generatedCode} barkodu zaten mevcut.`);
+      throw new AppError(`Çakışma tespit edildi: ${generatedCode} barkodu zaten mevcut.`);
     }
 
     // 5. Create Barcode record in DB

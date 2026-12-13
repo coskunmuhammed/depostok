@@ -4,6 +4,7 @@ import { userAccessInclude } from '@/lib/auth-context';
 import { isManager, isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 import bcrypt from 'bcryptjs';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface ManagerOverrideInput {
   actionType:
@@ -24,7 +25,7 @@ async function findPinOwner(auth: AuthContext, pin: string): Promise<string> {
   // A PIN is a few digits, so guessing has to be cut off.
   const attemptKey = `manager-pin:${auth.tenantId}:${auth.userId}`;
   if (!checkRateLimit(attemptKey).allowed) {
-    throw new Error('Çok fazla hatalı PIN denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
+    throw new AppError('Çok fazla hatalı PIN denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
   }
 
   const candidates = await prisma.user.findMany({
@@ -39,7 +40,7 @@ async function findPinOwner(auth: AuthContext, pin: string): Promise<string> {
 
   // Two managers with one PIN cannot be told apart, so neither is recorded.
   if (owners.length !== 1) {
-    throw new Error('Yönetici PIN kodu hatalı.');
+    throw new AppError('Yönetici PIN kodu hatalı.');
   }
   clearRateLimit(attemptKey);
   return owners[0];
@@ -47,7 +48,7 @@ async function findPinOwner(auth: AuthContext, pin: string): Promise<string> {
 
 export async function verifyAndRecordManagerOverride(auth: AuthContext, input: ManagerOverrideInput) {
   if (!input.reason || input.reason.trim().length === 0) {
-    throw new Error('Yönetici onayı için açıklama/gerekçe belirtilmesi zorunludur.');
+    throw new AppError('Yönetici onayı için açıklama/gerekçe belirtilmesi zorunludur.');
   }
 
   // A typed PIN names its owner as approver; without one only a signed-in manager approves.
@@ -55,7 +56,7 @@ export async function verifyAndRecordManagerOverride(auth: AuthContext, input: M
   if (input.approverPin) {
     approverUserId = await findPinOwner(auth, input.approverPin);
   } else if (!isManager(auth.roles, auth.permissions)) {
-    throw new Error('Bu işlem için yönetici PIN veya onay yetkisi gereklidir (RETAIL_MANAGER_OVERRIDE).');
+    throw new AppError('Bu işlem için yönetici PIN veya onay yetkisi gereklidir (RETAIL_MANAGER_OVERRIDE).');
   }
 
   return await prisma.$transaction(async (tx) => {

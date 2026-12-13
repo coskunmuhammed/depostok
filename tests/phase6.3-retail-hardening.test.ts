@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';

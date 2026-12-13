@@ -1,54 +1,40 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
+import { AuthError } from '@/lib/auth-context';
 import { prisma } from '@/lib/prisma';
 import { issueGiftCard } from '@/lib/services/gift-card-service';
 
-export async function GET(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const { searchParams } = new URL(req.url);
-    const code = searchParams.get('code');
+export const GET = apiRoute('GIFT_CARD_REDEEM', async (req, auth) => {
+  const { tenantId } = auth;
+  const { searchParams } = new URL(req.url);
+  const code = searchParams.get('code');
 
-    if (code) {
-      const card = await prisma.giftCard.findUnique({
-        where: { code },
-        include: { customer: true, transactions: true },
-      });
-      return NextResponse.json({ success: true, data: card });
-    }
-
-    const cards = await prisma.giftCard.findMany({
-      where: { tenantId },
-      include: { customer: true },
-      orderBy: { createdAt: 'desc' },
+  if (code) {
+    const card = await prisma.giftCard.findFirst({
+      where: { code, tenantId },
+      include: { customer: true, transactions: true },
     });
-
-    return NextResponse.json({ success: true, data: cards });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
-
-export async function POST(req: NextRequest) {
-  try {
-    const tenantId = req.headers.get('x-tenant-id') || 'tenant-default';
-    const userId = req.headers.get('x-user-id') || 'user-default';
-    const roles = (req.headers.get('x-user-roles') || 'ADMIN').split(',');
-
-    const body = await req.json();
-
-    const auth = {
-      userId,
-      tenantId,
-      name: 'Admin',
-      email: 'admin@didim.com',
-      roles,
-      permissions: ['GIFT_CARD_ISSUE'],
-    };
-
-    const card = await issueGiftCard(auth, body);
-
     return NextResponse.json({ success: true, data: card });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
   }
-}
+
+  // A till looks up the card in front of it; the whole list would hand out every code and its balance.
+  if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('GIFT_CARD_ISSUE')) {
+    throw new AuthError("Bu işlem için 'GIFT_CARD_ISSUE' yetkisi gereklidir.", 403);
+  }
+
+  const cards = await prisma.giftCard.findMany({
+    where: { tenantId },
+    include: { customer: true },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return NextResponse.json({ success: true, data: cards });
+});
+
+export const POST = apiRoute('GIFT_CARD_ISSUE', async (req, auth) => {
+  const body = await req.json();
+
+  const card = await issueGiftCard(auth, body);
+
+  return NextResponse.json({ success: true, data: card });
+});

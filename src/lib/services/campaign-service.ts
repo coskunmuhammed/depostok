@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { CampaignType, CampaignStatus } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CartItemInput {
   variantId: string;
@@ -96,7 +97,7 @@ export async function calculateRetailCart(
   for (const item of cartItems) {
     const v = variantMap.get(item.variantId);
     if (!v || !v.product || v.product.isDeleted) {
-      throw new Error(`Geçersiz veya silinmiş ürün/varyant (ID: ${item.variantId})`);
+      throw new AppError(`Geçersiz veya silinmiş ürün/varyant (ID: ${item.variantId})`);
     }
 
     const unitPrice = Number(v.salePrice || 0);

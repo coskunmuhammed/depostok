@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
+import { AppError } from '@/lib/errors/app-error';
 
 export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessionId: string) {
   const session = await prisma.registerSession.findFirst({
@@ -19,7 +20,7 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
   });
 
   if (!session) {
-    throw new Error('Kasa oturumu bulunamadı.');
+    throw new AppError('Kasa oturumu bulunamadı.');
   }
 
   const expectedCalc = await calculateExpectedSessionCash(auth.tenantId, session.id);

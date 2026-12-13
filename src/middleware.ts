@@ -3,16 +3,15 @@ import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { getJwtSecretKey } from '@/lib/jwt-secret';
 
-const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/health', '/manifest.json', '/favicon.ico'];
+const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/health'];
+// Every file in public/, by name: a rule on the shape of a path also matches dynamic API segments.
+export const STATIC_FILES = ['/manifest.json', '/favicon.ico'];
+const PASSWORD_CHANGE_PATHS = ['/change-password', '/api/auth/change-password', '/api/auth/me', '/api/auth/logout'];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Static assets & public routes bypass
-  if (
-    PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith('/_next/')) ||
-    pathname.includes('.')
-  ) {
+  if (pathname.startsWith('/_next/') || PUBLIC_PATHS.includes(pathname) || STATIC_FILES.includes(pathname)) {
     return NextResponse.next();
   }
 
@@ -31,20 +30,18 @@ export async function middleware(request: NextRequest) {
   try {
     const { payload } = await jwtVerify(token, secretKey);
 
-    // Pass User and Tenant Data via Custom Request Headers
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-user-id', payload.userId as string);
-    requestHeaders.set('x-tenant-id', payload.tenantId as string);
-    requestHeaders.set('x-user-email', payload.email as string);
-    requestHeaders.set('x-user-roles', JSON.stringify(payload.roles || []));
-    requestHeaders.set('x-user-permissions', JSON.stringify(payload.permissions || []));
+    if (payload.mustChangePassword && !PASSWORD_CHANGE_PATHS.includes(pathname)) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Devam etmeden önce şifrenizi değiştirmelisiniz.', code: 'PASSWORD_CHANGE_REQUIRED' },
+          { status: 403 }
+        );
+      }
+      return NextResponse.redirect(new URL('/change-password', request.url));
+    }
 
-    return NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    });
-  } catch (error) {
+    return NextResponse.next();
+  } catch {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Geçersiz veya süresi dolmuş oturum.' }, { status: 401 });
     }

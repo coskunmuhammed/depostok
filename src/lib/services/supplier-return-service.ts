@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateSupplierReturnItemInput {
   variantId: string;
@@ -27,7 +28,7 @@ export async function createSupplierReturn(
   input: CreateSupplierReturnInput
 ) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('Tedarikçi iadesi en az 1 kalem ürün içermelidir.');
+    throw new AppError('Tedarikçi iadesi en az 1 kalem ürün içermelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -36,7 +37,7 @@ export async function createSupplierReturn(
       where: { id: input.supplierId, tenantId },
     });
     if (!supplier) {
-      throw new Error('Geçersiz tedarikçi.');
+      throw new AppError('Geçersiz tedarikçi.');
     }
 
     // 2. Generate SRT-YYYYMMDD-000001
@@ -44,10 +45,10 @@ export async function createSupplierReturn(
 
     const preparedItems = input.items.map((item) => {
       if (item.quantity <= 0) {
-        throw new Error('İade miktarı pozitif integer olmalıdır.');
+        throw new AppError('İade miktarı pozitif integer olmalıdır.');
       }
       if (!item.sourceLocationId) {
-        throw new Error('İade yapılacak kaynak raf lokasyonu zorunludur.');
+        throw new AppError('İade yapılacak kaynak raf lokasyonu zorunludur.');
       }
       return {
         tenantId,
@@ -95,7 +96,7 @@ export async function completeSupplierReturn(
     });
 
     if (!srt) {
-      throw new Error('Tedarikçi iade kaydı bulunamadı.');
+      throw new AppError('Tedarikçi iade kaydı bulunamadı.');
     }
 
     if (srt.status === SupplierReturnStatus.COMPLETED) {
@@ -103,13 +104,13 @@ export async function completeSupplierReturn(
     }
 
     if (srt.status !== SupplierReturnStatus.DRAFT) {
-      throw new Error(`Yalnızca DRAFT durumundaki iadeler tamamlanabilir. (Mevcut: ${srt.status})`);
+      throw new AppError(`Yalnızca DRAFT durumundaki iadeler tamamlanabilir. (Mevcut: ${srt.status})`);
     }
 
     // Prepare ledger items for TEDARIKCI_IADE
     const ledgerItems = srt.items.map((item) => {
       if (!item.sourceLocationId) {
-        throw new Error('İade kaleminde kaynak raf lokasyonu eksik.');
+        throw new AppError('İade kaleminde kaynak raf lokasyonu eksik.');
       }
       return {
         variantId: item.variantId,

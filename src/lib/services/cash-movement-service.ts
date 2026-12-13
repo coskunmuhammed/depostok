@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { CashMovementType, RegisterSessionStatus } from '@prisma/client';
-import { hasPermission } from '@/lib/permissions';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateCashMovementInput {
   registerSessionId: string;
@@ -15,26 +15,24 @@ export interface CreateCashMovementInput {
 export async function createCashMovement(auth: AuthContext, input: CreateCashMovementInput) {
   const canCashIn =
     auth.roles.includes('ADMIN') ||
-    auth.permissions?.includes('RETAIL_CASH_IN') ||
-    hasPermission('RETAIL_CASH_IN', auth.roles);
+    auth.permissions?.includes('RETAIL_CASH_IN');
 
   const canCashOut =
     auth.roles.includes('ADMIN') ||
-    auth.permissions?.includes('RETAIL_CASH_OUT') ||
-    hasPermission('RETAIL_CASH_OUT', auth.roles);
+    auth.permissions?.includes('RETAIL_CASH_OUT');
 
   if (input.type === CashMovementType.CASH_IN && !canCashIn) {
-    throw new Error('Kasa nakit girişi yapma yetkiniz bulunmamaktadır (RETAIL_CASH_IN).');
+    throw new AppError('Kasa nakit girişi yapma yetkiniz bulunmamaktadır (RETAIL_CASH_IN).', 403);
   } else if (input.type === CashMovementType.CASH_OUT && !canCashOut) {
-    throw new Error('Kasa nakit çıkışı yapma yetkiniz bulunmamaktadır (RETAIL_CASH_OUT).');
+    throw new AppError('Kasa nakit çıkışı yapma yetkiniz bulunmamaktadır (RETAIL_CASH_OUT).', 403);
   }
 
   if (input.amount <= 0) {
-    throw new Error('Kasa hareket tutarı 0’dan büyük olmalıdır.');
+    throw new AppError('Kasa hareket tutarı 0’dan büyük olmalıdır.');
   }
 
   if (!input.reason || input.reason.trim().length === 0) {
-    throw new Error('Kasa hareketi için açıklama / sebep belirtilmesi zorunludur.');
+    throw new AppError('Kasa hareketi için açıklama / sebep belirtilmesi zorunludur.');
   }
 
   const session = await prisma.registerSession.findFirst({
@@ -42,7 +40,7 @@ export async function createCashMovement(auth: AuthContext, input: CreateCashMov
   });
 
   if (!session || session.status !== RegisterSessionStatus.OPEN) {
-    throw new Error('Aktif ve açık bir kasa oturumu bulunamadı.');
+    throw new AppError('Aktif ve açık bir kasa oturumu bulunamadı.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -95,7 +93,7 @@ export async function calculateExpectedSessionCash(
   });
 
   if (!session) {
-    throw new Error('Kasa oturumu bulunamadı.');
+    throw new AppError('Kasa oturumu bulunamadı.');
   }
 
   const openingCash = Number(session.openingCash || 0);

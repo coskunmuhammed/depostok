@@ -1,4 +1,5 @@
 // Guards the stock endpoint, session key, manager approvals, discount limit and login page.
+import './support/owner-connection';
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import React from 'react';
@@ -80,6 +81,7 @@ async function createUser(
       name,
       email,
       passwordHash: await bcrypt.hash(secrets.password, 10),
+      mustChangePassword: false,
       ...(secrets.pin ? { pinHash: await bcrypt.hash(secrets.pin, 10) } : {}),
       userRoles: { create: { roleId: role.id } },
     },

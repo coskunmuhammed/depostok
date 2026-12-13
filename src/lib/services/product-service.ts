@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { Gender, ProductStatus, BarcodeType } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateProductInput {
   tenantId: string;
@@ -48,7 +49,7 @@ export async function createProduct(input: CreateProductInput) {
         where: { id: input.brandId, tenantId: input.tenantId },
       });
       if (!brand) {
-        throw new Error('Geçersiz marka veya başka tenant markası bağlanamaz.');
+        throw new AppError('Geçersiz marka veya başka tenant markası bağlanamaz.');
       }
     }
 
@@ -58,7 +59,7 @@ export async function createProduct(input: CreateProductInput) {
         where: { id: input.categoryId, tenantId: input.tenantId },
       });
       if (!category) {
-        throw new Error('Geçersiz kategori veya başka tenant kategorisi bağlanamaz.');
+        throw new AppError('Geçersiz kategori veya başka tenant kategorisi bağlanamaz.');
       }
     }
 
@@ -67,7 +68,7 @@ export async function createProduct(input: CreateProductInput) {
       where: { tenantId_mainSku: { tenantId: input.tenantId, mainSku: input.mainSku } },
     });
     if (existing) {
-      throw new Error(`'${input.mainSku}' stok kodlu ürün bu firmada zaten mevcut.`);
+      throw new AppError(`'${input.mainSku}' stok kodlu ürün bu firmada zaten mevcut.`);
     }
 
     const product = await tx.product.create({
@@ -114,7 +115,7 @@ export async function generateProductVariants(input: GenerateVariantsInput) {
       where: { id: input.productId, tenantId: input.tenantId, isDeleted: false },
     });
     if (!product) {
-      throw new Error('Ürün bulunamadı veya silinmiş.');
+      throw new AppError('Ürün bulunamadı veya silinmiş.');
     }
 
     const createdVariants = [];

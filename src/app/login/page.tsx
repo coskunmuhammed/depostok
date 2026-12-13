@@ -34,7 +34,7 @@ export default function LoginPage() {
 
       setSuccess(true);
       setTimeout(() => {
-        router.push('/');
+        router.push(data.user.mustChangePassword ? '/change-password' : '/');
         router.refresh();
       }, 800);
     } catch (err: any) {

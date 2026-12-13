@@ -1,28 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getAuthContext } from '@/lib/auth-context';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { getRegisters, createRegister } from '@/lib/services/register-service';
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await getAuthContext(req);
-    const { searchParams } = new URL(req.url);
-    const branchId = searchParams.get('branchId') || undefined;
+export const GET = apiRoute('RETAIL_REGISTER_VIEW', async (req, auth) => {
+  const { searchParams } = new URL(req.url);
+  const branchId = searchParams.get('branchId') || undefined;
 
-    const registers = await getRegisters(auth, branchId);
-    return NextResponse.json({ success: true, data: registers });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
-  }
-}
+  const registers = await getRegisters(auth, branchId);
+  return NextResponse.json({ success: true, data: registers });
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await getAuthContext(req);
-    const body = await req.json();
+export const POST = apiRoute('SETTINGS_MANAGE', async (req, auth) => {
+  const body = await req.json();
 
-    const register = await createRegister(auth, body);
-    return NextResponse.json({ success: true, data: register });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 400 });
-  }
-}
+  const register = await createRegister(auth, body);
+  return NextResponse.json({ success: true, data: register });
+});

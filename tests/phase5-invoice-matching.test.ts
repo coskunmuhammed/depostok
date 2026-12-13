@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient, InvoiceStatus } from '@prisma/client';

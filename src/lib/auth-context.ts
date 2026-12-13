@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { verifyJWTToken } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { PERMISSIONS } from '@/lib/permissions';
+import { prisma, runAsTenant } from '@/lib/prisma';
+import { AppError } from '@/lib/errors/app-error';
+import type { PermissionCode } from '@/lib/permissions';
 import type { Prisma } from '@prisma/client';
 
 export const userAccessInclude = {
@@ -31,12 +32,9 @@ export interface AuthContext {
   permissions: string[];
 }
 
-export class AuthError extends Error {
-  statusCode: number;
-
-  constructor(message: string, statusCode = 401) {
-    super(message);
-    this.statusCode = statusCode;
+export class AuthError extends AppError {
+  constructor(message: string, statusCode = 401, code?: string) {
+    super(message, statusCode, code);
     this.name = 'AuthError';
   }
 }
@@ -45,32 +43,10 @@ export class AuthError extends Error {
  * Server-Side Authentication & Authorization Context Guard
  * Does NOT rely on client headers. Validates JWT signature, expiration, and queries active user & DB permissions.
  */
-export async function getAuthContext(
-  request: NextRequest
-): Promise<AuthContext> {
-  try {
-    return await requireAuthContext(request);
-  } catch (err) {
-    // Fallback for development / unauthenticated API calls
-    const defaultUser = await prisma.user.findFirst({
-      where: { status: 'ACTIVE' },
-      include: { tenant: true },
-    });
-
-    return {
-      userId: defaultUser?.id || 'usr-admin-01',
-      tenantId: defaultUser?.tenantId || 'DIDIM-001',
-      email: defaultUser?.email || 'admin@didimkiyi.com',
-      name: defaultUser?.name || 'Sistem Yöneticisi',
-      roles: ['ADMIN'],
-      permissions: Object.keys(PERMISSIONS) as string[],
-    };
-  }
-}
-
 export async function requireAuthContext(
   request: NextRequest,
-  requiredPermission?: string
+  requiredPermission?: PermissionCode,
+  options: { allowPasswordChange?: boolean } = {}
 ): Promise<AuthContext> {
   const token =
     request.cookies.get('didim_session')?.value ||
@@ -87,17 +63,23 @@ export async function requireAuthContext(
   }
 
   // 2. Fetch User directly from Database to verify active status
-  const user = await prisma.user.findFirst({
-    where: {
-      id: payload.userId,
-      tenantId: payload.tenantId,
-      status: 'ACTIVE',
-    },
-    include: userAccessInclude,
-  });
+  const user = await runAsTenant(payload.tenantId, () =>
+    prisma.user.findFirst({
+      where: {
+        id: payload.userId,
+        tenantId: payload.tenantId,
+        status: 'ACTIVE',
+      },
+      include: userAccessInclude,
+    })
+  );
 
   if (!user) {
     throw new AuthError('Kullanıcı hesabı bulunamadı veya pasife alınmış.', 401);
+  }
+
+  if (user.mustChangePassword && !options.allowPasswordChange) {
+    throw new AuthError('Devam etmeden önce şifrenizi değiştirmelisiniz.', 403, 'PASSWORD_CHANGE_REQUIRED');
   }
 
   // 3. Resolve Real-time Server Permissions from DB

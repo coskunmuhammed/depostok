@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { MovementType } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateStockRequestInput {
   sourceBranchId: string;
@@ -14,11 +15,11 @@ export interface CreateStockRequestInput {
 
 export async function createStockRequest(auth: AuthContext, input: CreateStockRequestInput) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('STOCK_REQUEST_CREATE')) {
-    throw new Error('Şubeler arası stok talebi oluşturma yetkiniz bulunmamaktadır (STOCK_REQUEST_CREATE).');
+    throw new AppError('Şubeler arası stok talebi oluşturma yetkiniz bulunmamaktadır (STOCK_REQUEST_CREATE).', 403);
   }
 
   if (input.items.length === 0) {
-    throw new Error('Talep için en az bir kalem eklenmelidir.');
+    throw new AppError('Talep için en az bir kalem eklenmelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -69,7 +70,7 @@ export async function approveStockRequest(
   approvedItems: { itemId: string; approvedQty: number }[]
 ) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('STOCK_REQUEST_APPROVE')) {
-    throw new Error('Stok talebi onaylama yetkiniz bulunmamaktadır (STOCK_REQUEST_APPROVE).');
+    throw new AppError('Stok talebi onaylama yetkiniz bulunmamaktadır (STOCK_REQUEST_APPROVE).', 403);
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -79,11 +80,11 @@ export async function approveStockRequest(
     });
 
     if (!stockRequest || stockRequest.tenantId !== auth.tenantId) {
-      throw new Error('Stok talebi bulunamadı.');
+      throw new AppError('Stok talebi bulunamadı.');
     }
 
     if (stockRequest.status !== 'REQUESTED') {
-      throw new Error(`Talep onaylanabilir durumda değil (${stockRequest.status}).`);
+      throw new AppError(`Talep onaylanabilir durumda değil (${stockRequest.status}).`);
     }
 
     // Update item approved quantities

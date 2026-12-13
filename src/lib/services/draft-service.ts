@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { DraftType, DraftStatus } from '@prisma/client';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface CreateDraftInput {
   tenantId: string;
@@ -64,7 +65,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
     });
 
     if (!draft) {
-      throw new Error('Taslak bulunamadı veya yetkisiz tenant erişimi.');
+      throw new AppError('Taslak bulunamadı veya yetkisiz tenant erişimi.');
     }
 
     // Find Barcode and ProductVariant
@@ -127,7 +128,7 @@ export async function undoLastScanEvent(tenantId: string, userId: string, draftI
     });
 
     if (!lastScan) {
-      throw new Error('Geri alınacak okutma kaydı bulunamadı.');
+      throw new AppError('Geri alınacak okutma kaydı bulunamadı.');
     }
 
     // Mark scan event as reversed
@@ -205,7 +206,7 @@ export async function cancelDraft(tenantId: string, userId: string, draftId: str
       data: { status: DraftStatus.CANCELLED },
     });
     if (count === 0) {
-      throw new Error('Silinecek açık taslak bulunamadı.');
+      throw new AppError('Silinecek açık taslak bulunamadı.');
     }
     await createAuditLog({
       tenantId,

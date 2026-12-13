@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { requireAuthContext } from '@/lib/auth-context';
+import { NextResponse } from 'next/server';
+import { apiRoute } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/permissions';
 import { createPurchaseOrder } from '@/lib/services/purchase-order-service';
 import { prisma } from '@/lib/prisma';
@@ -24,46 +24,36 @@ const createPOSchema = z.object({
   ).min(1, 'En az 1 kalem eklenmelidir.'),
 });
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.PURCHASE_ORDER_VIEW);
-    const { searchParams } = new URL(req.url);
-    const status = searchParams.get('status');
-    const supplierId = searchParams.get('supplierId');
+export const GET = apiRoute(PERMISSIONS.PURCHASE_ORDER_VIEW, async (req, auth) => {
+  const { searchParams } = new URL(req.url);
+  const status = searchParams.get('status');
+  const supplierId = searchParams.get('supplierId');
 
-    const where: any = { tenantId: auth.tenantId };
-    if (status) where.status = status;
-    if (supplierId) where.supplierId = supplierId;
+  const where: any = { tenantId: auth.tenantId };
+  if (status) where.status = status;
+  if (supplierId) where.supplierId = supplierId;
 
-    const orders = await prisma.purchaseOrder.findMany({
-      where,
-      include: {
-        supplier: true,
-        warehouse: true,
-        items: {
-          include: {
-            variant: { include: { product: true } },
-          },
+  const orders = await prisma.purchaseOrder.findMany({
+    where,
+    include: {
+      supplier: true,
+      warehouse: true,
+      items: {
+        include: {
+          variant: { include: { product: true } },
         },
       },
-      orderBy: { createdAt: 'desc' },
-    });
+    },
+    orderBy: { createdAt: 'desc' },
+  });
 
-    return NextResponse.json({ success: true, data: orders });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  return NextResponse.json({ success: true, data: orders });
+});
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await requireAuthContext(req, PERMISSIONS.PURCHASE_ORDER_CREATE);
-    const body = await req.json();
-    const validated = createPOSchema.parse(body);
+export const POST = apiRoute(PERMISSIONS.PURCHASE_ORDER_CREATE, async (req, auth) => {
+  const body = await req.json();
+  const validated = createPOSchema.parse(body);
 
-    const po = await createPurchaseOrder(auth.tenantId, auth.userId, validated);
-    return NextResponse.json({ success: true, data: po }, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: error.status || 400 });
-  }
-}
+  const po = await createPurchaseOrder(auth.tenantId, auth.userId, validated);
+  return NextResponse.json({ success: true, data: po }, { status: 201 });
+});

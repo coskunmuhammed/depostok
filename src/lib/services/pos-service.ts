@@ -6,6 +6,7 @@ import { isManager } from '@/lib/manager';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
+import { AppError } from '@/lib/errors/app-error';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
@@ -169,15 +170,15 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
  */
 export async function completeSale(auth: AuthContext, input: CompleteSaleInput) {
   if (!input.items || input.items.length === 0) {
-    throw new Error('Sepette en az bir ürün bulunmalıdır.');
+    throw new AppError('Sepette en az bir ürün bulunmalıdır.');
   }
 
   if (!input.payments || input.payments.length === 0) {
-    throw new Error('Satış için en az bir ödeme yöntemi girilmelidir.');
+    throw new AppError('Satış için en az bir ödeme yöntemi girilmelidir.');
   }
 
   if (!input.idempotencyKey) {
-    throw new Error('İşlem için Idempotency Key zorunludur.');
+    throw new AppError('İşlem için Idempotency Key zorunludur.');
   }
 
   const payloadHash = crypto
@@ -192,7 +193,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       auth.permissions.includes('RETAIL_SALE_CREATE') ||
       auth.permissions.includes('SALE_CREATE');
     if (!canCreateSale) {
-      throw new Error("Satış yapmak için 'RETAIL_SALE_CREATE' yetkisi gereklidir.");
+      throw new AppError("Satış yapmak için 'RETAIL_SALE_CREATE' yetkisi gereklidir.", 403);
     }
 
     // 2. Idempotency Check
@@ -208,7 +209,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
     if (existingSale) {
       if (existingSale.payloadHash && existingSale.payloadHash !== payloadHash) {
-        throw new Error('IDEMPOTENCY_PAYLOAD_MISMATCH: Aynı işlem anahtarı farklı ödeme veya ürün grubu ile tekrar gönderilemez.');
+        throw new AppError('IDEMPOTENCY_PAYLOAD_MISMATCH: Aynı işlem anahtarı farklı ödeme veya ürün grubu ile tekrar gönderilemez.', 409);
       }
       return existingSale;
     }
@@ -225,7 +226,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     });
 
     if (!session) {
-      throw new Error('Aktif ve açık bir kasa oturumu bulunamadı. Lütfen önce kasayı açın.');
+      throw new AppError('Aktif ve açık bir kasa oturumu bulunamadı. Lütfen önce kasayı açın.');
     }
 
     const register = session.register;
@@ -247,7 +248,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
     for (const item of input.items) {
       if (item.quantity <= 0) {
-        throw new Error('Satış kalem miktarı 1 veya daha büyük olmalıdır.');
+        throw new AppError('Satış kalem miktarı 1 veya daha büyük olmalıdır.');
       }
 
       const variant = await tx.productVariant.findFirst({
@@ -259,7 +260,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       });
 
       if (!variant || variant.product.isDeleted) {
-        throw new Error(`Varyant (ID: ${item.variantId}) bulunamadı veya pasif.`);
+        throw new AppError(`Varyant (ID: ${item.variantId}) bulunamadı veya pasif.`);
       }
 
       const dbSalePrice = Number(variant.salePrice ?? variant.product.salePrice);
@@ -269,18 +270,18 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       let unitPrice = dbSalePrice;
       if (item.unitPrice !== undefined && item.unitPrice !== dbSalePrice) {
         if (!canOverridePrice) {
-          throw new Error(`Fiyat değiştirme yetkiniz yok! Standart fiyat: ${dbSalePrice} ₺.`);
+          throw new AppError(`Fiyat değiştirme yetkiniz yok! Standart fiyat: ${dbSalePrice} ₺.`, 403);
         }
         unitPrice = item.unitPrice;
       }
 
       const lineDiscount = item.discountAmount || 0;
       if (lineDiscount > 0 && !canDiscountLine) {
-        throw new Error('Satır indirimi uygulama yetkiniz bulunmamaktadır.');
+        throw new AppError('Satır indirimi uygulama yetkiniz bulunmamaktadır.', 403);
       }
 
       if (lineDiscount > unitPrice * item.quantity) {
-        throw new Error('İndirim tutarı satır toplamını aşamaz.');
+        throw new AppError('İndirim tutarı satır toplamını aşamaz.');
       }
 
       const lineGrossTotal = unitPrice * item.quantity;
@@ -323,7 +324,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     const cartDiscount = input.cartDiscount || 0;
     if (cartDiscount > 0) {
       if (!canDiscountCart) {
-        throw new Error('Sepet indirimi uygulama yetkiniz bulunmamaktadır.');
+        throw new AppError('Sepet indirimi uygulama yetkiniz bulunmamaktadır.', 403);
       }
       calculatedDiscountTotal += cartDiscount;
     }
@@ -331,7 +332,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     const calculatedGrandTotal = calculatedSubtotal - calculatedDiscountTotal;
 
     if (calculatedGrandTotal < 0) {
-      throw new Error('Satış genel toplamı negatif olamaz.');
+      throw new AppError('Satış genel toplamı negatif olamaz.');
     }
 
     // Validate Cashier Discount Limit (e.g. Max 10% without Manager Approval)
@@ -356,7 +357,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       const approvedPercent = Number((approval?.metadata as { discountPercent?: unknown } | null)?.discountPercent);
       // 0.005 percentage points of slack for an approved percentage that was rounded to two decimals.
       if (!approval || !(discountPercent <= approvedPercent + 0.005)) {
-        throw new Error(
+        throw new AppError(
           `Uygulanan indirim (%${discountPercent.toFixed(1)}) kasiyer indirim limitini (%${maxCashierDiscountPercent}) aşmaktadır. Yönetici onayı gereklidir.`
         );
       }
@@ -367,13 +368,13 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     let totalPaymentsAmount = 0;
     for (const payment of input.payments) {
       if (payment.amount <= 0) {
-        throw new Error('Ödeme tutarı 0’dan büyük olmalıdır.');
+        throw new AppError('Ödeme tutarı 0’dan büyük olmalıdır.');
       }
       totalPaymentsAmount += payment.amount;
     }
 
     if (Math.abs(totalPaymentsAmount - calculatedGrandTotal) > 0.01) {
-      throw new Error(
+      throw new AppError(
         `Ödeme toplamı (${totalPaymentsAmount.toFixed(2)} ₺) satış genel toplamı (${calculatedGrandTotal.toFixed(2)} ₺) ile eşleşmiyor.`
       );
     }
@@ -417,7 +418,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         data: { consumedAt: new Date(), targetEntity: 'Sale', targetEntityId: sale.id },
       });
       if (spent.count !== 1) {
-        throw new Error('Bu yönetici onayı başka bir satışta kullanıldı.');
+        throw new AppError('Bu yönetici onayı başka bir satışta kullanıldı.');
       }
     }
 
@@ -558,7 +559,7 @@ export async function holdSale(auth: AuthContext, input: HoldSaleInput) {
     const reg = await tx.cashRegister.findFirst({
       where: { id: input.registerId, tenantId: auth.tenantId },
     });
-    if (!reg) throw new Error('Kasa bulunamadı.');
+    if (!reg) throw new AppError('Kasa bulunamadı.');
 
     let subtotal = 0;
     const validatedItems: any[] = [];
@@ -654,10 +655,13 @@ export async function cancelSale(auth: AuthContext, saleId: string) {
       where: { id: saleId, tenantId: auth.tenantId },
     });
 
-    if (!sale) throw new Error('Satış kaydı bulunamadı.');
+    if (!sale) throw new AppError('Satış kaydı bulunamadı.');
 
     if (sale.status === SaleStatus.COMPLETED) {
-      throw new Error('Tamamlanmış satış doğrudan iptal edilemez. Satış iade modülünü kullanın.');
+      throw new AppError('Tamamlanmış satış doğrudan iptal edilemez. Satış iade modülünü kullanın.');
+    }
+    if (sale.status !== SaleStatus.DRAFT && sale.status !== SaleStatus.HELD) {
+      throw new AppError('Yalnızca bekletilen veya taslak satış iptal edilebilir.');
     }
 
     const updated = await tx.sale.update({
@@ -796,7 +800,7 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
       },
     });
 
-    if (!sale) throw new Error('Satış kaydı bulunamadı.');
+    if (!sale) throw new AppError('Satış kaydı bulunamadı.');
 
     // Fetch related audit logs
     const auditLogs = await tx.auditLog.findMany({
@@ -924,7 +928,7 @@ export async function getPosDashboardStats(
 export async function lookupProductPrice(auth: AuthContext, barcode: string, registerId?: string) {
   const products = await lookupPosProduct(auth, barcode, registerId);
   if (!products || products.length === 0) {
-    throw new Error(`Barkod veya ürün bulunamadı: "${barcode}"`);
+    throw new AppError(`Barkod veya ürün bulunamadı: "${barcode}"`);
   }
 
   const p = products[0];

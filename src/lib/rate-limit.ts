@@ -27,23 +27,14 @@ export function hashRateLimitKey(rawKey: string): string {
 }
 
 /**
- * Extract client IP safely handling reverse proxy headers
+ * The client address as vouched for by our own proxies, or undefined. Anyone can write X-Forwarded-For,
+ * so only the entry appended by the outermost of TRUSTED_PROXY_HOPS proxies is believed.
  */
-export function extractClientIp(headers: Headers): string {
-  const forwardedFor = headers.get('x-forwarded-for');
-  if (forwardedFor) {
-    const ips = forwardedFor.split(',').map((ip) => ip.trim());
-    return ips[0] || '127.0.0.1'; // First IP in X-Forwarded-For represents the client
-  }
-  const realIp = headers.get('x-real-ip');
-  if (realIp) {
-    return realIp.trim();
-  }
-  const cfConnectingIp = headers.get('cf-connecting-ip');
-  if (cfConnectingIp) {
-    return cfConnectingIp.trim();
-  }
-  return '127.0.0.1';
+export function extractClientIp(headers: Headers): string | undefined {
+  const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
+  if (!Number.isInteger(hops) || hops < 1) return undefined;
+  const chain = (headers.get('x-forwarded-for') ?? '').split(',').map((ip) => ip.trim()).filter(Boolean);
+  return chain[chain.length - hops];
 }
 
 export function checkRateLimit(

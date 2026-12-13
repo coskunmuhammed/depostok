@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { prisma } from '@/lib/prisma';

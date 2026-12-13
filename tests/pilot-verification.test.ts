@@ -1,3 +1,4 @@
+import './support/owner-connection';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { seedPosTestData } from '@/lib/services/pos-test-seed-service';

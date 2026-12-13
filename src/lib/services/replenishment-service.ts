@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { MovementType } from '@prisma/client';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface ReplenishmentSuggestion {
   variantId: string;
@@ -44,7 +45,7 @@ export async function calculateReplenishmentSuggestions(
     }));
 
   if (!storeWarehouse) {
-    throw new Error('Şubeye bağlı mağaza deposu bulunamadı.');
+    throw new AppError('Şubeye bağlı mağaza deposu bulunamadı.');
   }
 
   // Identify main warehouse if not supplied
@@ -212,11 +213,11 @@ export async function createDraftTransferFromReplenishment(
   }
 ) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('REPLENISHMENT_CREATE')) {
-    throw new Error('Transfer önerisi taslağı oluşturma yetkiniz bulunmamaktadır.');
+    throw new AppError('Transfer önerisi taslağı oluşturma yetkiniz bulunmamaktadır.', 403);
   }
 
   if (input.items.length === 0) {
-    throw new Error('En az bir varyant seçilmelidir.');
+    throw new AppError('En az bir varyant seçilmelidir.');
   }
 
   return await prisma.$transaction(async (tx) => {

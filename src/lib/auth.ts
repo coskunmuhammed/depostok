@@ -9,6 +9,8 @@ export interface JWTPayloadData {
   name: string;
   roles: string[];
   permissions: string[];
+  /** Lets the middleware send the person to the change-password page without a database read. */
+  mustChangePassword?: boolean;
 }
 
 export async function hashPassword(password: string): Promise<string> {

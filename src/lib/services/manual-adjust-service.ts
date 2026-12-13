@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { createAuditLog } from '@/lib/audit';
+import { AppError } from '@/lib/errors/app-error';
 
 export interface ManualStockAdjustmentParams {
   tenantId: string;
@@ -17,11 +18,11 @@ export async function processManualStockAdjustment(params: ManualStockAdjustment
   const { tenantId, userId, variantId, locationId, adjustmentType, quantity, reason, idempotencyKey } = params;
 
   if (!reason || reason.trim().length < 5) {
-    throw new Error('Stok düzeltme işlemi için en az 5 karakterlik açıklama gerekçesi zorunludur.');
+    throw new AppError('Stok düzeltme işlemi için en az 5 karakterlik açıklama gerekçesi zorunludur.');
   }
 
   if (quantity <= 0) {
-    throw new Error('Düzeltme miktarı 0 veya negatif olamaz.');
+    throw new AppError('Düzeltme miktarı 0 veya negatif olamaz.');
   }
 
   // Fetch location to get warehouse
@@ -30,7 +31,7 @@ export async function processManualStockAdjustment(params: ManualStockAdjustment
   });
 
   if (!location) {
-    throw new Error('Belirtilen raf lokasyonu bulunamadı.');
+    throw new AppError('Belirtilen raf lokasyonu bulunamadı.');
   }
 
   const documentNo = `ADJ-${Date.now()}`;

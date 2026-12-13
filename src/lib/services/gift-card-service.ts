@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import crypto from 'crypto';
+import { AppError } from '@/lib/errors/app-error';
 
 /**
  * Generate Secure Non-Predictable Gift Card Code
@@ -30,7 +31,7 @@ export async function issueGiftCard(
   }
 ) {
   if (input.amount <= 0) {
-    throw new Error('Hediye çeki tutarı 0’dan büyük olmalıdır.');
+    throw new AppError('Hediye çeki tutarı 0’dan büyük olmalıdır.');
   }
 
   const code = generateGiftCardCode();
@@ -76,7 +77,7 @@ export async function redeemGiftCard(
   saleId?: string
 ) {
   if (amountToRedeem <= 0) {
-    throw new Error('Harcanacak bakiye 0’dan büyük olmalıdır.');
+    throw new AppError('Harcanacak bakiye 0’dan büyük olmalıdır.');
   }
 
   return await prisma.$transaction(async (tx) => {
@@ -85,11 +86,11 @@ export async function redeemGiftCard(
     });
 
     if (!giftCard || giftCard.tenantId !== auth.tenantId) {
-      throw new Error(`Geçersiz veya bulunamayan Hediye Çeki kodu: "${code}"`);
+      throw new AppError(`Geçersiz veya bulunamayan Hediye Çeki kodu: "${code}"`);
     }
 
     if (giftCard.status !== 'ACTIVE') {
-      throw new Error(`Hediye Çeki aktif durumda değil (${giftCard.status}).`);
+      throw new AppError(`Hediye Çeki aktif durumda değil (${giftCard.status}).`);
     }
 
     if (giftCard.expiresAt && giftCard.expiresAt < new Date()) {
@@ -97,12 +98,12 @@ export async function redeemGiftCard(
         where: { id: giftCard.id },
         data: { status: 'EXPIRED' },
       });
-      throw new Error('Hediye Çekinin son kullanım tarihi dolmuştur.');
+      throw new AppError('Hediye Çekinin son kullanım tarihi dolmuştur.');
     }
 
     const available = Number(giftCard.currentBalance);
     if (available < amountToRedeem) {
-      throw new Error(`Hediye Çekinde yetersiz bakiye. Mevcut bakiye: ${available.toFixed(2)} ₺`);
+      throw new AppError(`Hediye Çekinde yetersiz bakiye. Mevcut bakiye: ${available.toFixed(2)} ₺`);
     }
 
     const newBalance = available - amountToRedeem;
@@ -142,7 +143,7 @@ export async function refundToStoreCredit(
   salesReturnId?: string
 ) {
   if (refundAmount <= 0) {
-    throw new Error('Mağaza kredisine aktarılacak tutar 0’dan büyük olmalıdır.');
+    throw new AppError('Mağaza kredisine aktarılacak tutar 0’dan büyük olmalıdır.');
   }
 
   // Find existing active gift card / store credit for customer or issue a new one
