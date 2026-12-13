@@ -26,6 +26,7 @@ export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   PRODUCT_DELETE: ['Ürün ve fiyat', 'Ürün silme'],
   BARCODE_MANAGE: ['Ürün ve fiyat', 'Barkod yönetimi'],
   PRICE_VIEW: ['Ürün ve fiyat', 'Fiyatları görme'],
+  COST_VIEW: ['Ürün ve fiyat', 'Maliyet görme'],
   PRICE_UPDATE: ['Ürün ve fiyat', 'Fiyat değiştirme'],
   STOCK_VIEW: ['Stok ve sayım', 'Stok görme'],
   STOCK_RECEIVE: ['Stok ve sayım', 'Mal kabul'],

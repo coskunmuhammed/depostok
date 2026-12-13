@@ -232,4 +232,12 @@ describe('role permissions', () => {
     expect((await call(routes.roles.GET, undefined, session)).status).toBe(403);
     expect(await owner.rolePermission.count()).toBe(before);
   });
+
+  it('lets the administrator give a role the cost view the till checks, which no role starts with', async () => {
+    const cashier = await roleNamed('CASHIER');
+    const holders = (await roles()).filter((r) => r.name !== 'ADMIN' && r.permissions.includes('COST_VIEW'));
+    expect(holders).toEqual([]);
+    expect((await save(cashier.id, [...cashier.permissions, 'COST_VIEW'])).status).toBe(200);
+    expect((await roleNamed('CASHIER')).permissions).toContain('COST_VIEW');
+  });
 });
