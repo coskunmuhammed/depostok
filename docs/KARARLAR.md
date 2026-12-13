@@ -1,0 +1,77 @@
+# Karar kaydı
+
+Bu belge, depostok için proje sahibinin verdiği ürün ve yön kararlarını tarih ve gerekçesiyle tutar. Yeni bir karar verildiğinde, o kararı uygulayan (ya da kaydeden) değişiklik bu belgeyi de günceller. Bir karar değişirse eski satır silinmez; yerine neyin geçtiği yazılır.
+
+Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçeneğin o sırada sunulan gerekçesi yazar.
+
+**Durum** sütunu `development` dalının bu belgenin yazıldığı andaki hâline göredir:
+
+- **Uygulandı**: karar kodda ya da depoda görülebilir.
+- **Henüz yok**: karar verildi, `development` dalında karşılığı yok.
+- **Sürüyor**: parçaların bir kısmı `development` dalında.
+- **Kod işi yok**: karar bir çalışma biçimi ya da araştırma yönüdür.
+
+## Proje ve çalışma biçimi
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | depostok tamamlanacak; çalışma planlanarak yürütülecek. | Projeyi tamamlama işi üstlenildi. | Kod işi yok |
+| 13 Aralık 2026 | Çalışma doğrudan `coskunmuhammed/depostok` deposunda yürür; yeni özel depo ya da çatal (fork) açılmaz. | Taşıma gerekmiyor. Bedeli: depo herkese açık kalır. | Uygulandı |
+| 13 Aralık 2026 | Değişiklikler `development` dalına birleştirilir; doğrudan ana dala birleştirilmez. | Geliştirme için ayrı bir dal istendi. | Uygulandı |
+| 13 Aralık 2026 | Kritik güvenlik, yetki ve satır düzeyi güvenlik ile ÖKC bağlantısı işleri ayrıca bağımsız incelemeden geçer. | Bu parçalarda hatanın bedeli yüksek. | Kod işi yok |
+| 13 Aralık 2026 | Her karar tarih ve gerekçesiyle proje belgelerine yazılır. | Elde düzgün bir dokümantasyon olsun. | Uygulandı (bu belge) |
+| 13 Aralık 2026 | Panel Türkçedir; kullanıcıya görünen durum ve kod adları da Türkçe olmalıdır. Veritabanındaki ve API'deki değerler değişmez. | Türkçe bir panel yapılıyor. | Henüz yok (durum adlarının bir kısmı hâlâ İngilizce) |
+
+## Depo geçmişi ve güvenlik
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | `Cihazlar/` klasörü çalışma ağacından kaldırılır ama git geçmişi yeniden yazılmaz. | Geçmişi temizlemek zorla gönderme (force push) gerektirir; bundan kaçınıldı. Klasör eski kayıtlarda görülmeye devam eder. | Uygulandı |
+| 13 Aralık 2026 | Giriş ekranındaki eski hazır şifre ve ipucu, ayrı bir değişiklik yerine kritik güvenlik işiyle birlikte kaldırılır. | İş güvenlik çalışmasının kapsamına alındı. | Uygulandı |
+
+## Mağaza pilotu, ÖKC ve e-Arşiv
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | Hedef mağaza pilotudur; işler parçalar hâlinde yürür (temel, güvenlik, yetki, ekranlar, kurulum ve veri aktarımı, kasa, canlıya alma, ÖKC, pilot). | Onaylanan 8–13 haftalık plan. | Sürüyor |
+| 13 Aralık 2026 | ~~Pilot ÖKC bağlantısını beklemez; ÖKC işi pilotun yanında yürür.~~ **Aşağıdaki kararla değişti.** | Pilot gecikmesin. | Geçersiz |
+| 13 Aralık 2026 | Pilot, ÖKC bağlantısıyla birlikte başlar. | Araştırmaya göre satış yazılımının ödeme kaydedici cihaza bağlı olması zorunlu (VUK 483) ve aykırılık cezaya yol açıyor. Kesin yorum için mali müşavire danışılmalı. | Henüz yok |
+| 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Henüz yok |
+| 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Henüz yok |
+| 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Henüz yok |
+| 13 Aralık 2026 | Pilot sunucusu (VPS) dışarıdan sağlanır, satın alma yapılmaz; demo pilot hazır olunca kurulur. | Sunucu dışarıdan sağlanacağı için satın alma gerekmiyor. | Henüz yok |
+
+## Stok bildirimleri
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | Akıllı stok öneri motoru uyarılarını uygulama içi bildirim olarak da üretir. | Uyarılar diğer bildirimler gibi görülsün. | Henüz yok |
+| 13 Aralık 2026 | Yeniden sipariş uyarısı: stok kritik seviyenin üstünde, ama eldeki ile açık siparişlerin toplamı yeniden sipariş noktasında ya da altındaysa uyarılır. Nokta = son 30 günün günlük ortalama çıkışı × 7 gün + kritik seviye. | Stok kritik seviyeye inmeden sipariş verilebilsin. | Henüz yok |
+| 13 Aralık 2026 | Stok düzelip yeniden düşerse bildirim yeniden açılır; her yeni düşüş bir kez bildirilir. | İlk düşüşten sonra motor o ürün için susmasın. | Henüz yok |
+| 13 Aralık 2026 | Yeniden sipariş bildiriminde, toplamı noktanın bir haftalık satış üstüne çıkaracak miktar önerilir. | Öneri uygulandığında uyarı kapansın. Bedeli daha fazla mal alınması. | Henüz yok |
+
+## Fatura eşleştirme ve uyuşmazlık
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | Fatura uyuşmazlığını çözme akışı (farkı gösterme, gerekçeli onay ya da ret, ayrı onay yetkisi, yanlış faturayı düzeltme) için önce plan hazırlanır. | Uyuşmazlık bugün elle çözülemiyor. | Henüz yok (plan onay bekliyor) |
+| 13 Aralık 2026 | Fatura eşleştirme, KDV ve toplam denetiminde saklanan satır tutarlarını kullanır; birim fiyattan yeniden hesaplamaz. | Kuruşun altında birim fiyatlı doğru faturalar yanlış KDV alarmı vermesin; her fiyat girilebilsin. | Uygulandı |
+
+## Roller ve yetkiler
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. | Henüz yok |
+
+## Bekleyen kararlar
+
+Bunlar henüz karara bağlanmadı:
+
+- Depodan mağazaya taşınan ürün, stok motorunda satış sayılsın mı?
+- ÖKC: gün sonu alınmadan istenen kısmi kart iadesi nasıl ödensin?
+- ÖKC: bir kasanın yazar kasası değişince eski ve yeni cihazın kayıtları nasıl tutulsun?
+- Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
+- Kasaya nakit giriş-çıkışını hangi roller kaydedebilsin?
+- Canlı ortam için alan adı.
+- Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı.
+- Pilot için mağazadan gelecekler: ürün listesi (barkod, beden, renk, fiyat), personel ve görevleri, donanım ve pilot günü.

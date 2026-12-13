@@ -2,6 +2,21 @@
 
 Depo ve stok yönetimi uygulaması: çoklu kiracı (firma, şube, depo), stok hareketleri, satın alma ve mal kabul, sayım, fatura eşleştirme, mağaza kasası (POS) ve kampanyalar.
 
+## Proje durumu ve kararlar
+
+Hedef bir mağaza pilotu. Geliştirme `development` dalında yürür.
+
+Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](docs/KARARLAR.md) dosyasındadır. Yeni bir karar, onu uygulayan ya da kaydeden değişiklikle birlikte oraya yazılır.
+
+`development` dalında henüz olmayanlar:
+
+- ÖKC (yazar kasa) ve e-Arşiv bağlantısı
+- Canlı ortam kurulumu (sunucu, yedek, izleme)
+- Seed betiği olmadan ilk mağaza kurulumu ve ürün içe aktarma ekranı
+- Stok öneri motorunun uygulama içi bildirimleri
+- Fatura uyuşmazlığını onaylama ya da reddetme akışı
+- Kasada nakit giriş-çıkışı, gün sonu (Z) raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
+
 ## Gereksinimler
 
 - Node.js 22 (`.nvmrc` ve `.node-version` dosyaları 22 sürümünü sabitler)
@@ -100,10 +115,11 @@ Testler `DATABASE_URL` ve `RUNTIME_DATABASE_URL` değerlerini `.env` dosyasında
 
 ## Sürekli entegrasyon
 
-`.github/workflows/ci.yml` her çekme isteğinde şunları çalıştırır: tip denetimi, lint, derleme, PostgreSQL 16 servisine migration ve seed, Vitest. Ayrı bir iş, Playwright uçtan uca testlerini çalıştırır.
+`.github/workflows/ci.yml` her çekme isteğinde, `main` dalına gönderimde ve elle başlatıldığında şunları çalıştırır: tip denetimi, lint, derleme, PostgreSQL 16 servisine migration ve seed, Vitest. Ayrı bir iş, Playwright uçtan uca testlerini çalıştırır.
 
 ## Proje yapısı
 
+- `docs`: karar kaydı
 - `src/app`: Next.js sayfaları ve API uç noktaları
 - `src/lib`: iş kuralları ve servisler (`src/lib/services`)
 - `prisma`: şema, migration'lar ve seed
