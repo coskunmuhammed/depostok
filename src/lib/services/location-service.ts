@@ -113,3 +113,12 @@ export async function listLocationsByWarehouse(tenantId: string, warehouseId: st
     });
   });
 }
+
+export async function listWarehouses(tenantId: string) {
+  return withTenantTransaction(tenantId, async (tx) => {
+    return tx.warehouse.findMany({
+      where: { tenantId },
+      orderBy: { code: 'asc' },
+    });
+  });
+}

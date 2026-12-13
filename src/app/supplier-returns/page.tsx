@@ -5,8 +5,11 @@ import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Modal } from '@/components/ui/Modal';
+import { SupplierReturnWizard } from '@/components/purchasing/SupplierReturnWizard';
+import { ErrorBanner } from '@/components/purchasing/wizard';
 import { formatDate } from '@/lib/formatters';
-import { RotateCcw, Plus, CheckCircle2, Eye } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 interface SupplierReturnRecordUI {
   id: string;
@@ -18,30 +21,11 @@ interface SupplierReturnRecordUI {
   createdAt: string;
 }
 
-const SAMPLE_RETURNS: SupplierReturnRecordUI[] = [
-  {
-    id: 'srt-1',
-    returnNumber: 'SRT-2026-0004',
-    supplierName: 'ZARA Tekstil San. Tic. A.Ş.',
-    warehouseName: 'Didim Ana Depo',
-    reason: 'Karantina incelemesinde defolu kumaş tespiti (Hasarlı kabul)',
-    status: 'COMPLETED',
-    createdAt: '2026-07-26T15:00:00',
-  },
-  {
-    id: 'srt-2',
-    returnNumber: 'SRT-2026-0003',
-    supplierName: 'Mango İthalat İhracat A.Ş.',
-    warehouseName: 'Didim Ana Depo',
-    reason: 'Sipariş edilmeyen yanlış beden gönderimi',
-    status: 'DRAFT',
-    createdAt: '2026-07-27T09:00:00',
-  },
-];
-
 export default function SupplierReturnsPage() {
-  const [returns, setReturns] = useState<SupplierReturnRecordUI[]>(SAMPLE_RETURNS);
+  const [returns, setReturns] = useState<SupplierReturnRecordUI[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     fetchReturns();
@@ -52,19 +36,22 @@ export default function SupplierReturnsPage() {
       setLoading(true);
       const res = await fetch('/api/v1/supplier-returns');
       const data = await res.json();
-      if (data.success && data.data && data.data.length > 0) {
+      if (data.success) {
+        setLoadError('');
         setReturns(data.data.map((srt: any) => ({
           id: srt.id,
           returnNumber: srt.returnNumber,
           supplierName: srt.supplier?.company || 'Tedarikçi',
-          warehouseName: srt.warehouse?.name || 'Didim Ana Depo',
+          warehouseName: srt.warehouse?.name || '-',
           reason: srt.reason,
           status: srt.status,
           createdAt: srt.createdAt,
         })));
+      } else {
+        setLoadError(data.error || 'İadeler yüklenemedi.');
       }
     } catch (err) {
-      console.warn('API fallback to sample return data');
+      setLoadError('İadeler yüklenemedi.');
     } finally {
       setLoading(false);
     }
@@ -144,7 +131,7 @@ export default function SupplierReturnsPage() {
         breadcrumbs={[{ label: 'Tedarikçi İadeleri' }]}
         actions={
           <button
-            onClick={() => alert('İade Oluşturma Sihirbazı')}
+            onClick={() => setIsWizardOpen(true)}
             className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -152,6 +139,8 @@ export default function SupplierReturnsPage() {
           </button>
         }
       />
+
+      <ErrorBanner message={loadError} />
 
       <DataTable
         columns={columns}
@@ -162,6 +151,15 @@ export default function SupplierReturnsPage() {
         exportFileName="didim-tedarikci-iadeleri"
         searchPlaceholder="İade no, tedarikçi veya gerekçe arayın..."
       />
+
+      <Modal isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} maxWidth="2xl" title="Tedarikçi İade Sihirbazı">
+        <SupplierReturnWizard
+          onCreated={() => {
+            setIsWizardOpen(false);
+            fetchReturns();
+          }}
+        />
+      </Modal>
     </AppShell>
   );
 }

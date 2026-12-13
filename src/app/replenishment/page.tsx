@@ -11,7 +11,12 @@ import {
   Package,
   Layers,
   ArrowRight,
+  ShoppingCart,
 } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
+import { apiRequest } from '@/components/purchasing/api';
+import { ErrorBanner } from '@/components/purchasing/wizard';
+import { ReplenishmentOrderForm } from '@/components/purchasing/ReplenishmentOrderForm';
 
 export default function ReplenishmentPage() {
   const [branches, setBranches] = useState<any[]>([]);
@@ -20,6 +25,9 @@ export default function ReplenishmentPage() {
   const [loading, setLoading] = useState(false);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, number>>({});
   const [isCreatingDraft, setIsCreatingDraft] = useState(false);
+  const [isOrderOpen, setIsOrderOpen] = useState(false);
+  const [createdOrderNumber, setCreatedOrderNumber] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchBranches();
@@ -27,20 +35,15 @@ export default function ReplenishmentPage() {
 
   const fetchBranches = async () => {
     try {
-      const res = await fetch('/api/v1/pos/registers');
-      const data = await res.json();
-      if (data.success && data.data.length > 0) {
-        const uniqueBranches = Array.from(
-          new Map(data.data.map((r: any) => [r.branchId, { id: r.branchId, name: r.branchName }])).values()
-        );
-        setBranches(uniqueBranches as any[]);
-        if (uniqueBranches.length > 0) {
-          setSelectedBranchId((uniqueBranches[0] as any).id);
-          fetchSuggestions((uniqueBranches[0] as any).id);
-        }
+      const registers = await apiRequest<any[]>('/api/v1/registers');
+      const unique = Array.from(new Map(registers.map((r) => [r.branch.id, r.branch])).values());
+      setBranches(unique);
+      if (unique.length > 0) {
+        setSelectedBranchId(unique[0].id);
+        fetchSuggestions(unique[0].id);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setError(e.message);
     }
   };
 
@@ -70,7 +73,7 @@ export default function ReplenishmentPage() {
   const handleToggleSelect = (variantId: string, suggestedQty: number) => {
     setSelectedVariants((prev) => {
       const next = { ...prev };
-      if (next[variantId]) {
+      if (variantId in next) {
         delete next[variantId];
       } else {
         next[variantId] = suggestedQty;
@@ -80,24 +83,30 @@ export default function ReplenishmentPage() {
   };
 
   const handleCreateDraftTransfer = async () => {
-    const items = Object.entries(selectedVariants).map(([variantId, quantity]) => ({
-      variantId,
-      quantity,
-    }));
+    const items = Object.entries(selectedVariants)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([variantId, quantity]) => ({ variantId, quantity }));
 
     if (items.length === 0) {
-      alert('Lütfen transfer taslağına eklenecek en az bir ürün seçiniz.');
+      alert('Lütfen ana depoda stoğu olan en az bir ürün seçiniz.');
       return;
     }
 
     setIsCreatingDraft(true);
     try {
+      const warehouses = await apiRequest<any[]>('/api/warehouse');
+      const source = warehouses.find((w) => w.type === 'MAIN_WAREHOUSE');
+      const target = warehouses.find((w) => w.type === 'STORE' && w.branchId === selectedBranchId);
+      if (!source || !target) {
+        alert('Transfer için bir ana depo ve şubeye bağlı bir mağaza deposu gereklidir.');
+        return;
+      }
       const res = await fetch('/api/v1/replenishment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sourceWarehouseId: 'wh-main-default', // Main warehouse
-          targetWarehouseId: 'wh-store-default',
+          sourceWarehouseId: source.id,
+          targetWarehouseId: target.id,
           items,
           notes: 'Mağaza Otomatik Replenishment Motoru Transfer Taslağı',
         }),
@@ -155,8 +164,28 @@ export default function ReplenishmentPage() {
             <Send className="w-4 h-4" />
             Seçilenlerden Transfer Taslağı Oluştur ({Object.keys(selectedVariants).length})
           </button>
+
+          <button
+            onClick={() => {
+              setCreatedOrderNumber('');
+              setIsOrderOpen(true);
+            }}
+            disabled={Object.keys(selectedVariants).length === 0}
+            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 cursor-pointer"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            Satın Alma Siparişi Oluştur
+          </button>
         </div>
       </div>
+
+      <ErrorBanner message={error} />
+      {createdOrderNumber && (
+        <div role="status" className="mb-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-semibold">
+          {createdOrderNumber} numaralı satın alma siparişi taslağı oluşturuldu.{' '}
+          <a href="/purchase-orders" className="underline">Siparişlere git</a>
+        </div>
+      )}
 
       {/* MATRIX TABLE */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
@@ -191,12 +220,13 @@ export default function ReplenishmentPage() {
                 </tr>
               ) : (
                 suggestions.map((s) => {
-                  const isSelected = !!selectedVariants[s.variantId];
+                  const isSelected = s.variantId in selectedVariants;
                   return (
                     <tr key={s.variantId} className={`hover:bg-slate-800/40 transition-colors ${isSelected ? 'bg-indigo-950/20' : ''}`}>
                       <td className="p-4 text-center">
                         <input
                           type="checkbox"
+                          aria-label={`Seç: ${s.variantSku}`}
                           checked={isSelected}
                           onChange={() => handleToggleSelect(s.variantId, s.suggestedTransferQty)}
                           className="w-4 h-4 rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 cursor-pointer"
@@ -236,6 +266,16 @@ export default function ReplenishmentPage() {
           </table>
         </div>
       </div>
+
+      <Modal isOpen={isOrderOpen} onClose={() => setIsOrderOpen(false)} maxWidth="2xl" title="İkmal Önerisinden Satın Alma Siparişi">
+        <ReplenishmentOrderForm
+          suggestions={suggestions.filter((s) => s.variantId in selectedVariants)}
+          onCreated={(orderNumber) => {
+            setIsOrderOpen(false);
+            setCreatedOrderNumber(orderNumber);
+          }}
+        />
+      </Modal>
     </div>
   );
 }
