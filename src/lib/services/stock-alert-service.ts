@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { createNotification } from '@/lib/services/notification-service';
 
 export interface SmartAlertItem {
   variantId: string;
@@ -121,5 +122,41 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
     }
   }
 
+  await notifyStockAlerts(tenantId, alerts);
+
   return alerts;
+}
+
+// One notification per variant and alert type, ever: the key carries no date, so a variant that is
+// restocked and runs low again is not announced a second time by this engine.
+async function notifyStockAlerts(tenantId: string, alerts: SmartAlertItem[]) {
+  const pending = alerts
+    .filter((a) => a.alertType === 'CRITICAL_STOCK' || a.alertType === 'REORDER_RECOMMENDED')
+    .map((alert) => ({ alert, deduplicationKey: `SMART_STOCK_${alert.alertType}_${alert.variantId}` }));
+  if (pending.length === 0) return;
+
+  // This runs on every stock screen load, so already announced variants are skipped with one query.
+  const existing = await prisma.notification.findMany({
+    where: { tenantId, deduplicationKey: { in: pending.map((p) => p.deduplicationKey) } },
+    select: { deduplicationKey: true },
+  });
+  const announced = new Set(existing.map((n) => n.deduplicationKey));
+
+  for (const { alert, deduplicationKey } of pending) {
+    if (announced.has(deduplicationKey)) continue;
+    const outOfStock = alert.sellableQuantity <= 0;
+    await createNotification({
+      tenantId,
+      type: alert.alertType,
+      severity: outOfStock ? 'CRITICAL' : 'WARNING',
+      title:
+        alert.alertType === 'REORDER_RECOMMENDED'
+          ? 'YENİDEN SİPARİŞ ÖNERİSİ'
+          : outOfStock ? 'STOK TÜKENDİ' : 'DÜŞÜK STOK UYARISI',
+      message: `${alert.productName} (${alert.variantSku}): ${alert.explanation}`,
+      entityType: 'ProductVariant',
+      entityId: alert.variantId,
+      deduplicationKey,
+    });
+  }
 }
