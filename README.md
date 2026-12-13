@@ -134,6 +134,8 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 
 ## Yazar kasa (ÖKC)
 
+> Karar (13 Aralık 2026): cihaz olarak Hugin S1, PC Link (Gateway) bağlantısıyla seçildi; API belgeleri açık ve 20 günlük deneme sunuluyor. Mağaza pilotu bu bağlantıyla birlikte başlar; araştırmaya göre satış yazılımının cihaza bağlı olması zorunlu (VUK 483). Ayrıntı: [karar kaydı](docs/KARARLAR.md).
+
 Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
 
 1. Hugin ile entegrasyon sözleşmesini yapın ve yukarıdaki `HUGIN_*` değişkenlerini doldurun.
@@ -148,6 +150,8 @@ Bu kasada:
 - Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
 
 ### e-Arşiv faturası
+
+> Karar (13 Aralık 2026): faturayı özel entegratör API'siyle depostok keser, yazar kasa yalnız tahsilatı alır. Entegratör şimdilik Nilvera'dır; ayrı test ortamı olduğu için gerçek fatura kesmeden denenebilir. Koşul: sonradan Mysoft'a geçilebilmeli; bunun için aşağıdaki yeni bağlayıcı yeterlidir.
 
 Yazar kasalı kasada ödeme ekranında **Fatura istiyor** seçilir. Önce fatura Nilvera'da kesilir, sonra tahsilat yazar kasadan geçirilir; entegratöre ulaşılamazsa satış bekler ve tahsilat yapılmaz. Havale ile satış yalnız faturalı yapılır ve yazar kasadan geçmez. Fişi kesilmeden vazgeçilen satışın faturası iptal edilir. Şirket kaydında vergi numarası bulunmalıdır.
 
