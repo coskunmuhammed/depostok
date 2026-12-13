@@ -196,19 +196,22 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
 
     await reversePointsInTx(tx, auth.tenantId, salesReturn.id, totalRefundAmount);
 
-    // The cash part of the refund leaves the drawer of whichever session is open on the sale's
-    // register; without this entry the expected cash still counts money the customer took back.
+    // The cash part of the refund leaves the drawer of the till that takes the return, or of the sale's
+    // register when that till has no open session; without this entry the expected cash still counts
+    // money the customer took back.
     const paid = sale.payments.reduce((sum, p) => sum + Number(p.amount), 0);
     const paidCash = sale.payments
       .filter((p) => p.paymentType === 'CASH')
       .reduce((sum, p) => sum + Number(p.amount), 0);
     const cashRefund = paid > 0 ? Math.round(((totalRefundAmount * paidCash) / paid) * 100) / 100 : 0;
-    const openSession =
-      cashRefund > 0 && sale.registerId
-        ? await tx.registerSession.findFirst({
-            where: { tenantId: auth.tenantId, registerId: sale.registerId, status: 'OPEN' },
-          })
-        : null;
+    let openSession = null;
+    for (const registerId of [input.registerId, sale.registerId]) {
+      if (cashRefund > 0 && registerId && !openSession) {
+        openSession = await tx.registerSession.findFirst({
+          where: { tenantId: auth.tenantId, registerId, status: 'OPEN' },
+        });
+      }
+    }
     if (openSession) {
       await tx.cashMovement.create({
         data: {

@@ -136,6 +136,29 @@ test('the end-of-day report shows the session totals and prints only the report'
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
 });
 
+test('a return taken at another till leaves that till drawer and shows on its report', async ({ page, request }) => {
+  const sold = await makeTill(request, 'SATAN');
+  const taking = await makeTill(request, 'ALAN');
+  await openTill(page, sold);
+  await scan(page, sold);
+  await pay(page);
+  await confirmPayment(page);
+  await saleDone(page);
+  const sale = await prisma.sale.findFirstOrThrow({ where: { registerSessionId: sold.sessionId } });
+
+  await openTill(page, taking);
+  await page.getByRole('button', { name: 'Satış İadesi' }).click();
+  await page.getByPlaceholder(/Satış Numarası Girin/).fill(sale.saleNumber);
+  await page.getByRole('button', { name: 'Satış Bul' }).click();
+  await page.getByRole('spinbutton').last().fill('1');
+  await page.getByRole('button', { name: /İadeyi Tamamla/ }).click();
+  await expect(page.getByText(/İade Tamamlandı/)).toBeVisible();
+
+  const expectedCashOf = async (till: Till) =>
+    (await (await request.get(`/api/v1/registers/${till.register.id}/sessions/active`)).json()).data.expectedCash;
+  expect([await expectedCashOf(sold), await expectedCashOf(taking)]).toEqual([1000, 0]);
+});
+
 async function makeUser(role: string, name: string, extra: { password?: string; pin?: string }) {
   const tenant = await tenantId();
   const { id: roleId } = await prisma.role.findUniqueOrThrow({ where: { tenantId_name: { tenantId: tenant, name: role } } });

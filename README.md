@@ -102,7 +102,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 
 - Kasa ekranında: nakit giriş-çıkışı, müşteri seçimi (F7), satır indirimi, hediye kartı ve sadakat puanı ile ödeme.
 - Sadakat puanı: para ile ödenen her 100 ₺ için 1 puan kazanılır, 1 puan 1 ₺ olarak harcanır (`src/lib/loyalty-policy.ts`). İade, o satışta kazanılan puanı oranında geri alır. Harcanan puan ve hediye kartı bakiyesi iadede geri yüklenmez.
-- İade edilen satışın nakit ödenmiş payı, o kasanın açık oturumundan "iade ödemesi" hareketi olarak düşülür.
+- İade edilen satışın nakit ödenmiş payı, iadenin alındığı kasanın açık oturumundan "iade ödemesi" hareketi olarak düşülür; o kasada açık oturum yoksa satışın yapıldığı kasanın açık oturumundan düşülür.
 - Gün sonu raporu (`/pos/z-report`) oturum özetidir ve yazdırılabilir; mali Z raporu değildir.
 - Fiyat listeleri kaydedilir ama kasa satışta henüz uygulanmaz; toplu fiyat güncelleme ise ürünlerin satış fiyatını değiştirir.
 - Stok hareketi geri alma, stok ekranındaki hareket geçmişindedir. Satış, iade ve mal kabul hareketleri buradan geri alınmaz.
