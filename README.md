@@ -77,6 +77,17 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
 
+## Akıllı stok uyarıları
+
+Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında (stok ekranı açıldığında) hesaplanır. Aynı çağrı bildirimleri de yazar; arka planda çalışan bir zamanlayıcı yoktur.
+
+- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde veya altındaysa.
+- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama açık satın alma siparişiyle toplamı yeniden sipariş noktasında veya altındaysa. Nokta, günlük ortalama çıkış × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
+- **Çıkış hızı:** son 30 günün satış, tedarikçi iadesi ve imha hareketleri. Depodan mağazaya taşıma sayılmaz.
+- **Bildirim:** uyarı sürdüğü sürece varyant ve uyarı türü başına bir kez yazılır. Stok düzeldikten sonraki ilk hesaplamada anahtar boşaltılır ve yeni düşüş yeniden bildirilir.
+
+Bu davranışlardaki seçimlerin tarihi ve gerekçesi [docs/kararlar.md](docs/kararlar.md) dosyasındadır.
+
 ## Yetki ve satır düzeyi güvenlik
 
 - Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
@@ -143,3 +154,4 @@ Testler `DATABASE_URL` ve `RUNTIME_DATABASE_URL` değerlerini `.env` dosyasında
 - `prisma`: şema, migration'lar ve seed
 - `scripts`: kurulum, çalışma zamanı rolü ve mevcut veritabanı betikleri
 - `tests`: Vitest testleri; `tests/e2e` Playwright testleri
+- `docs`: ürün kararları (`docs/kararlar.md`)

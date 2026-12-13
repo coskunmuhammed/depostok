@@ -49,7 +49,8 @@ export async function calculateSmartStockAlerts(tenantId: string, daysWindow = 3
       variant: { product: { isDeleted: false } },
       movement: {
         createdAt: { gte: windowStartDate },
-        type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DEPO_TO_MAGAZA', 'DISPOSAL'] },
+        // No DEPO_TO_MAGAZA: stock moved to a shop is still ours, and its sale would count it a second time.
+        type: { in: ['SATIS', 'TEDARIKCI_IADE', 'DISPOSAL'] },
       },
     },
     _sum: { quantity: true },

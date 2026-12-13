@@ -6,7 +6,8 @@ import { calculateSmartStockAlerts } from '@/lib/services/stock-alert-service';
 // Intent: the smart stock recommendation engine creates notifications, and a repeat of the same
 // alert is not duplicated. A variant above its critical level but, with open orders, at or below its
 // reorder point is announced too, with a quantity that lifts it a week of sales above that point.
-// A variant that recovers and drops again is announced again.
+// A variant that recovers and drops again is announced again. Moving stock from the warehouse to a
+// shop is not a sale.
 describe('Smart stock engine notifications', () => {
   const tenantId = `tenant_stock_notify_${Date.now()}`;
   let lowVariantId: string;
@@ -57,6 +58,12 @@ describe('Smart stock engine notifications', () => {
         items: {
           create: [reorderVariantId, orderedVariantId].map((variantId) => ({ tenantId, variantId, quantity: 30 })),
         },
+      },
+    });
+    await prisma.stockMovement.create({
+      data: {
+        tenantId, movementNumber: 'SM-TRANSFER-1', type: 'DEPO_TO_MAGAZA', createdById: user.id,
+        items: { create: { tenantId, variantId: reorderVariantId, quantity: 30 } },
       },
     });
     const supplier = await prisma.supplier.create({ data: { tenantId, company: 'Ege Tekstil' } });
