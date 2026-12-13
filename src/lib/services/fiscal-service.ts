@@ -689,13 +689,17 @@ async function refundCardJob(auth: AuthContext, job: NonNullable<Awaited<ReturnT
   const card = (document.cardPayment ?? {}) as CardPayment;
   const amount = Number(job.amount);
   const partial = differs(amount, Number(document.cardTotal));
-  const dayClosed = await withTenantTransaction(auth.tenantId, (tx) =>
-    tx.fiscalZReport.findFirst({ where: { deviceId: job.deviceId, zNo: document.zNo } })
+  // A later Z or receipt proves the day closed too: the Z of that day may never have reached the app.
+  const dayClosed = await withTenantTransaction(
+    auth.tenantId,
+    async (tx) =>
+      !!(await tx.fiscalZReport.findFirst({ where: { deviceId: job.deviceId, zNo: { gte: document.zNo } } })) ||
+      !!(await tx.fiscalDocument.findFirst({ where: { deviceId: job.deviceId, zNo: { gt: document.zNo } } }))
   );
   // Before day end the register turns any refund into a void of the whole payment, so a part has to wait.
   if (job.device.isActive && !dayClosed && partial) {
     await withTenantTransaction(auth.tenantId, (tx) =>
-      tx.fiscalJob.updateMany({ where: { id: job.id, status: { in: ['PENDING', 'FAILED'] } }, data: { lastError: REFUND_HELD } })
+      tx.fiscalJob.updateMany({ where: { id: job.id, status: 'PENDING' }, data: { lastError: REFUND_HELD } })
     );
     return;
   }
@@ -1003,10 +1007,10 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
     return report;
   });
 
-  // The day is closed: the partial card refunds that waited for it go to the bank now.
+  // This day and any before it are closed: the partial card refunds that waited go to the bank now.
   const held = await withTenantTransaction(auth.tenantId, (tx) =>
     tx.fiscalJob.findMany({
-      where: { deviceId, kind: 'REFUND', status: 'PENDING', sale: { fiscalDocument: { zNo: z.zNo } } },
+      where: { deviceId, kind: 'REFUND', status: 'PENDING', sale: { fiscalDocument: { zNo: { lte: z.zNo } } } },
       select: { returnId: true },
     })
   );

@@ -149,7 +149,7 @@ Bu kasada:
 - Nakit ve tek kart ödemesi alınır; havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
 - Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
 - Yazar kasada iade fişi yoktur: iade için gider pusulası basılır (VKN'li işletme alıcıda bunun yerine alıcının iade faturası numarası girilir), kart parası cihazdan geri gönderilir.
-- Aynı gün kartın tamamı iade ediliyorsa banka iptali yapılır. Kısmi kart iadesi bekler ve Z raporu uygulamaya kaydedilince gönderilir.
+- Aynı gün kartın tamamı iade ediliyorsa banka iptali yapılır. Kısmi kart iadesi bekler ve o günün ya da sonraki bir günün Z raporu uygulamaya kaydedilince gönderilir.
 - Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
 - Yazar kasa değişecekse önce eski cihazdan Z raporu alın ve bekleyen kart iadelerini sonuçlandırın, sonra **Yazar Kasa** ekranına yeni sicil numarasını girin. Eski cihazın fişleri ve Z raporları eski kayıtta kalır; alınmamış günü ekrandan elle girilebilir.
 

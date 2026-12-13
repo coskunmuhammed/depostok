@@ -91,6 +91,7 @@ export const CAMPAIGN_TYPE_LABELS: Record<CampaignType, string> = {
 export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
   DRAFT: 'Taslak',
   HELD: 'Bekletiliyor',
+  AWAITING_FISCAL: 'Fiş Bekliyor',
   COMPLETED: 'Tamamlandı',
   CANCELLED: 'İptal Edildi',
   PARTIALLY_RETURNED: 'Kısmi İade',
@@ -150,6 +151,9 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   SIZE_IMBALANCE: 'Beden Dengesizliği',
   REORDER_RECOMMENDED: 'Sipariş Önerisi',
   CASH_DIFFERENCE: 'Kasa Farkı',
+  FISCAL_MISMATCH: 'Fiş Tutarı Farkı',
+  FISCAL_Z_MISMATCH: 'Z Raporu Farkı',
+  FISCAL_REFUND_VOIDED_ALL: 'Kartın Tamamı İade Edildi',
 };
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -197,6 +201,15 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   RETAIL_SALE_COMPLETE: 'Satış Tamamlandı',
   RETAIL_SALE_CANCEL: 'Satış İptal Edildi',
   RETAIL_SALE_RETURN: 'Satış İadesi Alındı',
+  RETAIL_SALE_AWAITING_FISCAL: 'Satış Fiş Bekliyor',
+  FISCAL_DEVICE_SAVE: 'Yazar Kasa Kaydedildi',
+  FISCAL_RECEIPT_ISSUED: 'Mali Fiş Kesildi',
+  FISCAL_DECLARED_NOT_PRINTED: 'Fiş Basılmadı Onayı Verildi',
+  FISCAL_SALE_CANCELLED: 'Fiş Bekleyen Satış İptal Edildi',
+  FISCAL_JOB_RESULT: 'Yazar Kasa İşlem Sonucu',
+  FISCAL_REFUND_CONFIRMED: 'Kart İadesi Yapıldı Olarak Kapatıldı',
+  FISCAL_REFUND_NOT_DONE: 'Kart İadesi Yapılmadı Olarak Kaydedildi',
+  FISCAL_Z_REPORT: 'Z Raporu Kaydedildi',
   RETAIL_RECEIPT_PRINT: 'Fiş Yazdırıldı',
   RETAIL_RECEIPT_REPRINT: 'Fiş Yeniden Yazdırıldı',
   MANAGER_OVERRIDE_MAX_DISCOUNT_OVERRIDE: 'Yönetici Onayı: İndirim Sınırı Aşımı',
@@ -237,6 +250,9 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   Sale: 'Satış',
   SalesReturn: 'Satış İadesi',
   ReceiptPrintLog: 'Fiş Yazdırma Kaydı',
+  FiscalDevice: 'Yazar Kasa',
+  FiscalJob: 'Yazar Kasa İşlemi',
+  FiscalZReport: 'Z Raporu',
 };
 
 export const POS_CHECK_STATUS_LABELS: Record<string, string> = {

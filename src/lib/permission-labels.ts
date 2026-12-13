@@ -60,6 +60,8 @@ export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   RETAIL_DISCOUNT_LINE: ['Kasa ve satış', 'Satır indirimi'],
   RETAIL_DISCOUNT_CART: ['Kasa ve satış', 'Sepet indirimi'],
   RETAIL_PRICE_OVERRIDE: ['Kasa ve satış', 'Satışta fiyat değiştirme'],
+  RETAIL_FISCAL_DEVICE_MANAGE: ['Kasa ve satış', 'Yazar kasa tanımlama'],
+  RETAIL_EINVOICE_ISSUE: ['Kasa ve satış', 'e-Arşiv faturası kesme'],
   RETAIL_RECEIPT_PRINT: ['Kasa ve satış', 'Fiş yazdırma'],
   RETAIL_RECEIPT_REPRINT: ['Kasa ve satış', 'Fişi yeniden yazdırma'],
   RETAIL_REGISTER_OPEN: ['Kasa ve satış', 'Kasa açma'],

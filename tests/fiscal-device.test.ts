@@ -531,6 +531,28 @@ describe('Till sales on a fiscal device', () => {
     expect(voucher).toContain(`${Number(first.refundAmount).toFixed(2)} ₺</th></tr></table>`);
   });
 
+  it('sends a held refund although its own day’s Z report never reached the app', async () => {
+    await startDay();
+    const atNextZ = await soldAndReturned(2, 1);
+    await sendCardRefund(auth, atNextZ.salesReturn.id);
+    // The register took that day's Z by its own button.
+    device.zNo += 1;
+    const sent = device.refunds.length;
+
+    await closeFiscalDay(auth, deviceId);
+
+    expect(device.refunds.slice(sent)).toMatchObject([{ amount: '499.90' }]);
+
+    const afterSale = await soldAndReturned(2, 1);
+    await sendCardRefund(auth, afterSale.salesReturn.id);
+    device.zNo += 1;
+    // A receipt of the next day is proof enough, without any Z report.
+    await sendSaleToDevice(auth, (await sell(card()))!.id);
+
+    expect((await sendCardRefund(auth, afterSale.salesReturn.id))?.status).toBe('DONE');
+    expect(device.refunds.at(-1)).toMatchObject({ amount: '499.90' });
+  });
+
   it('records the whole payment as returned when the register voids it for a partial refund', async () => {
     await startDay();
     const { row, salesReturn } = await soldAndReturned(2, 1);
