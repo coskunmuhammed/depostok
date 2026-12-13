@@ -12,7 +12,6 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 
 - ÖKC (yazar kasa) ve e-Arşiv bağlantısı
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
-- Seed betiği olmadan ilk mağaza kurulumu ve ürün içe aktarma ekranı
 - Stok öneri motorunun uygulama içi bildirimleri
 - Fatura uyuşmazlığını onaylama ya da reddetme akışı
 - Kasada nakit giriş-çıkışı, gün sonu (Z) raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
