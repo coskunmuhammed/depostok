@@ -92,7 +92,7 @@ export async function GET(
           variant: { productId: id },
         },
         include: {
-          movement: { include: { createdBy: true } },
+          movement: { include: { createdBy: { select: { name: true } } } },
           variant: true,
         },
         orderBy: { movement: { createdAt: 'desc' } },
@@ -108,7 +108,7 @@ export async function GET(
 
       const auditLogs = await prisma.auditLog.findMany({
         where: { tenantId: authCtx.tenantId, entityId: id },
-        include: { user: true },
+        include: { user: { select: { name: true } } },
         orderBy: { createdAt: 'desc' },
         take: 50,
       });
