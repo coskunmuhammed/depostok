@@ -46,3 +46,11 @@ export async function fetchVariantOptions(): Promise<VariantOption[]> {
 export function lineTotal(quantity: number, unitPrice: number, vatRate: number, discount = 0) {
   return (quantity * unitPrice - discount) * (1 + vatRate / 100);
 }
+
+// Invoice matching expects the order line's net amount, discount included, in proportion to the quantity
+// invoiced, so an invoice for part of an order line carries the same share of its discount. Rounded to cents,
+// as the invoice stores it.
+export function discountShare(orderDiscount: number, orderedQuantity: number, quantity: number) {
+  if (orderedQuantity <= 0) return 0;
+  return Math.round(((orderDiscount * quantity) / orderedQuantity) * 100) / 100;
+}

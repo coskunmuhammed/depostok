@@ -1,6 +1,7 @@
 // Intent (the captain's ask): products load from a file with a preview, and a manager gets a PIN on the
 // users screen. The screens' own wiring: the file upload and the PIN form.
 import { test, expect } from '@playwright/test';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const run = Date.now().toString().slice(-8);
 
@@ -12,14 +13,17 @@ test('import screen: a previewed file is imported and a second preview finds not
   };
   await page.goto('/import');
   await page.locator('input[type=file]').setInputFiles(file);
-  await page.getByRole('button', { name: 'Önizle' }).click();
+  const send = (button: string) =>
+    clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/import\/products$/, () => page.getByRole('button', { name: button }).click());
+
+  await send('Önizle');
   await expect(page.getByRole('status')).toHaveText('Önizleme: henüz hiçbir kayıt yazılmadı.');
 
-  await page.getByRole('button', { name: 'İçe Aktar' }).click();
+  await send('İçe Aktar');
   await expect(page.getByRole('status')).toHaveText('İçe aktarma tamamlandı.');
   await expect(page.getByRole('row', { name: new RegExp(`E2E-${run}`) })).toContainText('Yeni çeşit, barkod otomatik verildi');
 
-  await page.getByRole('button', { name: 'Önizle' }).click();
+  await send('Önizle');
   await expect(page.getByRole('status')).toHaveText('Aktarılacak yeni bir şey yok.');
 });
 
@@ -35,7 +39,9 @@ test('users screen: a manager is given a PIN', async ({ page }) => {
   await row.getByRole('button', { name: 'PIN Ata' }).click();
   await page.getByLabel('Yeni PIN', { exact: true }).fill(run);
   await page.getByLabel('Yeni PIN (tekrar)').fill(run);
-  await page.getByRole('button', { name: "PIN'i Kaydet" }).click();
+  await clickAndAwaitResponse(page, 'PUT', /^\/api\/v1\/users\/[^/]+\/pin$/, () =>
+    page.getByRole('button', { name: "PIN'i Kaydet" }).click()
+  );
   await expect(row.getByRole('button', { name: 'PIN Değiştir' })).toBeVisible();
 });
 
@@ -46,7 +52,9 @@ test('role screen: a ticked permission is still ticked after reload, and can be 
   const open = () => page.getByRole('button', { name: 'Sayım personeli' }).click();
   const box = page.getByRole('checkbox', { name: 'Denetim kayıtlarını görme' });
   const save = async () => {
-    await page.getByRole('button', { name: 'Yetkileri Kaydet' }).click();
+    await clickAndAwaitResponse(page, 'PUT', /^\/api\/v1\/roles\/[^/]+$/, () =>
+      page.getByRole('button', { name: 'Yetkileri Kaydet' }).click()
+    );
     await expect(page.getByRole('status')).toContainText('Kaydedildi');
   };
 
