@@ -125,6 +125,22 @@ async function executeStockMovementInternal(
       }
     }
 
+    // Every location must belong to this tenant before any balance row is locked or changed.
+    const locationIds = command.items.flatMap((i) => [i.sourceLocationId, i.targetLocationId]).filter(Boolean);
+    const ownedLocations = await tx.location.findMany({
+      where: { id: { in: locationIds }, tenantId: command.tenantId },
+      select: { id: true },
+    });
+    const owned = new Set(ownedLocations.map((l: { id: string }) => l.id));
+    for (const item of command.items) {
+      if (item.sourceLocationId && !owned.has(item.sourceLocationId)) {
+        throw new LedgerError('INVALID_SOURCE_LOCATION', 'Kaynak raf lokasyonu bulunamadı.');
+      }
+      if (item.targetLocationId && !owned.has(item.targetLocationId)) {
+        throw new LedgerError('INVALID_TARGET_LOCATION', 'Hedef raf lokasyonu bulunamadı.');
+      }
+    }
+
     // 3. Deterministic Row Locking: Sort keys by locationId ASC, variantId ASC to prevent deadlock
     const lockKeys: Array<{ locationId: string; variantId: string }> = [];
     for (const item of command.items) {
@@ -140,13 +156,13 @@ async function executeStockMovementInternal(
 
     // Lock rows deterministically using raw SQL
     for (const key of lockKeys) {
-      await tx.$executeRawUnsafe(`
+      await tx.$queryRaw`
         SELECT id FROM "StockBalance"
-        WHERE "tenantId" = '${command.tenantId}'
-          AND "locationId" = '${key.locationId}'
-          AND "variantId" = '${key.variantId}'
-        FOR UPDATE;
-      `);
+        WHERE "tenantId" = ${command.tenantId}
+          AND "locationId" = ${key.locationId}
+          AND "variantId" = ${key.variantId}
+        FOR UPDATE
+      `;
     }
 
     // 4. Generate Sequential Movement Number
@@ -237,14 +253,6 @@ async function executeStockMovementInternal(
 
       // Add Stock to Target Location (if applicable)
       if (item.targetLocationId) {
-        const targetLocation = await tx.location.findFirst({
-          where: { id: item.targetLocationId, tenantId: command.tenantId },
-        });
-
-        if (!targetLocation) {
-          throw new LedgerError('INVALID_TARGET_LOCATION', 'Hedef raf lokasyonu bulunamadı.');
-        }
-
         await tx.stockBalance.upsert({
           where: {
             locationId_variantId: {

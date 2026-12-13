@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { seedPosTestData } from '@/lib/services/pos-test-seed-service';
 import { completeSale } from '@/lib/services/pos-service';
 import { closeRegisterSession } from '@/lib/services/register-service';
+import { ensureManager, MANAGER_PASSWORD } from './support/manager';
 import { processSalesReturn } from '@/lib/services/sales-return-service';
 
 describe('Store Pilot Verification Package (Faz 7 & POS Sandbox)', () => {
@@ -326,8 +327,8 @@ describe('Store Pilot Verification Package (Faz 7 & POS Sandbox)', () => {
 
     // With Manager Credentials -> Succeeds
     const closeResultB = await closeRegisterSession(auth, testSessionB.id, 1600, 'Test farkı', {
-      managerEmail: 'kasiyer@didim.com',
-      managerPassword: 'manager123',
+      managerEmail: (await ensureManager(tenantId)).email,
+      managerPassword: MANAGER_PASSWORD,
       managerReason: 'Sayım eksiği yönetici tarafından onaylandı',
     });
 

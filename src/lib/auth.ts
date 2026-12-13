@@ -1,9 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
-
-const JWT_SECRET_KEY = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'didim-kiyi-export-secret-key-2026-production-secure'
-);
+import { getJwtSecretKey } from '@/lib/jwt-secret';
 
 export interface JWTPayloadData {
   userId: string;
@@ -28,12 +25,12 @@ export async function signJWTToken(payload: JWTPayloadData): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('12h')
-    .sign(JWT_SECRET_KEY);
+    .sign(getJwtSecretKey());
 }
 
 export async function verifyJWTToken(token: string): Promise<JWTPayloadData | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET_KEY);
+    const { payload } = await jwtVerify(token, getJwtSecretKey());
     return payload as unknown as JWTPayloadData;
   } catch (error) {
     return null;

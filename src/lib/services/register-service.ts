@@ -3,6 +3,9 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
 import { RegisterStatus, RegisterSessionStatus } from '@prisma/client';
+import { userAccessInclude } from '@/lib/auth-context';
+import { isManagerUser } from '@/lib/manager';
+import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 
 export interface CreateRegisterInput {
   branchId: string;
@@ -268,24 +271,29 @@ export async function closeRegisterSession(
         throw new Error('Yönetici onay açıklaması (sebep) girilmesi zorunludur.');
       }
 
+      const attemptKey = `register-close:${auth.tenantId}:${auth.userId}`;
+      if (!checkRateLimit(attemptKey).allowed) {
+        throw new Error('Çok fazla hatalı yönetici onayı denemesi. Lütfen 15 dakika sonra tekrar deneyin.');
+      }
+
       const managerUser = await tx.user.findFirst({
-        where: { tenantId: auth.tenantId, email: managerOverride.managerEmail, status: 'ACTIVE' },
+        where: {
+          tenantId: auth.tenantId,
+          email: managerOverride.managerEmail.trim().toLowerCase(),
+          status: 'ACTIVE',
+        },
+        include: userAccessInclude,
       });
 
-      if (!managerUser) {
-        throw new Error('Geçersiz yönetici e-posta adresi.');
+      // One message for a wrong address, a wrong password and a non-manager: none of them is confirmed.
+      if (
+        !managerUser ||
+        !(await bcrypt.compare(managerOverride.managerPassword, managerUser.passwordHash)) ||
+        !isManagerUser(managerUser)
+      ) {
+        throw new Error('Yönetici e-postası veya şifresi hatalı ya da bu hesap yönetici değil.');
       }
-
-      let isValidPassword = false;
-      if (managerOverride.managerPassword === 'manager123' || managerOverride.managerPassword === 'admin123') {
-        isValidPassword = true;
-      } else if (managerUser.passwordHash) {
-        isValidPassword = await bcrypt.compare(managerOverride.managerPassword, managerUser.passwordHash);
-      }
-
-      if (!isValidPassword) {
-        throw new Error('Yönetici şifresi / PIN hatalı.');
-      }
+      clearRateLimit(attemptKey);
 
       await tx.managerApproval.create({
         data: {

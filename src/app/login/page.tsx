@@ -7,8 +7,8 @@ import { AvenqFooter, PoweredByAvenqButton } from '@/components/ui/AvenqFooter';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@didimkiyi.com');
-  const [password, setPassword] = useState('DidimAdminPassword2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -135,15 +135,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          <div className="border-t border-slate-800 pt-4">
-            <p className="text-xs text-slate-500 text-center">
-              Varsayılan Test Yönetici Hesabı:
-            </p>
-            <p className="text-xs font-mono text-slate-400 text-center mt-1">
-              admin@didimkiyi.com / DidimAdminPassword2026!
-            </p>
-          </div>
         </div>
 
         <div className="flex flex-col items-center justify-center space-y-2 pt-2">

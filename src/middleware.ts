@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
-
-const JWT_SECRET_KEY = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'didim-kiyi-export-secret-key-2026-production-secure'
-);
+import { getJwtSecretKey } from '@/lib/jwt-secret';
 
 const PUBLIC_PATHS = ['/login', '/api/auth/login', '/api/health', '/manifest.json', '/favicon.ico'];
 
@@ -28,8 +25,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
+  // Outside the try: a missing key is a server fault, not an invalid session.
+  const secretKey = getJwtSecretKey();
+
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET_KEY);
+    const { payload } = await jwtVerify(token, secretKey);
 
     // Pass User and Tenant Data via Custom Request Headers
     const requestHeaders = new Headers(request.headers);

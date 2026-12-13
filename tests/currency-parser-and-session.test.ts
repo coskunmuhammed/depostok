@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { prisma } from '@/lib/prisma';
 import { closeRegisterSession } from '@/lib/services/register-service';
+import { ensureManager, MANAGER_PASSWORD } from './support/manager';
 
 describe('Currency Parser & Session Reconciliation Unit & Integration Suite', () => {
   let tenantId: string;
@@ -70,7 +71,7 @@ describe('Currency Parser & Session Reconciliation Unit & Integration Suite', ()
 
       // Create dummy open session
       const register = await prisma.cashRegister.findFirst({ where: { tenantId } });
-      if (!register) return;
+      if (!register) throw new Error('Register missing');
 
       const session = await prisma.registerSession.create({
         data: {
@@ -100,7 +101,7 @@ describe('Currency Parser & Session Reconciliation Unit & Integration Suite', ()
       };
 
       const register = await prisma.cashRegister.findFirst({ where: { tenantId } });
-      if (!register) return;
+      if (!register) throw new Error('Register missing');
 
       const session = await prisma.registerSession.create({
         data: {
@@ -113,8 +114,8 @@ describe('Currency Parser & Session Reconciliation Unit & Integration Suite', ()
       });
 
       const result = await closeRegisterSession(mockAuth, session.id, 3000, 'Vardiya kapanışı', {
-        managerEmail: 'kasiyer@didim.com',
-        managerPassword: 'manager123',
+        managerEmail: (await ensureManager(tenantId)).email,
+        managerPassword: MANAGER_PASSWORD,
         managerReason: 'Test sayım fazlası onaylandı',
       });
 
