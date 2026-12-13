@@ -13,7 +13,8 @@ export interface CreateCashMovementInput {
 }
 
 export async function createCashMovement(auth: AuthContext, input: CreateCashMovementInput) {
-  // The other types are booked by sales and returns, and carry no cash permission of their own.
+  // Only cash put in or taken out by hand is entered here: the other types carry no cash permission of
+  // their own, and a refund's cash-out is booked by the return itself.
   if (input.type !== CashMovementType.CASH_IN && input.type !== CashMovementType.CASH_OUT) {
     throw new AppError('Geçersiz kasa hareketi türü.');
   }
