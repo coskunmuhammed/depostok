@@ -143,19 +143,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   CASH_DIFFERENCE: 'Kasa Farkı',
 };
 
-// Roles seeded from src/lib/permissions.ts, plus the ones the user form offers.
-export const ROLE_LABELS: Record<string, string> = {
-  ADMIN: 'Yönetici',
-  MANAGER: 'Müdür',
-  STORE_STAFF: 'Mağaza Personeli',
-  WAREHOUSE_STAFF: 'Depo Personeli',
-  COUNT_STAFF: 'Sayım Personeli',
-  CASHIER: 'Kasiyer',
-  DEPO_SORUMLUSU: 'Depo Sorumlusu',
-  MAL_KABUL: 'Mal Kabul Elemanı',
-  SAYIM_ELEMANI: 'Sayım Elemanı',
-};
-
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   LOGIN_SUCCESS: 'Başarılı Giriş',
   LOGIN_FAILED: 'Hatalı Şifreyle Giriş Denemesi',

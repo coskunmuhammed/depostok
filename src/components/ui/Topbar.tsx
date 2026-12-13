@@ -18,7 +18,8 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { ROLE_LABELS, labelFor } from '@/lib/status-labels';
+import { ROLE_LABELS } from '@/lib/permission-labels';
+import { labelFor } from '@/lib/status-labels';
 
 interface TopbarProps {
   onOpenMobileMenu: () => void;
