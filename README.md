@@ -115,11 +115,11 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 - `prisma/migrations/20260726120100_rls_and_immutability`: satır bazlı güvenlik (RLS) politikaları, çalışma zamanı rolü için yetkiler ve değiştirilemezlik tetikleyicileri (tamamlanmış stok hareketleri, satışlar, mal kabul, tedarikçi iadesi, kapatılmış satın alma siparişleri, eşleşmiş fatura eşleştirme kayıtları, denetim kayıtları).
 - `prisma/migrations/20261214090000_matched_snapshot_own_status`: fatura eşleştirme kaydının tetikleyicisi, kaydın korunup korunmayacağına faturanın değil kaydın kendi durumuna bakarak karar verir.
 
+Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
+
 ### Fatura eşleştirme sonucu
 
 Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResultSnapshot`) güncellenemez ve silinemez. `POST /api/v1/invoices/{id}/match` böyle bir faturayı yeniden eşleştirmez ve 409 yanıtı verir; Fatura Eşleştirme ekranındaki **Yeniden Eşleştir** düğmesi de bu mesajı gösterir. Uyuşmazlık durumundaki bir fatura yeniden eşleştirilebilir ve sonuç Eşleşti çıkarsa kaydı o andan sonra korunur.
-
-Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 
 ### Önceden elle oluşturulmuş veritabanı
 
