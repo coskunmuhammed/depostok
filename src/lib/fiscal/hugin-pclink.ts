@@ -69,6 +69,13 @@ const money = (amount: number) => amount.toFixed(2);
 export function saleBody(sale: FiscalSaleRequest) {
   const netBeforeCartDiscount = sale.total + sale.cartDiscount;
   return {
+    ...(sale.invoice
+      ? {
+          saleType: 'E_ARCHIVE',
+          customer: { taxName: sale.invoice.name, taxId: sale.invoice.taxNumber, taxOffice: sale.invoice.taxOffice ?? '' },
+          ...(sale.invoice.number ? { invoiceId: sale.invoice.number } : {}),
+        }
+      : {}),
     items: sale.lines.map((line) => ({
       name: line.name,
       quantity: String(line.quantity),

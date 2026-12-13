@@ -192,6 +192,9 @@ export default function SalesHistoryPage() {
                   <tr key={sale.id} className="hover:bg-slate-850/60 transition-colors">
                     <td className="p-4 font-extrabold text-white">
                       {sale.saleNumber}
+                      {sale.eInvoice?.status === 'ISSUED' && (
+                        <span className="block text-[11px] font-semibold text-sky-400">e-Arşiv {sale.eInvoice.number}</span>
+                      )}
                       {sale.fiscalDocument && (
                         <span className="block text-[11px] font-semibold text-slate-400">ÖKC fişi {sale.fiscalDocument.receiptNo}</span>
                       )}
@@ -215,7 +218,7 @@ export default function SalesHistoryPage() {
                       >
                         <Eye className="w-4 h-4" />
                       </button>
-                      {!sale.fiscalDocument && sale.status !== 'AWAITING_FISCAL' && (
+                      {!sale.fiscalDocument && !sale.eInvoice && sale.status !== 'AWAITING_FISCAL' && (
                         <button
                           onClick={() => handleReprintReceipt(sale.id)}
                           className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 transition-colors"
@@ -342,11 +345,16 @@ export default function SalesHistoryPage() {
 
             {/* Action Footer */}
             <div className="pt-4 flex gap-3 border-t border-slate-800">
+              {selectedSale.eInvoice?.status === 'ISSUED' && (
+                <a href={`/api/v1/fiscal/sales/${selectedSale.id}/invoice`} target="_blank" rel="noreferrer" className="self-center text-xs font-bold text-sky-400 underline">
+                  e-Arşiv faturası {selectedSale.eInvoice.number} (PDF)
+                </a>
+              )}
               {selectedSale.fiscalDocument ? (
                 <p className="text-xs text-slate-300">Mali fiş yazar kasadan kesildi: <strong>{selectedSale.fiscalDocument.receiptNo}</strong></p>
               ) : selectedSale.status === 'AWAITING_FISCAL' ? (
                 <p className="text-xs text-amber-300">Fiş henüz kesilmedi. Yazar Kasa ekranından sonuçlandırın.</p>
-              ) : (
+              ) : selectedSale.eInvoice ? null : (
                 <button
                   onClick={() => setShowReceiptPreviewModal(true)}
                   className="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs flex items-center justify-center gap-2"

@@ -10,7 +10,9 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
-import { assertSellableOnDevice, findActiveDevice } from '@/lib/services/fiscal-service';
+import { einvoiceProvider } from '@/lib/einvoice';
+import type { InvoiceCustomer } from '@/lib/einvoice/types';
+import { assertInvoiceable, assertSellableOnDevice, findActiveDevice } from '@/lib/services/fiscal-service';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
@@ -40,6 +42,8 @@ export interface CompleteSaleInput {
   idempotencyKey: string;
   /** Id of a MAX_DISCOUNT_OVERRIDE approval from the manager-override endpoint. */
   managerApprovalId?: string;
+  /** The customer asked for an invoice: an e-Arşiv is issued before the money is recorded on the device. */
+  invoice?: InvoiceCustomer;
 }
 
 export interface HoldSaleInput {
@@ -187,7 +191,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
   const payloadHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments }))
+    .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments, invoice: input.invoice }))
     .digest('hex');
 
   return withTenantTransaction(auth.tenantId, async (tx) => {
@@ -415,8 +419,9 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
     const fiscalDevice = await findActiveDevice(tx, register.id);
     if (fiscalDevice) {
-      await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate));
+      await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate), !!input.invoice);
     }
+    const invoiceCustomer = input.invoice ? assertInvoiceable(auth, input.invoice, !!fiscalDevice) : null;
 
     // 6. Generate Document Number & Receipt Token
     const saleNumber = await getNextDocumentNumber(tx, auth.tenantId, 'SAL');
@@ -530,6 +535,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       await tx.fiscalJob.create({
         data: { tenantId: auth.tenantId, deviceId: fiscalDevice.id, saleId: sale.id, kind: 'SALE' },
       });
+      if (invoiceCustomer) {
+        await tx.eInvoice.create({
+          data: { tenantId: auth.tenantId, saleId: sale.id, provider: einvoiceProvider().name, customer: { ...invoiceCustomer } },
+        });
+      }
     } else {
       await tx.sale.update({
         where: { id: sale.id },
@@ -807,6 +817,7 @@ export async function getSalesHistory(
           payments: true,
           returns: { include: { items: true } },
           fiscalDocument: { select: { receiptNo: true } },
+          eInvoice: { select: { number: true, status: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -844,6 +855,7 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
         items: true,
         payments: true,
         fiscalDocument: { select: { receiptNo: true, createdAt: true } },
+        eInvoice: { select: { number: true, status: true } },
         returns: {
           include: {
             items: true,

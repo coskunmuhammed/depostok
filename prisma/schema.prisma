@@ -88,6 +88,7 @@ model Tenant {
   fiscalJobs         FiscalJob[]
   fiscalDocuments    FiscalDocument[]
   fiscalZReports     FiscalZReport[]
+  eInvoices EInvoice[]
 }
 
 enum TenantStatus {
@@ -851,6 +852,7 @@ model Sale {
   @@index([tenantId, status])
   fiscalJobs      FiscalJob[]
   fiscalDocument  FiscalDocument?
+  eInvoice        EInvoice?
 }
 
 enum SaleStatus {
@@ -2056,5 +2058,28 @@ model FiscalZReport {
   createdAt   DateTime     @default(now())
 
   @@unique([deviceId, zNo])
+  @@index([tenantId])
+}
+
+enum EInvoiceStatus {
+  PENDING
+  ISSUED
+  CANCELLED
+}
+
+/// An e-Arşiv invoice. Its id is the ETTN sent to the integrator, so asking twice cannot make two.
+model EInvoice {
+  id        String         @id @default(uuid())
+  tenantId  String
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  saleId    String         @unique
+  sale      Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  status    EInvoiceStatus @default(PENDING)
+  provider  String
+  customer  Json
+  number    String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
   @@index([tenantId])
 }

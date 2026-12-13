@@ -13,6 +13,8 @@ import { isManager } from '@/lib/manager';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { earnPointsInTx } from '@/lib/services/loyalty-service';
 import { fiscalProvider } from '@/lib/fiscal';
+import { einvoiceProvider } from '@/lib/einvoice';
+import type { InvoiceCustomer, InvoiceRequest } from '@/lib/einvoice/types';
 import type { CardPayment, FiscalSaleRequest } from '@/lib/fiscal/types';
 
 /** Longer than token, status, start and finalize together can take; after this a sender is presumed dead. */
@@ -33,7 +35,8 @@ export async function assertSellableOnDevice(
   tx: Tx,
   registerId: string,
   payments: Array<{ paymentType: PaymentType }>,
-  vatRates: number[]
+  vatRates: number[],
+  invoiced: boolean
 ) {
   const waiting = await tx.sale.findFirst({
     where: { registerId, status: SaleStatus.AWAITING_FISCAL },
@@ -46,8 +49,13 @@ export async function assertSellableOnDevice(
       'FISCAL_SALE_PENDING'
     );
   }
-  if (payments.some((p) => p.paymentType !== PaymentType.CASH && !CARD_TYPES.includes(p.paymentType))) {
-    throw new AppError('Yazar kasalı kasada yalnız nakit ve kart ödemesi fişe yazılabilir.');
+  const transfers = payments.filter((p) => p.paymentType === PaymentType.BANK_TRANSFER).length;
+  if (payments.some((p) => p.paymentType !== PaymentType.CASH && !CARD_TYPES.includes(p.paymentType) && p.paymentType !== PaymentType.BANK_TRANSFER)) {
+    throw new AppError('Yazar kasalı kasada yalnız nakit, kart ve faturalı havale alınabilir.');
+  }
+  // A transfer is not collected on the register, so it needs an invoice and cannot share a sale with what is.
+  if (transfers && (!invoiced || transfers !== payments.length)) {
+    throw new AppError('Havale ile satış yalnız tamamı havale olan faturalı satışta yapılabilir.');
   }
   if (payments.filter((p) => CARD_TYPES.includes(p.paymentType)).length > 1) {
     throw new AppError('Yazar kasalı kasada bir satışta tek kart ödemesi alınabilir.');
@@ -57,6 +65,30 @@ export async function assertSellableOnDevice(
   }
 }
 
+/** Refuses, before stock moves, an invoice that cannot be issued; returns the customer as it will be sent. */
+export function assertInvoiceable(auth: AuthContext, input: InvoiceCustomer, onDevice: boolean): InvoiceCustomer {
+  if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('RETAIL_EINVOICE_ISSUE')) {
+    throw new AppError("Fatura kesmek için 'RETAIL_EINVOICE_ISSUE' yetkisi gereklidir.", 403);
+  }
+  if (!onDevice) throw new AppError('e-Arşiv faturası yalnız yazar kasalı kasada kesilir.');
+  const text = (value: unknown) => String(value ?? '').trim();
+  const customer = {
+    taxNumber: text(input.taxNumber),
+    name: text(input.name),
+    taxOffice: text(input.taxOffice) || undefined,
+    address: text(input.address),
+    district: text(input.district),
+    city: text(input.city),
+    email: text(input.email) || undefined,
+  };
+  if (!/^(\d{10}|\d{11})$/.test(customer.taxNumber)) throw new AppError('Fatura için 10 haneli VKN ya da 11 haneli TCKN girin.');
+  if (!customer.name || !customer.address || !customer.district || !customer.city) {
+    throw new AppError('Fatura için ad ya da unvan, adres, ilçe ve il gereklidir.');
+  }
+  if (customer.taxNumber.length === 10 && !customer.taxOffice) throw new AppError('VKN ile faturada vergi dairesi gereklidir.');
+  return customer;
+}
+
 async function loadSale(tx: Tx, saleId: string) {
   const sale = await tx.sale.findFirst({
     where: { id: saleId },
@@ -64,6 +96,7 @@ async function loadSale(tx: Tx, saleId: string) {
       items: true,
       payments: true,
       fiscalDocument: true,
+      eInvoice: true,
       fiscalJobs: { where: { kind: 'SALE' }, include: { device: true } },
     },
   });
@@ -91,7 +124,67 @@ function receiptRequest(sale: LoadedSale): FiscalSaleRequest {
       type: p.paymentType === PaymentType.CASH ? 'CASH' : 'CARD',
       amount: Number(p.amount),
     })),
+    invoice: sale.eInvoice
+      ? { ...(sale.eInvoice.customer as unknown as InvoiceCustomer), number: sale.eInvoice.number }
+      : undefined,
   };
+}
+
+/** The invoice's lines carry what was actually charged, so the cart discount is shared out to the kuruş. */
+export function invoiceLines(request: FiscalSaleRequest) {
+  const net = request.lines.map((l) => Math.round((l.grossAmount - l.discount) * 100));
+  const netTotal = net.reduce((sum, n) => sum + n, 0);
+  let discountLeft = Math.round(request.cartDiscount * 100);
+  let netLeft = netTotal;
+  return request.lines.map((line, i) => {
+    const share = netLeft ? Math.round((discountLeft * net[i]) / netLeft) : 0;
+    discountLeft -= share;
+    netLeft -= net[i];
+    return { name: line.name, quantity: line.quantity, unitPrice: line.unitPrice, paid: (net[i] - share) / 100, vatRate: line.vatRate };
+  });
+}
+
+/** Issues the sale's invoice. Returns why it is not issued, or null once it is. */
+async function issueInvoice(auth: AuthContext, sale: LoadedSale): Promise<string | null> {
+  const invoice = sale.eInvoice!;
+  const company = await withTenantTransaction(auth.tenantId, (tx) =>
+    tx.company.findFirst({ where: { branches: { some: { warehouses: { some: { id: sale.warehouseId } } } } } })
+  );
+  if (!company?.taxNumber) return 'Şirketin vergi numarası kayıtlı olmadığı için fatura kesilemiyor.';
+  const request: InvoiceRequest = {
+    seller: {
+      taxNumber: company.taxNumber,
+      name: company.name,
+      taxOffice: company.taxOffice ?? undefined,
+      address: company.address ?? undefined,
+    },
+    customer: invoice.customer as unknown as InvoiceCustomer,
+    lines: invoiceLines(receiptRequest(sale)),
+    issuedAt: sale.createdAt,
+  };
+  const result = await einvoiceProvider().issue(invoice.id, request);
+  if (result.kind !== 'issued') {
+    return result.kind === 'rejected'
+      ? `Entegratör faturayı kabul etmedi: ${result.message}. Ödeme fişe geçmedi.`
+      : `Entegratöre ulaşılamadı (${result.message}). Ödeme fişe geçmedi; yeniden deneyin.`;
+  }
+  const issued = { status: 'ISSUED' as const, number: result.number };
+  await withTenantTransaction(auth.tenantId, async (tx) => {
+    await tx.eInvoice.update({ where: { id: invoice.id }, data: issued });
+    await createAuditLog(
+      {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        action: 'EINVOICE_ISSUED',
+        entity: 'Sale',
+        entityId: sale.id,
+        details: { saleNumber: sale.saleNumber, ettn: invoice.id, number: result.number },
+      },
+      tx
+    );
+  });
+  Object.assign(invoice, issued);
+  return null;
 }
 
 function paidBy(sale: LoadedSale) {
@@ -111,6 +204,8 @@ export interface FiscalState {
   jobStatus: FiscalJobStatus | null;
   message: string | null;
   receiptNo: string | null;
+  /** Set once the e-Arşiv invoice exists. */
+  invoiceNo?: string | null;
 }
 
 function stateOf(sale: LoadedSale): FiscalState {
@@ -123,6 +218,7 @@ function stateOf(sale: LoadedSale): FiscalState {
     jobStatus: job?.status ?? null,
     message: job?.lastError ?? null,
     receiptNo: sale.fiscalDocument?.receiptNo ?? null,
+    invoiceNo: sale.eInvoice?.status === 'ISSUED' ? (sale.eInvoice.number ?? sale.eInvoice.id) : null,
   };
 }
 
@@ -244,6 +340,24 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
   let before: FiscalJobStatus = was === 'PENDING' ? 'FAILED' : was;
   const serial = job.device.serialNo;
   try {
+    if (sale.eInvoice && sale.eInvoice.status !== 'ISSUED') {
+      // Invoice first: without it nothing is collected on the register.
+      const problem = await issueInvoice(auth, sale);
+      if (problem) {
+        await setJob(auth, job.id, 'FAILED', problem);
+        return getFiscalState(auth, saleId);
+      }
+    }
+
+    // A transfer never passes through the register; its invoice is the sale's only document.
+    if (sale.payments.every((p) => p.paymentType === PaymentType.BANK_TRANSFER)) {
+      await withTenantTransaction(auth.tenantId, async (tx) => {
+        await tx.sale.update({ where: { id: saleId }, data: { status: SaleStatus.COMPLETED, completedAt: new Date() } });
+        await tx.fiscalJob.update({ where: { id: job.id }, data: { status: 'DONE', lastError: null } });
+      });
+      return getFiscalState(auth, saleId);
+    }
+
     let documentId = job.documentId;
 
     if (documentId) {
@@ -336,7 +450,23 @@ export async function cancelWaitingSale(auth: AuthContext, saleId: string): Prom
     }
   }
 
+  // The invoice may exist even if its answer was lost, so the integrator is asked before anything is undone.
+  if (sale.eInvoice) {
+    const integrator = einvoiceProvider();
+    let existing;
+    try {
+      existing = await integrator.find(sale.eInvoice.id);
+    } catch (error) {
+      throw await release(`Fatura durumu sorulamadığı için satış iptal edilemiyor: ${(error as Error).message}`);
+    }
+    if (existing && !existing.cancelled) {
+      const cancelled = await integrator.cancel(sale.eInvoice.id);
+      if (cancelled.kind !== 'done') throw await release(`Fatura iptal edilemedi: ${cancelled.message}`);
+    }
+  }
+
   await withTenantTransaction(auth.tenantId, async (tx) => {
+    if (sale.eInvoice) await tx.eInvoice.update({ where: { id: sale.eInvoice.id }, data: { status: 'CANCELLED' } });
     const sold = await tx.stockMovement.findFirst({ where: { saleId, type: MovementType.SATIS }, include: { items: true } });
     await executeStockMovement(tx, {
       tenantId: auth.tenantId,
@@ -720,4 +850,15 @@ export async function checkConnection(auth: AuthContext, registerId: string) {
   } catch (error) {
     return { hasDevice: true, problem: error instanceof AppError ? error.message : 'Yazar kasaya ulaşılamadı.' };
   }
+}
+
+export async function invoicePdf(auth: AuthContext, saleId: string) {
+  const invoice = await withTenantTransaction(auth.tenantId, (tx) => tx.eInvoice.findFirst({ where: { saleId } }));
+  if (!invoice || invoice.status === 'PENDING') throw new AppError('Bu satışın kesilmiş faturası yok.', 404);
+  // An invoice stays with the integrator that issued it, even after the setting changes.
+  const integrator = einvoiceProvider();
+  if (integrator.name !== invoice.provider) {
+    throw new AppError(`Bu fatura ${invoice.provider} üzerinden kesildi; PDF'i oradaki hesaptan alın.`, 409);
+  }
+  return { pdf: await integrator.pdf(invoice.id), name: invoice.number ?? invoice.id };
 }

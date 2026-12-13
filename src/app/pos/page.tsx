@@ -135,6 +135,8 @@ export default function PosTerminalPage() {
   const [completedSaleData, setCompletedSaleData] = useState<any>(null);
 
   // Fiscal device (yazar kasa)
+  const [wantsInvoice, setWantsInvoice] = useState(false);
+  const [invoiceCustomer, setInvoiceCustomer] = useState({ taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' });
   const [fiscalSale, setFiscalSale] = useState<FiscalState | null>(null);
   const [showFiscalDialog, setShowFiscalDialog] = useState(false);
   const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
@@ -719,6 +721,7 @@ export default function PosTerminalPage() {
           payments,
           cartDiscount,
           customerId: selectedCustomer?.id || undefined,
+          invoice: hasFiscalDevice && wantsInvoice ? invoiceCustomer : undefined,
           idempotencyKey,
           managerApprovalId,
         }),
@@ -728,6 +731,7 @@ export default function PosTerminalPage() {
       if (data.success && data.fiscal) {
         // The receipt is the device's, so no preview here; the cart stays until the receipt is out.
         setShowPaymentModal(false);
+        setWantsInvoice(false);
         setFiscalSale(data.fiscal);
         setShowFiscalDialog(true);
         if (data.fiscal.saleStatus === 'COMPLETED') {
@@ -1429,6 +1433,56 @@ export default function PosTerminalPage() {
               <div className="bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4 text-sky-300 text-xs font-semibold leading-relaxed">
                 <CreditCard className="w-6 h-6 mb-2 text-sky-400" />
                 Ödeme banka POS cihazından tahsil edildikten sonra &quot;Onayla ve Satışı Tamamla&quot; butonuna basınız. Sistem otomatik stok düşümü yapacaktır.
+              </div>
+            )}
+
+            {hasFiscalDevice && (
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={wantsInvoice}
+                    onChange={(e) => {
+                      setWantsInvoice(e.target.checked);
+                      if (e.target.checked && selectedCustomer) {
+                        setInvoiceCustomer({
+                          taxNumber: selectedCustomer.taxNo ?? '',
+                          name: `${selectedCustomer.firstName ?? ''} ${selectedCustomer.lastName ?? ''}`.trim(),
+                          taxOffice: selectedCustomer.taxOffice ?? '',
+                          address: selectedCustomer.address ?? '',
+                          district: '',
+                          city: '',
+                          email: selectedCustomer.email ?? '',
+                        });
+                      }
+                    }}
+                  />
+                  Fatura istiyor (e-Arşiv)
+                </label>
+                {wantsInvoice && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ['taxNumber', 'VKN / TCKN'],
+                        ['name', 'Ad soyad / unvan'],
+                        ['taxOffice', 'Vergi dairesi (VKN için)'],
+                        ['email', 'E-posta'],
+                        ['address', 'Adres'],
+                        ['district', 'İlçe'],
+                        ['city', 'İl'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label key={key} className="text-xs text-slate-400">
+                        {label}
+                        <input
+                          value={invoiceCustomer[key]}
+                          onChange={(e) => setInvoiceCustomer({ ...invoiceCustomer, [key]: e.target.value })}
+                          className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

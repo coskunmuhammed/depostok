@@ -51,7 +51,7 @@ export function FiscalSaleDialog({ state, onChange, onClose }: Props) {
   const title = !waiting
     ? state.saleStatus === 'CANCELLED'
       ? 'Satış iptal edildi'
-      : 'Fiş kesildi'
+      : state.receiptNo ? 'Fiş kesildi' : 'Fatura kesildi'
     : busy
       ? 'Yazar kasada işlem sürüyor'
       : TITLES[status];
@@ -70,6 +70,14 @@ export function FiscalSaleDialog({ state, onChange, onClose }: Props) {
         </div>
 
         {state.receiptNo && <p className="text-sm">Fiş numarası: <strong>{state.receiptNo}</strong></p>}
+        {state.invoiceNo && state.saleStatus !== 'CANCELLED' && (
+          <p className="text-sm">
+            e-Arşiv faturası: <strong>{state.invoiceNo}</strong>{' '}
+            <a href={`/api/v1/fiscal/sales/${state.saleId}/invoice`} target="_blank" rel="noreferrer" className="text-sky-400 underline">
+              PDF
+            </a>
+          </p>
+        )}
         {state.saleStatus === 'CANCELLED' && (
           <p className="text-sm text-slate-300">Stok geri alındı. Sepet duruyorsa ödeme tipini değiştirip yeniden satabilirsiniz.</p>
         )}

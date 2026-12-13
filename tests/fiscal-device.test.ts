@@ -1,7 +1,8 @@
 // Intent of every test here: the fiscal device task's ask. A till sale is finished by the device's
 // receipt, the receipt number is written to the sale, a broken connection leaves the sale safely waiting
 // or takes it back, a second receipt is never printed, returns reach the device and the day matches the
-// device's Z report.
+// device's Z report. A customer who wants an invoice gets an e-Arşiv through the integrator, issued before
+// anything is collected on the register.
 import './support/owner-connection';
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { BarcodeType, PaymentType, SaleStatus } from '@prisma/client';
@@ -16,6 +17,7 @@ import {
   closeFiscalDay,
   confirmReceiptNumber,
   declareNotPrinted,
+  invoicePdf,
   saveDevice,
   sendCardRefund,
   sendSaleToDevice,
@@ -23,12 +25,14 @@ import {
 import { expenseVoucherHtml } from '../src/lib/fiscal/expense-voucher';
 import { ReceiptPrintEngine } from '../src/lib/receipt/receipt-engine';
 import { FakeHugin } from './support/fake-hugin';
+import { FakeNilvera } from './support/fake-nilvera';
 
 const { CASH, CREDIT_CARD, BANK_TRANSFER } = PaymentType;
 const PRICE = 499.9;
 
 describe('Till sales on a fiscal device', () => {
   const device = new FakeHugin();
+  const integrator = new FakeNilvera();
   let auth: AuthContext;
   let cashier: AuthContext;
   let tenantId: string;
@@ -40,12 +44,16 @@ describe('Till sales on a fiscal device', () => {
 
   beforeAll(async () => {
     await device.start();
+    await integrator.start();
     Object.assign(process.env, {
       HUGIN_GATEWAY_URL: device.url,
       HUGIN_SOFTWARE_ID: '1234567890',
       HUGIN_HARDWARE_ID: 'test-server',
       HUGIN_TSM_TOKEN: 'test-tsm-token',
       HUGIN_TIMEOUT_MS: '5000',
+      NILVERA_API_URL: integrator.url,
+      NILVERA_API_KEY: 'test-nilvera-key',
+      NILVERA_SERIES: 'DPS',
     });
 
     const stamp = Date.now();
@@ -82,10 +90,14 @@ describe('Till sales on a fiscal device', () => {
     deviceId = (await saveDevice(auth, { registerId, serialNo: 'FU00001234', isActive: true })).id;
   });
 
-  beforeEach(() => device.faults.clear());
+  beforeEach(() => {
+    device.faults.clear();
+    integrator.fault = null;
+  });
 
   afterAll(async () => {
     await device.stop();
+    await integrator.stop();
     const tables = ['StockMovement', 'StockMovementItem', 'AuditLog', 'Sale', 'SaleItem', 'SalesReturn', 'SalesReturnItem', 'FiscalDocument'];
     for (const table of tables) await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER ALL;`);
     try {
@@ -100,13 +112,18 @@ describe('Till sales on a fiscal device', () => {
   });
 
   let keys = 0;
-  const sell = (payments: Array<{ paymentType: PaymentType; amount: number }>, extra: { quantity?: number; cartDiscount?: number } = {}) =>
-    completeSale(auth, {
+  const buyer = { taxNumber: '10000000146', name: 'Ayşe Yılmaz', address: 'Atatürk Bulvarı 1', district: 'Didim', city: 'Aydın' };
+  const sell = (
+    payments: Array<{ paymentType: PaymentType; amount: number }>,
+    extra: { quantity?: number; cartDiscount?: number; invoice?: typeof buyer; as?: AuthContext } = {}
+  ) =>
+    completeSale(extra.as ?? auth, {
       registerId,
       registerSessionId: sessionId,
       items: [{ variantId, quantity: extra.quantity ?? 1, unitPrice: PRICE }],
       payments,
       cartDiscount: extra.cartDiscount,
+      invoice: extra.invoice,
       idempotencyKey: `fiscal-${Date.now()}-${++keys}`,
     });
   const card = (amount = PRICE) => [{ paymentType: CREDIT_CARD, amount }];
@@ -134,7 +151,7 @@ describe('Till sales on a fiscal device', () => {
   });
 
   it('refuses what one receipt cannot carry, and a new sale or a session close while one waits', async () => {
-    await expect(sell([{ paymentType: BANK_TRANSFER, amount: PRICE }])).rejects.toThrow('yalnız nakit ve kart');
+    await expect(sell([{ paymentType: BANK_TRANSFER, amount: PRICE }])).rejects.toThrow('faturalı satışta');
 
     const before = await stock();
     const waiting = (await sell(card()))!;
@@ -289,6 +306,95 @@ describe('Till sales on a fiscal device', () => {
     expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
     expect((await sendCardRefund(auth, salesReturn.id))?.status).toBe('UNKNOWN');
     expect(refunds()).toBe(before + 1);
+  });
+
+  const invoiceOf = (saleId: string) => prisma.eInvoice.findUniqueOrThrow({ where: { saleId } });
+
+  it('issues the e-Arşiv first and then collects on the register as that invoice', async () => {
+    const sale = (await sell(card(949.8), { quantity: 2, cartDiscount: 50, invoice: buyer }))!;
+
+    const state = await sendSaleToDevice(auth, sale.id);
+
+    const invoice = await invoiceOf(sale.id);
+    expect(state).toMatchObject({ saleStatus: 'COMPLETED', invoiceNo: invoice.number });
+    const sent = integrator.invoices.get(invoice.id)!.model;
+    // 949,80 charged at 20% KDV: 791,50 + 158,30.
+    expect(sent.InvoiceInfo).toMatchObject({ PayableAmount: 949.8, KdvTotal: 158.3, GeneralKDV20Total: 158.3 });
+    expect(sent.InvoiceInfo.LineExtensionAmount - sent.InvoiceInfo.GeneralAllowanceTotal).toBeCloseTo(791.5, 2);
+    expect(sent.CustomerInfo).toMatchObject({ TaxNumber: '10000000146', Name: 'Ayşe Yılmaz', City: 'Aydın' });
+    expect(device.receipts.at(-1)!.body).toMatchObject({
+      saleType: 'E_ARCHIVE',
+      customer: { taxName: 'Ayşe Yılmaz', taxId: '10000000146' },
+      invoiceId: invoice.number,
+    });
+    expect((await invoicePdf(auth, sale.id)).pdf.toString()).toContain('%PDF');
+  });
+
+  it('collects nothing while the integrator cannot be reached, and issues one invoice once it can', async () => {
+    const made = integrator.invoices.size;
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    const asked = device.calls.length;
+    integrator.fault = 'drop';
+
+    expect(await sendSaleToDevice(auth, sale.id)).toMatchObject({ saleStatus: 'AWAITING_FISCAL', jobStatus: 'FAILED', invoiceNo: null });
+    expect(device.calls.length).toBe(asked);
+    await expect(cancelWaitingSale(auth, sale.id)).rejects.toThrow('Fatura durumu sorulamadığı');
+
+    integrator.fault = null;
+    expect((await sendSaleToDevice(auth, sale.id)).saleStatus).toBe('COMPLETED');
+    expect(integrator.invoices.size).toBe(made + 1);
+  });
+
+  it('finds the invoice whose answer was lost instead of issuing a second one', async () => {
+    const made = integrator.invoices.size;
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    integrator.fault = 'create-then-drop';
+    expect((await sendSaleToDevice(auth, sale.id)).saleStatus).toBe('AWAITING_FISCAL');
+
+    integrator.fault = null;
+    const state = await sendSaleToDevice(auth, sale.id);
+
+    const invoice = await invoiceOf(sale.id);
+    expect(state).toMatchObject({ saleStatus: 'COMPLETED', invoiceNo: integrator.invoices.get(invoice.id)!.number });
+    expect(integrator.invoices.size).toBe(made + 1);
+  });
+
+  it('cancels the invoice of a sale whose card was declined and taken back', async () => {
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    device.faults.set('PUT /v1/documents/', 'decline');
+    await sendSaleToDevice(auth, sale.id);
+
+    await cancelWaitingSale(auth, sale.id);
+
+    const invoice = await invoiceOf(sale.id);
+    expect(invoice.status).toBe('CANCELLED');
+    expect(integrator.invoices.get(invoice.id)!.cancelled).toBe(true);
+  });
+
+  it('takes a bank transfer only with an invoice and keeps it off the register', async () => {
+    const transfer = [{ paymentType: BANK_TRANSFER, amount: PRICE }];
+    const asked = device.calls.length;
+    const sale = (await sell(transfer, { invoice: buyer }))!;
+
+    const state = await sendSaleToDevice(auth, sale.id);
+
+    expect(state).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: null, invoiceNo: (await invoiceOf(sale.id)).number });
+    expect(device.calls.length).toBe(asked);
+    const row = await saleRow(sale.id);
+    const salesReturn = (await processSalesReturn(auth, {
+      saleId: sale.id,
+      reason: 'Beden uymadı',
+      items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+    }))!;
+    expect(await expenseVoucherHtml(auth, salesReturn.id)).toContain(`e-Arşiv faturası: ${state.invoiceNo}`);
+  });
+
+  it('refuses, before stock moves, an invoice that could not be issued', async () => {
+    const before = await stock();
+    await expect(sell(card(), { invoice: { ...buyer, taxNumber: '123' } })).rejects.toThrow('VKN');
+    await expect(sell(card(), { invoice: { ...buyer, taxNumber: '1234567890' } })).rejects.toThrow('vergi dairesi');
+    await expect(sell(card(), { invoice: buyer, as: cashier })).rejects.toThrow('RETAIL_EINVOICE_ISSUE');
+    expect(await stock()).toBe(before);
   });
 
   it('matches the day against the device Z report and flags a receipt the app does not have', async () => {

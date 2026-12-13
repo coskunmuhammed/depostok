@@ -16,6 +16,8 @@ export interface FiscalSaleRequest {
   cartDiscount: number;
   total: number;
   payments: Array<{ type: FiscalPaymentType; amount: number }>;
+  /** Set when this is the collection for an e-Arşiv invoice; the register then prints no receipt of its own sale. */
+  invoice?: { number: string | null; name: string; taxNumber: string; taxOffice?: string };
 }
 
 export interface CardPayment {
