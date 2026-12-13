@@ -30,7 +30,7 @@ export interface InvoiceRequest {
 }
 
 export type IssueResult =
-  | { kind: 'issued'; number: string | null }
+  | { kind: 'issued'; number: string }
   | { kind: 'rejected'; message: string }
   /** No usable answer: it may or may not exist. Safe to issue again under the same id. */
   | { kind: 'unknown'; message: string };

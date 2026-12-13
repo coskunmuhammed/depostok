@@ -114,12 +114,14 @@ export class NilveraProvider implements EInvoiceProvider {
     } catch (error) {
       return { kind: 'unknown', message: (error as Error).message };
     }
-    if (reply.status === 200) return { kind: 'issued', number: reply.json?.InvoiceNumber ?? null };
+    if (reply.status === 200 && reply.json?.InvoiceNumber) return { kind: 'issued', number: reply.json.InvoiceNumber };
     // 409: this ETTN is already there, from an attempt whose answer was lost.
-    if (reply.status === 409) {
+    if (reply.status === 200 || reply.status === 409) {
       try {
+        // The register is told the invoice's number, so without one nothing may be collected yet.
         const existing = await this.find(id);
-        if (existing) return { kind: 'issued', number: existing.number };
+        if (existing?.number) return { kind: 'issued', number: existing.number };
+        if (existing || reply.status === 200) return { kind: 'unknown', message: 'fatura numarası henüz verilmedi' };
       } catch (error) {
         return { kind: 'unknown', message: (error as Error).message };
       }

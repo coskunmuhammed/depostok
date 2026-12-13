@@ -20,11 +20,12 @@ export function expenseVoucherHtml(auth: AuthContext, returnId: string): Promise
     if (!found) throw new AppError('İade kaydı bulunamadı.', 404);
     const receipt = found.sale.fiscalDocument;
     const date = (d: Date) => d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
-    const invoice = found.sale.eInvoice;
+    // An invoiced sale's document is the invoice; what the register printed for it is only an information slip.
+    const invoice = found.sale.eInvoice?.status === 'ISSUED' ? found.sale.eInvoice : null;
     if (!receipt && !invoice) throw new AppError('Bu iadenin satışı yazar kasa fişiyle ya da faturayla yapılmamış.', 409);
-    const source = receipt
-      ? `yazar kasa fişi: Z ${receipt.zNo}, fiş ${escape(receipt.receiptNo)}, ${date(receipt.createdAt)}`
-      : `e-Arşiv faturası: ${escape(invoice!.number ?? invoice!.id)}, ${date(invoice!.createdAt)}`;
+    const source = invoice
+      ? `e-Arşiv faturası: ${escape(invoice.number ?? invoice.id)}, ${date(invoice.createdAt)}`
+      : `yazar kasa fişi: Z ${receipt!.zNo}, fiş ${escape(receipt!.receiptNo)}, ${date(receipt!.createdAt)}`;
     const company = await tx.company.findFirst({ where: { tenantId: auth.tenantId } });
 
     let vatTotal = 0;

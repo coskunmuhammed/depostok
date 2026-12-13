@@ -70,6 +70,8 @@ interface Register {
   sessions: any[];
 }
 
+const NO_BUYER = { taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' };
+
 export default function PosTerminalPage() {
   // Register & Session state
   const [registers, setRegisters] = useState<Register[]>([]);
@@ -140,12 +142,12 @@ export default function PosTerminalPage() {
   // Whether the sale in the fiscal dialog is the one in the cart; only then may finishing it empty the cart.
   const dialogOwnsCart = useRef(false);
   const [wantsInvoice, setWantsInvoice] = useState(false);
-  const [invoiceCustomer, setInvoiceCustomer] = useState({ taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' });
+  const [invoiceCustomer, setInvoiceCustomer] = useState(NO_BUYER);
   const [fiscalSale, setFiscalSale] = useState<FiscalState | null>(null);
   const [showFiscalDialog, setShowFiscalDialog] = useState(false);
   const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
   const [hasFiscalDevice, setHasFiscalDevice] = useState(false);
-  const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; receiptNo: string; refund: string | null } | null>(null);
+  const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; saleDocument: string; refund: string | null } | null>(null);
 
   // Return state
   const [returnSaleNumber, setReturnSaleNumber] = useState('');
@@ -483,6 +485,22 @@ export default function PosTerminalPage() {
     });
   };
 
+  // One sale's buyer is never offered to the next, and a new cart is a new sale.
+  const forgetSale = () => {
+    saleKey.current = null;
+    setWantsInvoice(false);
+    setInvoiceCustomer(NO_BUYER);
+  };
+
+  useEffect(() => {
+    if (!cart.length) forgetSale();
+  }, [cart.length]);
+
+  useEffect(() => {
+    setWantsInvoice(false);
+    setInvoiceCustomer(NO_BUYER);
+  }, [selectedCustomer?.id]);
+
   const clearCart = () => {
     setCart([]);
     setCartDiscount(0);
@@ -614,6 +632,7 @@ export default function PosTerminalPage() {
       activeLocationStock: 999,
     }));
 
+    forgetSale();
     setCart(loadedCart);
     setCartDiscount(Number(heldSale.discount || 0));
     setShowHeldSalesModal(false);
@@ -825,11 +844,11 @@ export default function PosTerminalPage() {
       const data = await res.json();
       if (data.success) {
         showToast(`İade Tamamlandı! (${data.data.returnNumber})`, 'success');
-        if (data.fiscalReceiptNo) {
+        if (data.saleDocument) {
           setReturnOutcome({
             returnId: data.data.id,
             returnNumber: data.data.returnNumber,
-            receiptNo: data.fiscalReceiptNo,
+            saleDocument: data.saleDocument,
             refund: !data.cardRefund
               ? null
               : data.cardRefund.status === 'DONE'
@@ -1975,7 +1994,7 @@ export default function PosTerminalPage() {
         <div role="dialog" aria-label="Yazar kasa iadesi" className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3 text-sm">
             <h2 className="text-lg font-black">İade alındı ({returnOutcome.returnNumber})</h2>
-            <p>Yazar kasada iade fişi kesilmez. Gider pusulasını yazdırın, {returnOutcome.receiptNo} numaralı fişi ekleyin ve imzalatın.</p>
+            <p>Yazar kasada iade fişi kesilmez. Gider pusulasını yazdırın, {returnOutcome.saleDocument} ekleyin ve imzalatın.</p>
             {returnOutcome.refund && <p className="text-amber-300">{returnOutcome.refund}</p>}
             <div className="flex justify-end gap-2">
               <button onClick={() => setReturnOutcome(null)} className="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800">

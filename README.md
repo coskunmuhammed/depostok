@@ -84,6 +84,8 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 | `HUGIN_GATEWAY_URL`, `HUGIN_TIMEOUT_MS` | İsteğe bağlı: TSM Gateway adresi ve yanıt bekleme süresi |
 | `NILVERA_API_KEY`, `NILVERA_SERIES` | e-Arşiv faturası: Nilvera API anahtarı ve portalda tanımlı fatura serisi |
 | `NILVERA_API_URL` | İsteğe bağlı: deneme için `https://apitest.nilvera.com/earchive`; boşsa canlı adres |
+| `NILVERA_TIMEOUT_MS` | İsteğe bağlı: Nilvera yanıtını bekleme süresi, milisaniye (varsayılan 30000) |
+| `EINVOICE_PROVIDER` | İsteğe bağlı: e-Arşiv entegratörü; şimdilik yalnız `nilvera` (varsayılan) |
 | `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki kendi ters vekil sunucularınızın sayısı. Boşsa `X-Forwarded-For` yok sayılır ve giriş denemesi sınırı yalnızca hesaba göre işler |
 
 Kurulum betikleri, seed ve testler veritabanı şifresini kodda tutmaz; eksik bir değişken adıyla birlikte hata verir.
@@ -141,7 +143,7 @@ Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugi
 Bu kasada:
 
 - Satış, yazar kasa fişi basana kadar **Fiş Bekliyor** durumundadır ve uygulama ayrıca bilgi fişi basmaz.
-- Yalnız nakit ve tek kart ödemesi alınır; KDV oranları tam sayı olmalıdır.
+- Nakit ve tek kart ödemesi alınır; havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
 - Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
 - Yazar kasada iade fişi yoktur: iade için gider pusulası basılır, kart parası cihazdan geri gönderilir.
 - Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
@@ -150,7 +152,7 @@ Bu kasada:
 
 Yazar kasalı kasada ödeme ekranında **Fatura istiyor** seçilir. Önce fatura Nilvera'da kesilir, sonra tahsilat yazar kasadan geçirilir; entegratöre ulaşılamazsa satış bekler ve tahsilat yapılmaz. Havale ile satış yalnız faturalı yapılır ve yazar kasadan geçmez. Fişi kesilmeden vazgeçilen satışın faturası iptal edilir. Şirket kaydında vergi numarası bulunmalıdır.
 
-Başka bir entegratöre geçmek için `src/lib/einvoice/types.ts` içindeki `EInvoiceProvider` arayüzünü yazıp `EINVOICE_PROVIDER` ile seçin. Daha önce kesilen faturalar eski entegratörde kalır.
+Başka bir entegratöre geçmek için `src/lib/einvoice/types.ts` içindeki `EInvoiceProvider` arayüzünü uygulayın, yeni sağlayıcıyı `src/lib/einvoice/index.ts` içine ekleyin ve `EINVOICE_PROVIDER` ile seçin. Geçmeden önce **Fiş Bekliyor** durumundaki faturalı satışları sonuçlandırın: bekleyen faturaya yeni entegratörden bakılır. Daha önce kesilen faturalar eski entegratörde kalır.
 
 Ne yazar kasa ne de Nilvera bağlantısı henüz gerçek hesapla denendi; canlı satıştan önce Hugin'in test cihazı ve Nilvera'nın test ortamıyla deneyin.
 

@@ -93,6 +93,7 @@ describe('Till sales on a fiscal device', () => {
   beforeEach(() => {
     device.faults.clear();
     integrator.fault = null;
+    integrator.unnumbered = false;
   });
 
   afterAll(async () => {
@@ -390,6 +391,47 @@ describe('Till sales on a fiscal device', () => {
     expect(integrator.invoices.size).toBe(made + 1);
   });
 
+  it('collects nothing until the invoice has its number', async () => {
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    const asked = device.calls.length;
+    integrator.unnumbered = true;
+
+    expect(await sendSaleToDevice(auth, sale.id)).toMatchObject({ saleStatus: 'AWAITING_FISCAL', jobStatus: 'FAILED' });
+    expect(device.calls.length).toBe(asked);
+
+    integrator.unnumbered = false;
+    const state = await sendSaleToDevice(auth, sale.id);
+    const invoice = await invoiceOf(sale.id);
+    expect(state).toMatchObject({ saleStatus: 'COMPLETED', invoiceNo: integrator.invoices.get(invoice.id)!.number });
+    expect(device.receipts.at(-1)!.body.invoiceId).toBe(invoice.number);
+  });
+
+  it('reads the number of a lost invoiced collection from the device', async () => {
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    device.faults.set('PUT /v1/documents/', 'print-then-drop');
+    await sendSaleToDevice(auth, sale.id);
+
+    const state = await sendSaleToDevice(auth, sale.id);
+
+    expect(state).toMatchObject({ saleStatus: 'COMPLETED', receiptNo: device.receipts.at(-1)!.receiptNo });
+  });
+
+  it('names the invoice, not the information slip, on the gider pusulası of an invoiced sale', async () => {
+    const sale = (await sell(card(), { invoice: buyer }))!;
+    await sendSaleToDevice(auth, sale.id);
+    const row = await saleRow(sale.id);
+    const salesReturn = (await processSalesReturn(auth, {
+      saleId: sale.id,
+      reason: 'Beden uymadı',
+      items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+    }))!;
+
+    const voucher = await expenseVoucherHtml(auth, salesReturn.id);
+
+    expect(voucher).toContain(`e-Arşiv faturası: ${(await invoiceOf(sale.id)).number}`);
+    expect(voucher).not.toContain('yazar kasa fişi');
+  });
+
   it('cancels the invoice of a sale whose card was declined and taken back', async () => {
     const sale = (await sell(card(), { invoice: buyer }))!;
     device.faults.set('PUT /v1/documents/', 'decline');
@@ -463,6 +505,9 @@ describe('Till sales on a fiscal device', () => {
   });
 
   it('matches the day against the device Z report and flags a receipt the app does not have', async () => {
+    // The report counts an invoiced collection apart from the receipts.
+    await sendSaleToDevice(auth, (await sell(card(), { invoice: buyer }))!.id);
+
     const matched = await closeFiscalDay(auth, deviceId);
     expect(matched).toMatchObject({ zNo: 23, matched: true, differences: [] });
 

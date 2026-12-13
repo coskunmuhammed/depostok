@@ -168,7 +168,7 @@ export default function FiscalPage() {
                   <details>
                     <summary className="text-xs text-slate-400 cursor-pointer">Z çıktısını elle gir</summary>
                     <div className="flex flex-wrap items-end gap-2 pt-2">
-                      {[['zNo', 'Z no'], ['total', 'Satış toplamı'], ['cash', 'Nakit'], ['card', 'Kart']].map(([key, label]) => (
+                      {[['zNo', 'Z no'], ['total', 'Satış toplamı (e-Arşiv hariç)'], ['cash', 'Nakit'], ['card', 'Kart']].map(([key, label]) => (
                         <label key={key} className="text-xs text-slate-400 flex flex-col gap-1">
                           {label}
                           <input

@@ -12,6 +12,8 @@ export class FakeNilvera {
   calls: string[] = [];
   /** Applies to every request until cleared. */
   fault: Fault | null = null;
+  /** The invoice is accepted but not numbered yet, which the schema allows. */
+  unnumbered = false;
 
   private server = http.createServer((req, res) => this.handle(req, res));
   url = '';
@@ -46,13 +48,13 @@ export class FakeNilvera {
       const number = `${model.InvoiceInfo.InvoiceSerieOrNumber}2026${String(this.invoices.size + 1).padStart(9, '0')}`;
       this.invoices.set(id, { number, model, cancelled: false });
       if (this.fault === 'create-then-drop') return req.socket.destroy();
-      return send(200, { UUID: id, InvoiceNumber: number });
+      return send(200, { UUID: id, InvoiceNumber: this.unnumbered ? null : number });
     }
     const match = /^\/Invoices\/([^/]+)\/(Status|Details|Cancel|pdf)$/.exec(req.url!);
     const invoice = match && this.invoices.get(match[1]);
     if (!match || !invoice) return fail(404, 404, 'Bulunamadı');
     if (match[2] === 'Status') return send(200, { StatusCode: 'succeed', CancelStatus: invoice.cancelled });
-    if (match[2] === 'Details') return send(200, { InvoiceNumber: invoice.number });
+    if (match[2] === 'Details') return send(200, { InvoiceNumber: this.unnumbered ? null : invoice.number });
     if (match[2] === 'Cancel') {
       invoice.cancelled = true;
       return send(200, []);

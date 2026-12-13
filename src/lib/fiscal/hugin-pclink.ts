@@ -216,7 +216,8 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
     if ('failure' in outcome) throw new AppError(`Yazar kasadan X raporu okunamadı: ${outcome.failure}`, 502);
     const data = payload(outcome.reply.body);
     if (outcome.reply.status !== 200) throw new AppError(`Yazar kasadan X raporu okunamadı: ${errorText(outcome.reply)}`, 502);
-    const sale = (data.netSales ?? []).find?.((s: any) => s.documentId === documentId);
+    // A collection for an e-Arşiv invoice is listed apart from the receipts.
+    const sale = [...(data.netSales ?? []), ...(data.eArchive ?? [])].find((s: any) => s.documentId === documentId);
     const zNo = Number(String(data.reportHeader?.receiptNo ?? '').split('_')[0]);
     if (!sale || !zNo) return null;
     const pad = (n: number) => String(n).padStart(4, '0');
@@ -295,6 +296,8 @@ export class HuginPcLinkProvider implements FiscalDeviceProvider {
       zNo: Number(String(receiptNo).split('_')[0]),
       receiptCount: Number(data.netSales?.count ?? 0),
       total: parseAmount(data.netSales?.total),
+      invoiceCount: Number(data.eArchive?.count ?? 0),
+      invoiceTotal: parseAmount(data.eArchive?.total),
       cash: parseAmount(data.cash?.total),
       card: parseAmount(data.eftPos?.total),
     };

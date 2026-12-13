@@ -105,14 +105,15 @@ export class FakeHugin {
     }
     if (call === 'GET /v1/reports/X') {
       const today = this.receipts.filter((r) => Number(r.receiptNo.split('_')[0]) === this.zNo);
+      const listed = (invoiced: boolean) =>
+        today
+          .filter((r) => (r.body.saleType === 'E_ARCHIVE') === invoiced)
+          .map((r) => ({ receiptId: Number(r.receiptNo.split('_')[1]), documentId: r.documentId, total: r.total.toFixed(2) }));
       return send(200, {
         data: {
           reportHeader: { receiptNo: `${String(this.zNo).padStart(4, '0')}_9998` },
-          netSales: today.map((r) => ({
-            receiptId: Number(r.receiptNo.split('_')[1]),
-            documentId: r.documentId,
-            total: r.total.toFixed(2),
-          })),
+          netSales: listed(false),
+          eArchive: listed(true),
         },
       });
     }
@@ -175,10 +176,13 @@ export class FakeHugin {
       const today = this.receipts.filter((r) => Number(r.receiptNo.split('_')[0]) === this.zNo);
       // The register prints amounts the Turkish way.
       const tl = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const total = (pick: (r: Printed) => number) => tl(today.reduce((s, r) => s + pick(r), 0));
+      const total = (pick: (r: Printed) => number, of = today) => tl(of.reduce((s, r) => s + pick(r), 0));
+      const receipts = today.filter((r) => r.body.saleType !== 'E_ARCHIVE');
+      const invoiced = today.filter((r) => r.body.saleType === 'E_ARCHIVE');
       const report = {
         reportHeader: { receiptNo: `${String(this.zNo).padStart(4, '0')}_9999` },
-        netSales: { total: total((r) => r.total), count: today.length },
+        netSales: { total: total((r) => r.total, receipts), count: receipts.length },
+        eArchive: { total: total((r) => r.total, invoiced), count: invoiced.length },
         cash: { total: total((r) => r.cash) },
         eftPos: { total: total((r) => r.card) },
       };

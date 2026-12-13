@@ -50,6 +50,9 @@ export interface ZTotals {
   zNo: number;
   receiptCount: number;
   total: number;
+  /** Collections for e-Arşiv invoices, which the report counts apart from receipts; absent when typed from paper. */
+  invoiceCount?: number;
+  invoiceTotal?: number;
   cash: number;
   card: number;
 }

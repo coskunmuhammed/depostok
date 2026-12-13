@@ -166,7 +166,7 @@ async function issueInvoice(auth: AuthContext, sale: LoadedSale): Promise<string
   if (result.kind !== 'issued') {
     return result.kind === 'rejected'
       ? `Entegratör faturayı kabul etmedi: ${result.message}. Ödeme fişe geçmedi.`
-      : `Entegratöre ulaşılamadı (${result.message}). Ödeme fişe geçmedi; yeniden deneyin.`;
+      : `Entegratörden fatura alınamadı (${result.message}). Ödeme fişe geçmedi; yeniden deneyin.`;
   }
   const issued = { status: 'ISSUED' as const, number: result.number };
   await withTenantTransaction(auth.tenantId, async (tx) => {
@@ -821,7 +821,7 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
     return found;
   });
 
-  let z: ManualZ & { receiptCount?: number };
+  let z: ManualZ & { receiptCount?: number; invoiceCount?: number; invoiceTotal?: number };
   if (manual) {
     z = manual;
     if (![z.zNo, z.total, z.cash, z.card].every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0) || !Number.isInteger(z.zNo)) {
@@ -835,18 +835,33 @@ export async function closeFiscalDay(auth: AuthContext, deviceId: string, manual
     if (await tx.fiscalZReport.findFirst({ where: { deviceId, zNo: z.zNo } })) {
       throw new AppError(`${z.zNo} numaralı Z raporu zaten kayıtlı.`, 409);
     }
-    const sum = await tx.fiscalDocument.aggregate({
-      where: { deviceId, zNo: z.zNo },
-      _count: true,
-      _sum: { total: true, cashTotal: true, cardTotal: true },
-    });
+    const totals = (sale?: Prisma.SaleWhereInput) =>
+      tx.fiscalDocument.aggregate({
+        where: { deviceId, zNo: z.zNo, ...(sale ? { sale } : {}) },
+        _count: true,
+        _sum: { total: true, cashTotal: true, cardTotal: true },
+      });
+    const [all, receipts, invoiced] = [
+      await totals(),
+      await totals({ eInvoice: { is: null } }),
+      await totals({ eInvoice: { isNot: null } }),
+    ];
     const own = {
-      receiptCount: sum._count,
-      total: Number(sum._sum.total ?? 0),
-      cash: Number(sum._sum.cashTotal ?? 0),
-      card: Number(sum._sum.cardTotal ?? 0),
+      receiptCount: receipts._count,
+      total: Number(receipts._sum.total ?? 0),
+      invoiceCount: invoiced._count,
+      invoiceTotal: Number(invoiced._sum.total ?? 0),
+      cash: Number(all._sum.cashTotal ?? 0),
+      card: Number(all._sum.cardTotal ?? 0),
     };
-    const labels = { receiptCount: 'Fiş sayısı', total: 'Satış toplamı', cash: 'Nakit', card: 'Kart' } as const;
+    const labels = {
+      receiptCount: 'Fiş sayısı',
+      total: 'Satış toplamı',
+      invoiceCount: 'e-Arşiv belge sayısı',
+      invoiceTotal: 'e-Arşiv toplamı',
+      cash: 'Nakit',
+      card: 'Kart',
+    } as const;
     const differences = (Object.keys(labels) as Array<keyof typeof labels>)
       .filter((key) => z[key] !== undefined && differs(z[key]!, own[key]))
       .map((key) => ({ field: labels[key], device: z[key]!, own: own[key] }));

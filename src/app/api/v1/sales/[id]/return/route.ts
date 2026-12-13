@@ -18,11 +18,16 @@ export const POST = apiRoute(null, async (req, auth, { params }: { params: Promi
   });
 
   const fiscal = await prisma.fiscalDocument.findFirst({ where: { saleId: id }, select: { receiptNo: true } });
+  const invoice = await prisma.eInvoice.findFirst({ where: { saleId: id, status: 'ISSUED' }, select: { id: true, number: true } });
+  // What the gider pusulası refers to, and so what the cashier attaches to it.
+  const saleDocument = invoice
+    ? `${invoice.number ?? invoice.id} numaralı e-Arşiv faturasını`
+    : fiscal && `${fiscal.receiptNo} numaralı fişi`;
   // The goods are back whatever the device answers; a refund that fails stays listed until someone settles it.
   const cardRefund = fiscal ? await sendCardRefund(auth, salesReturn!.id).catch((error) => {
     console.error('Card refund error:', error);
     return { returnId: salesReturn!.id, status: 'UNKNOWN', message: 'Kart iadesini Yazar Kasa ekranından kontrol edin.' };
   }) : null;
 
-  return NextResponse.json({ success: true, data: salesReturn, fiscalReceiptNo: fiscal?.receiptNo ?? null, cardRefund });
+  return NextResponse.json({ success: true, data: salesReturn, saleDocument, cardRefund });
 });
