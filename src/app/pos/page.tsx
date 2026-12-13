@@ -5,6 +5,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import HardwareHidListener from '@/components/scanner/HardwareHidListener';
 import { ReceiptPreviewModal } from '@/components/pos/receipt-preview-modal';
 import { SessionClosureModal } from '@/components/pos/session-closure-modal';
+import { CashMovementModal } from '@/components/pos/cash-movement-modal';
+import { CustomerPickerModal, type PosCustomer } from '@/components/pos/customer-picker-modal';
+import { ManagerPinModal } from '@/components/pos/manager-pin-modal';
+import { api } from '@/lib/client/api';
+import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import {
   ShoppingCart,
@@ -100,14 +105,19 @@ export default function PosTerminalPage() {
   const [managerReasonInput, setManagerReasonInput] = useState<string>('');
 
   const [showCustomerModal, setShowCustomerModal] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
-  const [customerSearchQuery, setCustomerSearchQuery] = useState('');
-  const [customerSearchResults, setCustomerSearchResults] = useState<any[]>([]);
+  const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
 
   const [showCashMovementModal, setShowCashMovementModal] = useState(false);
-  const [cashMovementType, setCashMovementType] = useState<'CASH_IN' | 'CASH_OUT'>('CASH_IN');
-  const [cashMovementAmount, setCashMovementAmount] = useState('');
-  const [cashMovementReason, setCashMovementReason] = useState('');
+  // Set while a sale waits for a manager's PIN; holds the discount percentage being approved.
+  const [approvalPercent, setApprovalPercent] = useState<number | null>(null);
+
+  // Gift card and points tendered against the sale in the payment window.
+  const [giftCode, setGiftCode] = useState('');
+  const [giftCard, setGiftCard] = useState<{ code: string; balance: number } | null>(null);
+  const [giftAmountInput, setGiftAmountInput] = useState('');
+  const [pointsInput, setPointsInput] = useState('');
+  const [tenderError, setTenderError] = useState('');
 
   const [isOffline, setIsOffline] = useState(false);
 
@@ -202,6 +212,8 @@ export default function PosTerminalPage() {
 
   const handleRegisterChange = (regId: string) => {
     setSelectedRegisterId(regId);
+    // Until the new till's session arrives, the previous till's must not take a sale or a cash movement.
+    setActiveSession(null);
     fetchActiveSession(regId);
     fetchHeldSales(regId);
   };
@@ -220,10 +232,23 @@ export default function PosTerminalPage() {
 
   // Keep Barcode input focused
   useEffect(() => {
-    if (!showPaymentModal && !showSearchModal && !showHeldSalesModal && !showSessionModal && !showReturnModal) {
+    if (!showPaymentModal && !showSearchModal && !showHeldSalesModal && !showSessionModal && !showReturnModal && !showCustomerModal && !showCashMovementModal) {
       barcodeInputRef.current?.focus();
     }
-  }, [showPaymentModal, showSearchModal, showHeldSalesModal, showSessionModal, showReturnModal]);
+  }, [showPaymentModal, showSearchModal, showHeldSalesModal, showSessionModal, showReturnModal, showCustomerModal, showCashMovementModal]);
+
+  useEffect(() => {
+    setLoyaltyPoints(null);
+    setPointsInput('');
+    if (!selectedCustomer) return;
+    let stale = false;
+    api<{ pointsBalance: string }>(`/api/v1/loyalty?customerId=${selectedCustomer.id}`)
+      .then((account) => !stale && setLoyaltyPoints(Number(account.pointsBalance)))
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [selectedCustomer]);
 
   // Handle Scan / Barcode Lookup
   const processBarcodeScan = useCallback(
@@ -353,6 +378,40 @@ export default function PosTerminalPage() {
 
   const grandTotal = Math.max(0, subtotal - totalDiscount);
 
+  // Tenders that come off a stored balance are taken first; the chosen method pays the rest.
+  const toMoney = (value: number) => Math.round(value * 100) / 100;
+  const giftTender = giftCard ? toMoney(Math.min(parseCurrencyInput(giftAmountInput), giftCard.balance, grandTotal)) : 0;
+  const pointsUsed = selectedCustomer ? toMoney(Math.min(parseCurrencyInput(pointsInput), loyaltyPoints ?? 0)) : 0;
+  const pointsTender = toMoney(Math.min(pointsUsed * DEFAULT_LOYALTY_POLICY.redeemRate, grandTotal - giftTender));
+  const amountDue = toMoney(grandTotal - giftTender - pointsTender);
+
+  const resetTenders = () => {
+    setGiftCode('');
+    setGiftCard(null);
+    setGiftAmountInput('');
+    setPointsInput('');
+    setTenderError('');
+    setCashReceived('');
+    setCardAmount('');
+  };
+
+  const lookupGiftCard = async () => {
+    setTenderError('');
+    setGiftCard(null);
+    const code = giftCode.trim().toUpperCase();
+    if (!code) return;
+    try {
+      const card = await api<any>(`/api/v1/gift-cards?code=${encodeURIComponent(code)}`);
+      if (!card) throw new Error('Hediye kartı bulunamadı.');
+      if (card.status !== 'ACTIVE') throw new Error('Hediye kartı kullanılabilir durumda değil.');
+      const balance = Number(card.currentBalance);
+      setGiftCard({ code, balance });
+      setGiftAmountInput(String(toMoney(Math.min(balance, grandTotal - pointsTender))));
+    } catch (err: any) {
+      setTenderError(err.message);
+    }
+  };
+
   // Cart Item Modifications
   const updateQuantity = (index: number, delta: number) => {
     setCart((prev) => {
@@ -383,6 +442,7 @@ export default function PosTerminalPage() {
     setCart([]);
     setCartDiscount(0);
     setSelectedItemIndex(null);
+    resetTenders();
   };
 
   // Keyboard Shortcuts (F2, F4, F6, F8, F9, F10, F12, Esc)
@@ -437,7 +497,10 @@ export default function PosTerminalPage() {
           showToast('Satış yapabilmek için önce kasayı açmalısınız', 'error');
         }
       } else if (e.key === 'Escape') {
-        if (showPaymentModal) setShowPaymentModal(false);
+        if (approvalPercent !== null) setApprovalPercent(null);
+        else if (showCustomerModal) setShowCustomerModal(false);
+        else if (showCashMovementModal) setShowCashMovementModal(false);
+        else if (showPaymentModal) setShowPaymentModal(false);
         else if (showSearchModal) setShowSearchModal(false);
         else if (showHeldSalesModal) setShowHeldSalesModal(false);
         else if (showSessionModal) setShowSessionModal(false);
@@ -452,7 +515,7 @@ export default function PosTerminalPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cart, selectedItemIndex, activeSession, showPaymentModal, showSearchModal, showHeldSalesModal, selectedRegisterId]);
+  }, [cart, selectedItemIndex, activeSession, showPaymentModal, showSearchModal, showHeldSalesModal, selectedRegisterId, showCustomerModal, showCashMovementModal, approvalPercent]);
 
   // Hold Sale
   const handleHoldSale = async () => {
@@ -571,7 +634,7 @@ export default function PosTerminalPage() {
   };
 
   // Complete Sale Execution
-  const handleFinalizeSale = async () => {
+  const handleFinalizeSale = async (managerApprovalId?: string) => {
     if (isOffline) {
       showToast('Çevrimdışı durumda satış tamamlanamaz! Lütfen internet bağlantısını kontrol ediniz.', 'error');
       return;
@@ -581,20 +644,21 @@ export default function PosTerminalPage() {
     setIsCompletingSale(true);
 
     try {
-      let payments: any[] = [];
-      if (paymentType === 'CASH') {
-        payments = [{ paymentType: 'CASH', amount: grandTotal }];
-      } else if (paymentType === 'CREDIT_CARD' || paymentType === 'DEBIT_CARD') {
-        payments = [{ paymentType: 'CREDIT_CARD', amount: grandTotal }];
-      } else if (paymentType === 'BANK_TRANSFER') {
-        payments = [{ paymentType: 'BANK_TRANSFER', amount: grandTotal }];
-      } else if (paymentType === 'MIXED') {
-        const cashVal = Number(cashReceived || 0);
-        const cardVal = Number(cardAmount || 0);
-        payments = [
-          { paymentType: 'CASH', amount: cashVal },
-          { paymentType: 'CREDIT_CARD', amount: cardVal },
-        ];
+      const payments: any[] = [];
+      if (giftCard && giftTender > 0) {
+        payments.push({ paymentType: 'GIFT_CARD', amount: giftTender, referenceNo: giftCard.code });
+      }
+      if (pointsTender > 0) payments.push({ paymentType: 'LOYALTY_POINTS', amount: pointsTender });
+
+      if (amountDue > 0) {
+        if (paymentType === 'MIXED') {
+          const cashVal = parseCurrencyInput(cashReceived);
+          const cardVal = parseCurrencyInput(cardAmount);
+          if (cashVal > 0) payments.push({ paymentType: 'CASH', amount: cashVal });
+          if (cardVal > 0) payments.push({ paymentType: 'CREDIT_CARD', amount: cardVal });
+        } else {
+          payments.push({ paymentType: paymentType === 'DEBIT_CARD' ? 'CREDIT_CARD' : paymentType, amount: amountDue });
+        }
       }
 
       const idempotencyKey = `POS_SALE_${selectedRegisterId}_${Date.now()}`;
@@ -618,6 +682,7 @@ export default function PosTerminalPage() {
           cartDiscount,
           customerId: selectedCustomer?.id || undefined,
           idempotencyKey,
+          managerApprovalId,
         }),
       });
 
@@ -629,6 +694,8 @@ export default function PosTerminalPage() {
         clearCart();
         setSelectedCustomer(null);
         showToast('Satış Başarıyla Tamamlandı!', 'success');
+      } else if (data.code === 'MANAGER_APPROVAL_REQUIRED') {
+        setApprovalPercent((totalDiscount / subtotal) * 100);
       } else {
         showToast(data.error || 'Satış tamamlanamadı', 'error');
       }
@@ -794,9 +861,22 @@ export default function PosTerminalPage() {
             Bekleyen Satışlar ({heldSales.length})
           </button>
 
+          {activeSession && (
+            <button
+              onClick={() => setShowCashMovementModal(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              <Banknote className="w-4 h-4" />
+              Kasa Giriş / Çıkış
+            </button>
+          )}
+
           {/* Register Session Open/Close Button */}
           <button
-            onClick={() => setShowSessionModal(true)}
+            onClick={() => {
+              if (activeSession) fetchActiveSession(selectedRegisterId);
+              setShowSessionModal(true);
+            }}
             className={`px-4 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md ${
               activeSession
                 ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
@@ -851,6 +931,26 @@ export default function PosTerminalPage() {
               <Search className="w-4 h-4" />
               Ürün Ara (F2)
             </button>
+
+            {selectedCustomer ? (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/40 text-xs max-w-[240px]">
+                <button onClick={() => setShowCustomerModal(true)} className="text-left min-w-0">
+                  <div className="font-bold text-white truncate">{selectedCustomer.firstName} {selectedCustomer.lastName}</div>
+                  <div className="text-indigo-300">{loyaltyPoints === null ? 'Müşteri' : `${loyaltyPoints} puan`}</div>
+                </button>
+                <button onClick={() => setSelectedCustomer(null)} aria-label="Müşteriyi kaldır" className="text-slate-400 hover:text-white">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowCustomerModal(true)}
+                className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <User className="w-4 h-4" />
+                Müşteri Seç (F7)
+              </button>
+            )}
           </div>
 
           {/* Cart Table Container */}
@@ -926,11 +1026,17 @@ export default function PosTerminalPage() {
 
                     {/* Discount */}
                     <div className="w-24 text-right">
-                      {item.discountAmount > 0 ? (
-                        <span className="text-amber-400 font-bold">-{item.discountAmount.toFixed(2)} ₺</span>
-                      ) : (
-                        <span className="text-slate-600">-</span>
-                      )}
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        aria-label={`Satır indirimi ${item.productName}`}
+                        value={item.discountAmount || ''}
+                        placeholder="-"
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => updateLineDiscount(idx, Number(e.target.value))}
+                        className="w-20 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-right font-bold text-amber-400 placeholder-slate-600 focus:border-amber-500 focus:outline-none"
+                      />
                     </div>
 
                     {/* Line Total */}
@@ -1090,6 +1196,7 @@ export default function PosTerminalPage() {
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F2</kbd> Ürün Ara</span>
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F4</kbd> Miktar</span>
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F6</kbd> İndirim</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F7</kbd> Müşteri</span>
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F8</kbd> Beklet</span>
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F9</kbd> Bekleyenler</span>
           <span><kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-white font-mono">F12</kbd> Ödeme</span>
@@ -1097,6 +1204,9 @@ export default function PosTerminalPage() {
         </div>
 
         <div className="flex items-center gap-4">
+          <Link href="/pos/z-report" className="text-sky-400 hover:text-sky-300 font-bold">
+            Gün Sonu Raporu
+          </Link>
           <button
             onClick={() => setShowReturnModal(true)}
             className="flex items-center gap-1.5 text-sky-400 hover:text-sky-300 font-bold cursor-pointer"
@@ -1110,7 +1220,7 @@ export default function PosTerminalPage() {
       {/* MODAL 1: PAYMENT MODAL */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-6 shadow-2xl space-y-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-6 shadow-2xl space-y-4 max-h-[95vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
@@ -1132,8 +1242,73 @@ export default function PosTerminalPage() {
               <span className="text-3xl font-black text-emerald-400">{grandTotal.toFixed(2)} ₺</span>
             </div>
 
+            {/* Gift card and loyalty points */}
+            <div className="bg-slate-950 rounded-2xl p-4 border border-slate-800 space-y-3 text-xs">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  aria-label="Hediye kartı kodu"
+                  value={giftCode}
+                  onChange={(e) => {
+                    setGiftCode(e.target.value);
+                    setGiftCard(null);
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && lookupGiftCard()}
+                  placeholder="Hediye kartı kodu (GC-...)"
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-bold font-mono uppercase placeholder:normal-case placeholder:font-sans focus:border-sky-500 focus:outline-none"
+                />
+                <button onClick={lookupGiftCard} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold">
+                  Kartı Sorgula
+                </button>
+              </div>
+              {giftCard && (
+                <label className="flex items-center justify-between gap-3 text-slate-300 font-bold">
+                  <span>Karttan çekilecek (bakiye {formatCurrency(giftCard.balance)})</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={giftAmountInput}
+                    onChange={(e) => setGiftAmountInput(e.target.value)}
+                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                  />
+                </label>
+              )}
+              {tenderError && <p role="alert" className="font-bold text-rose-400">{tenderError}</p>}
+              {selectedCustomer && loyaltyPoints !== null && loyaltyPoints > 0 && (
+                <label className="flex items-center justify-between gap-3 text-slate-300 font-bold">
+                  <span>Kullanılacak puan (bakiye {loyaltyPoints}, 1 puan = {DEFAULT_LOYALTY_POLICY.redeemRate} ₺)</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={pointsInput}
+                    onChange={(e) => setPointsInput(e.target.value)}
+                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                  />
+                </label>
+              )}
+              {giftTender + pointsTender > 0 && (
+                <div className="flex justify-between border-t border-slate-800 pt-2 font-extrabold text-sm text-amber-300">
+                  <span>Kalan ödeme</span>
+                  <span>{amountDue.toFixed(2)} ₺</span>
+                </div>
+              )}
+            </div>
+
             {/* Cash Received & Change Calculation */}
-            {paymentType === 'CASH' && (
+            {paymentType === 'MIXED' && amountDue > 0 && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs font-bold text-slate-400 uppercase">
+                  Nakit kısmı
+                  <input type="text" inputMode="decimal" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                </label>
+                <label className="text-xs font-bold text-slate-400 uppercase">
+                  Kart kısmı
+                  <input type="text" inputMode="decimal" value={cardAmount} onChange={(e) => setCardAmount(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                </label>
+              </div>
+            )}
+
+            {paymentType === 'CASH' && amountDue > 0 && (
               <div className="space-y-4">
                 <div>
                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Alınan Nakit Tutar</label>
@@ -1141,7 +1316,7 @@ export default function PosTerminalPage() {
                     type="number"
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
-                    placeholder={grandTotal.toFixed(2)}
+                    placeholder={amountDue.toFixed(2)}
                     className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-2xl font-black text-white focus:border-emerald-500 focus:outline-none"
                     autoFocus
                   />
@@ -1150,10 +1325,10 @@ export default function PosTerminalPage() {
                 {/* Quick Presets */}
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={() => setCashReceived(grandTotal.toString())}
+                    onClick={() => setCashReceived(amountDue.toString())}
                     className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-400 border border-slate-700"
                   >
-                    Tam Tutar ({grandTotal.toFixed(2)} ₺)
+                    Tam Tutar ({amountDue.toFixed(2)} ₺)
                   </button>
                   {[50, 100, 200, 500, 1000, 2000].map((preset) => (
                     <button
@@ -1167,16 +1342,16 @@ export default function PosTerminalPage() {
                 </div>
 
                 {/* Change Calculation */}
-                {Number(cashReceived) >= grandTotal && (
+                {Number(cashReceived) >= amountDue && (
                   <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex justify-between items-center text-emerald-400 font-bold text-lg">
                     <span>Para Üstü:</span>
-                    <span>{(Number(cashReceived) - grandTotal).toFixed(2)} ₺</span>
+                    <span>{(Number(cashReceived) - amountDue).toFixed(2)} ₺</span>
                   </div>
                 )}
               </div>
             )}
 
-            {paymentType === 'CREDIT_CARD' && (
+            {paymentType === 'CREDIT_CARD' && amountDue > 0 && (
               <div className="bg-sky-500/10 border border-sky-500/30 rounded-2xl p-4 text-sky-300 text-xs font-semibold leading-relaxed">
                 <CreditCard className="w-6 h-6 mb-2 text-sky-400" />
                 Ödeme banka POS cihazından tahsil edildikten sonra &quot;Onayla ve Satışı Tamamla&quot; butonuna basınız. Sistem otomatik stok düşümü yapacaktır.
@@ -1193,7 +1368,7 @@ export default function PosTerminalPage() {
 
               <button
                 disabled={isCompletingSale}
-                onClick={handleFinalizeSale}
+                onClick={() => handleFinalizeSale()}
                 className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/30 flex items-center gap-2"
               >
                 {isCompletingSale && <RefreshCw className="w-4 h-4 animate-spin" />}
@@ -1379,7 +1554,7 @@ export default function PosTerminalPage() {
               </div>
             ) : (
               (() => {
-                const liveExpectedCash = Number(activeSession.expectedCash || activeSession.openingCash || 0);
+                const liveExpectedCash = Number(activeSession.expectedCash ?? activeSession.openingCash ?? 0);
                 const liveCountedCash = parseCurrencyInput(closingCashInput);
                 const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
                 const absLiveDiff = Math.abs(liveDiff);
@@ -1587,6 +1762,35 @@ export default function PosTerminalPage() {
             )}
           </div>
         </div>
+      )}
+
+      {showCustomerModal && (
+        <CustomerPickerModal
+          onClose={() => setShowCustomerModal(false)}
+          onSelect={(customer) => {
+            setSelectedCustomer(customer);
+            setShowCustomerModal(false);
+          }}
+        />
+      )}
+
+      {showCashMovementModal && activeSession && (
+        <CashMovementModal
+          sessionId={activeSession.id}
+          onClose={() => setShowCashMovementModal(false)}
+          onSaved={(message) => showToast(message, 'success')}
+        />
+      )}
+
+      {approvalPercent !== null && (
+        <ManagerPinModal
+          discountPercent={approvalPercent}
+          onClose={() => setApprovalPercent(null)}
+          onApproved={(approvalId) => {
+            setApprovalPercent(null);
+            handleFinalizeSale(approvalId);
+          }}
+        />
       )}
 
       {/* MODAL 5: RECEIPT PREVIEW / PRINT MODAL */}

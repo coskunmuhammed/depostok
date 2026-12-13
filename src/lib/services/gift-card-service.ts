@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import crypto from 'crypto';
@@ -31,7 +32,7 @@ export async function issueGiftCard(
     notes?: string;
   }
 ) {
-  if (input.amount <= 0) {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new AppError('Hediye çeki tutarı 0’dan büyük olmalıdır.');
   }
 
@@ -68,6 +69,70 @@ export async function issueGiftCard(
   });
 }
 
+/** A card code as shown where only its identity is needed: the full code spends the balance. */
+export function maskGiftCardCode(code: string): string {
+  return `****-${code.slice(-4)}`;
+}
+
+/**
+ * Takes money off a card inside the caller's transaction. The balance check and the decrement are
+ * one statement, so two tills cannot spend the same balance.
+ */
+export async function redeemGiftCardInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  code: string,
+  amountToRedeem: number,
+  saleId?: string
+) {
+  if (!(amountToRedeem > 0)) {
+    throw new AppError('Harcanacak bakiye 0’dan büyük olmalıdır.');
+  }
+
+  const giftCard = await tx.giftCard.findFirst({ where: { code, tenantId } });
+
+  if (!giftCard) {
+    throw new AppError(`Geçersiz veya bulunamayan Hediye Çeki kodu: "${code}"`);
+  }
+
+  if (giftCard.status !== 'ACTIVE') {
+    throw new AppError(`Hediye Çeki aktif durumda değil (${labelFor(GIFT_CARD_STATUS_LABELS, giftCard.status)}).`);
+  }
+
+  if (giftCard.expiresAt && giftCard.expiresAt < new Date()) {
+    throw new AppError('Hediye Çekinin son kullanım tarihi dolmuştur.');
+  }
+
+  const spent = await tx.giftCard.updateMany({
+    where: { id: giftCard.id, status: 'ACTIVE', currentBalance: { gte: amountToRedeem } },
+    data: { currentBalance: { decrement: amountToRedeem } },
+  });
+  if (spent.count !== 1) {
+    throw new AppError(`Hediye Çekinde yetersiz bakiye. Mevcut bakiye: ${Number(giftCard.currentBalance).toFixed(2)} ₺`);
+  }
+
+  await tx.giftCard.updateMany({
+    where: { id: giftCard.id, currentBalance: 0 },
+    data: { status: 'FULLY_REDEEMED' },
+  });
+
+  const transaction = await tx.giftCardTransaction.create({
+    data: {
+      tenantId,
+      giftCardId: giftCard.id,
+      type: 'REDEEM',
+      amount: -amountToRedeem,
+      referenceType: saleId ? 'Sale' : 'Manual',
+      referenceId: saleId || null,
+      notes: 'Kasa ödemesinde Hediye Çeki kullanımı',
+    },
+  });
+
+  const updatedGiftCard = await tx.giftCard.findUniqueOrThrow({ where: { id: giftCard.id } });
+
+  return { updatedGiftCard, transaction };
+}
+
 /**
  * Redeem Gift Card at POS Counter
  */
@@ -77,61 +142,7 @@ export async function redeemGiftCard(
   amountToRedeem: number,
   saleId?: string
 ) {
-  if (amountToRedeem <= 0) {
-    throw new AppError('Harcanacak bakiye 0’dan büyük olmalıdır.');
-  }
-
-  return await prisma.$transaction(async (tx) => {
-    const giftCard = await tx.giftCard.findUnique({
-      where: { code },
-    });
-
-    if (!giftCard || giftCard.tenantId !== auth.tenantId) {
-      throw new AppError(`Geçersiz veya bulunamayan Hediye Çeki kodu: "${code}"`);
-    }
-
-    if (giftCard.status !== 'ACTIVE') {
-      throw new AppError(`Hediye Çeki aktif durumda değil (${labelFor(GIFT_CARD_STATUS_LABELS, giftCard.status)}).`);
-    }
-
-    if (giftCard.expiresAt && giftCard.expiresAt < new Date()) {
-      await tx.giftCard.update({
-        where: { id: giftCard.id },
-        data: { status: 'EXPIRED' },
-      });
-      throw new AppError('Hediye Çekinin son kullanım tarihi dolmuştur.');
-    }
-
-    const available = Number(giftCard.currentBalance);
-    if (available < amountToRedeem) {
-      throw new AppError(`Hediye Çekinde yetersiz bakiye. Mevcut bakiye: ${available.toFixed(2)} ₺`);
-    }
-
-    const newBalance = available - amountToRedeem;
-    const newStatus = newBalance === 0 ? 'FULLY_REDEEMED' : 'ACTIVE';
-
-    const transaction = await tx.giftCardTransaction.create({
-      data: {
-        tenantId: auth.tenantId,
-        giftCardId: giftCard.id,
-        type: 'REDEEM',
-        amount: -amountToRedeem,
-        referenceType: saleId ? 'Sale' : 'Manual',
-        referenceId: saleId || null,
-        notes: 'Kasa ödemesinde Hediye Çeki kullanımı',
-      },
-    });
-
-    const updatedGiftCard = await tx.giftCard.update({
-      where: { id: giftCard.id },
-      data: {
-        currentBalance: newBalance,
-        status: newStatus,
-      },
-    });
-
-    return { updatedGiftCard, transaction };
-  });
+  return prisma.$transaction((tx) => redeemGiftCardInTx(tx, auth.tenantId, code, amountToRedeem, saleId));
 }
 
 /**

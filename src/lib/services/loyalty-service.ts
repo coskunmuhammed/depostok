@@ -1,16 +1,8 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { DEFAULT_LOYALTY_POLICY, type LoyaltyPolicyConfig } from '@/lib/loyalty-policy';
 import { AuthContext } from '@/lib/auth-context';
 import { AppError } from '@/lib/errors/app-error';
-
-export interface LoyaltyPolicyConfig {
-  earnRate: number; // e.g. 0.01 = 1 point per 100 TRY
-  redeemRate: number; // e.g. 1.00 = 1 point = 1 TRY discount
-}
-
-export const DEFAULT_LOYALTY_POLICY: LoyaltyPolicyConfig = {
-  earnRate: 0.01,
-  redeemRate: 1.00,
-};
 
 /**
  * Get or Create Customer Loyalty Account
@@ -79,66 +71,108 @@ export async function updateLoyaltyTier(tenantId: string, customerId: string) {
 }
 
 /**
- * Earn Loyalty Points from a Completed Sale (Atomic Transaction & Ledger Record)
+ * Earns the points of a completed sale, once. Points paid with earn nothing.
+ * Runs inside the caller's transaction, so a sale and its points commit together.
  */
-export async function earnLoyaltyPointsForSale(
+export async function earnPointsInTx(
+  tx: Prisma.TransactionClient,
   tenantId: string,
   saleId: string,
   policy: LoyaltyPolicyConfig = DEFAULT_LOYALTY_POLICY
 ) {
-  const sale = await prisma.sale.findUnique({
-    where: { id: saleId },
-  });
+  const sale = await tx.sale.findFirst({ where: { id: saleId, tenantId }, include: { payments: true } });
 
   if (!sale || !sale.customerId || sale.status !== 'COMPLETED') {
     return null;
   }
 
-  const netSpend = Number(sale.finalAmount);
+  const paidInPoints = sale.payments
+    .filter((p) => p.paymentType === 'LOYALTY_POINTS')
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+  const netSpend = Number(sale.finalAmount) - paidInPoints;
   const earnedPoints = Math.floor(netSpend * policy.earnRate * 100) / 100;
 
   if (earnedPoints <= 0) return null;
 
-  return await prisma.$transaction(async (tx) => {
-    let account = await tx.loyaltyAccount.findUnique({
-      where: { customerId: sale.customerId! },
-    });
-
-    if (!account) {
-      account = await tx.loyaltyAccount.create({
-        data: {
-          tenantId,
-          customerId: sale.customerId!,
-          pointsBalance: 0,
-          lifetimeEarned: 0,
-          lifetimeSpent: 0,
-          tier: 'STANDARD',
-        },
-      });
-    }
-
-    const transaction = await tx.loyaltyTransaction.create({
-      data: {
-        tenantId,
-        loyaltyAccountId: account.id,
-        type: 'EARN',
-        points: earnedPoints,
-        referenceType: 'Sale',
-        referenceId: sale.id,
-        notes: `Satış işlemi kazanılan puan (${sale.saleNumber})`,
-      },
-    });
-
-    const updatedAccount = await tx.loyaltyAccount.update({
-      where: { id: account.id },
-      data: {
-        pointsBalance: { increment: earnedPoints },
-        lifetimeEarned: { increment: earnedPoints },
-      },
-    });
-
-    return { transaction, updatedAccount };
+  const account = await tx.loyaltyAccount.upsert({
+    where: { customerId: sale.customerId },
+    update: {},
+    create: { tenantId, customerId: sale.customerId },
   });
+
+  const already = await tx.loyaltyTransaction.findFirst({
+    where: { tenantId, type: 'EARN', referenceType: 'Sale', referenceId: sale.id },
+  });
+  if (already) return null;
+
+  const transaction = await tx.loyaltyTransaction.create({
+    data: {
+      tenantId,
+      loyaltyAccountId: account.id,
+      type: 'EARN',
+      points: earnedPoints,
+      referenceType: 'Sale',
+      referenceId: sale.id,
+      notes: `Satış işlemi kazanılan puan (${sale.saleNumber})`,
+    },
+  });
+
+  const updatedAccount = await tx.loyaltyAccount.update({
+    where: { id: account.id },
+    data: {
+      pointsBalance: { increment: earnedPoints },
+      lifetimeEarned: { increment: earnedPoints },
+    },
+  });
+
+  return { transaction, updatedAccount };
+}
+
+export async function earnLoyaltyPointsForSale(
+  tenantId: string,
+  saleId: string,
+  policy: LoyaltyPolicyConfig = DEFAULT_LOYALTY_POLICY
+) {
+  return prisma.$transaction((tx) => earnPointsInTx(tx, tenantId, saleId, policy));
+}
+
+/** Takes points off a customer's balance; the balance check and the decrement are one statement. */
+export async function redeemPointsInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  pointsToRedeem: number,
+  saleId?: string
+) {
+  if (!(pointsToRedeem > 0)) {
+    throw new AppError('Kullanılacak puan 0 veya daha küçük olamaz.');
+  }
+
+  const spent = await tx.loyaltyAccount.updateMany({
+    where: { customerId, tenantId, pointsBalance: { gte: pointsToRedeem } },
+    data: {
+      pointsBalance: { decrement: pointsToRedeem },
+      lifetimeSpent: { increment: pointsToRedeem },
+    },
+  });
+  const account = await tx.loyaltyAccount.findFirst({ where: { customerId, tenantId } });
+  if (spent.count !== 1 || !account) {
+    throw new AppError(`Yetersiz puan bakiyesi. Mevcut: ${account ? Number(account.pointsBalance) : 0}`);
+  }
+
+  const transaction = await tx.loyaltyTransaction.create({
+    data: {
+      tenantId,
+      loyaltyAccountId: account.id,
+      type: 'REDEEM',
+      points: -pointsToRedeem,
+      referenceType: saleId ? 'Sale' : 'Manual',
+      referenceId: saleId || null,
+      notes: 'Kasa alışverişinde puan kullanımı',
+    },
+  });
+
+  return { transaction, updatedAccount: account };
 }
 
 /**
@@ -150,88 +184,54 @@ export async function redeemLoyaltyPoints(
   pointsToRedeem: number,
   saleId?: string
 ) {
-  if (pointsToRedeem <= 0) {
-    throw new AppError('Kullanılacak puan 0 veya daha küçük olamaz.');
-  }
-
-  return await prisma.$transaction(async (tx) => {
-    const account = await tx.loyaltyAccount.findUnique({
-      where: { customerId },
-    });
-
-    if (!account || Number(account.pointsBalance) < pointsToRedeem) {
-      throw new AppError(`Yetersiz puan bakiyesi. Mevcut: ${account ? Number(account.pointsBalance) : 0}`);
-    }
-
-    const transaction = await tx.loyaltyTransaction.create({
-      data: {
-        tenantId: auth.tenantId,
-        loyaltyAccountId: account.id,
-        type: 'REDEEM',
-        points: -pointsToRedeem,
-        referenceType: saleId ? 'Sale' : 'Manual',
-        referenceId: saleId || null,
-        notes: 'Kasa alışverişinde puan kullanımı',
-      },
-    });
-
-    const updatedAccount = await tx.loyaltyAccount.update({
-      where: { id: account.id },
-      data: {
-        pointsBalance: { decrement: pointsToRedeem },
-        lifetimeSpent: { increment: pointsToRedeem },
-      },
-    });
-
-    return { transaction, updatedAccount };
-  });
+  return prisma.$transaction((tx) => redeemPointsInTx(tx, auth.tenantId, customerId, pointsToRedeem, saleId));
 }
 
-/**
- * Reverse Loyalty Points on Sales Return
- */
-export async function reverseLoyaltyPointsOnReturn(
+/** On a return, takes back the returned share of the points that sale earned. */
+export async function reversePointsInTx(
+  tx: Prisma.TransactionClient,
   tenantId: string,
   salesReturnId: string,
-  returnedAmount: number,
-  policy: LoyaltyPolicyConfig = DEFAULT_LOYALTY_POLICY
+  returnedAmount: number
 ) {
-  const salesReturn = await prisma.salesReturn.findUnique({
-    where: { id: salesReturnId },
+  const salesReturn = await tx.salesReturn.findFirst({
+    where: { id: salesReturnId, tenantId },
     include: { sale: true },
   });
 
   if (!salesReturn || !salesReturn.sale.customerId) return null;
 
-  const pointsToReverse = Math.floor(returnedAmount * policy.earnRate * 100) / 100;
+  const earned = await tx.loyaltyTransaction.findFirst({
+    where: { tenantId, type: 'EARN', referenceType: 'Sale', referenceId: salesReturn.saleId },
+  });
+  const total = Number(salesReturn.sale.finalAmount);
+  if (!earned || total <= 0) return null;
+
+  const share = Math.min(1, returnedAmount / total);
+  // The small addition keeps a whole share such as 0.29 * 100 from flooring one hundredth short.
+  const pointsToReverse = Math.floor(Number(earned.points) * share * 100 + 1e-6) / 100;
   if (pointsToReverse <= 0) return null;
 
-  return await prisma.$transaction(async (tx) => {
-    const account = await tx.loyaltyAccount.findUnique({
-      where: { customerId: salesReturn.sale.customerId! },
-    });
-
-    if (!account) return null;
-
-    const transaction = await tx.loyaltyTransaction.create({
-      data: {
-        tenantId,
-        loyaltyAccountId: account.id,
-        type: 'RETURN_REVERSAL',
-        points: -pointsToReverse,
-        referenceType: 'SalesReturn',
-        referenceId: salesReturnId,
-        notes: `İade işlemi puan geri alma (${salesReturn.returnNumber})`,
-      },
-    });
-
-    const updatedAccount = await tx.loyaltyAccount.update({
-      where: { id: account.id },
-      data: {
-        pointsBalance: { decrement: pointsToReverse },
-      },
-    });
-
-    return { transaction, updatedAccount };
+  const transaction = await tx.loyaltyTransaction.create({
+    data: {
+      tenantId,
+      loyaltyAccountId: earned.loyaltyAccountId,
+      type: 'RETURN_REVERSAL',
+      points: -pointsToReverse,
+      referenceType: 'SalesReturn',
+      referenceId: salesReturnId,
+      notes: `İade işlemi puan geri alma (${salesReturn.returnNumber})`,
+    },
   });
+
+  const updatedAccount = await tx.loyaltyAccount.update({
+    where: { id: earned.loyaltyAccountId },
+    data: { pointsBalance: { decrement: pointsToReverse } },
+  });
+
+  return { transaction, updatedAccount };
+}
+
+export async function reverseLoyaltyPointsOnReturn(tenantId: string, salesReturnId: string, returnedAmount: number) {
+  return prisma.$transaction((tx) => reversePointsInTx(tx, tenantId, salesReturnId, returnedAmount));
 }

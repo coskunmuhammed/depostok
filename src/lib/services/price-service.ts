@@ -166,6 +166,13 @@ export async function createPriceList(auth: AuthContext, data: {
     throw new AppError('Fiyat listesi oluşturma yetkiniz bulunmamaktadır (PRICE_LIST_MANAGE).', 403);
   }
 
+  if (!data.name?.trim() || !data.code?.trim()) {
+    throw new AppError('Fiyat listesi adı ve kodu zorunludur.');
+  }
+  if (data.items?.some((i) => !Number.isFinite(i.price) || i.price < 0)) {
+    throw new AppError('Liste fiyatları 0 veya daha büyük olmalıdır.');
+  }
+
   return await prisma.priceList.create({
     data: {
       tenantId: auth.tenantId,
@@ -210,6 +217,13 @@ export interface BulkPriceUpdateInput {
 export async function executeBulkPriceUpdate(auth: AuthContext, input: BulkPriceUpdateInput) {
   if (!auth.roles.includes('ADMIN') && !auth.permissions?.includes('PRICE_LIST_MANAGE')) {
     throw new AppError('Toplu fiyat güncelleme yetkiniz bulunmamaktadır.', 403);
+  }
+
+  if (!Number.isFinite(input.value) || input.value < 0 || (input.action === 'PERCENT_DECREASE' && input.value > 100)) {
+    throw new AppError('Geçersiz değer: fiyat eksiye düşemez.');
+  }
+  if (!input.previewOnly && !input.reason?.trim()) {
+    throw new AppError('Toplu fiyat güncelleme için gerekçe zorunludur.');
   }
 
   // Build variant filter

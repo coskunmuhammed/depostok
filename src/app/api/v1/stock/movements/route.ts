@@ -89,6 +89,7 @@ export const GET = apiRoute('STOCK_VIEW', async (request, auth) => {
         sourceWarehouse: { select: { name: true } },
         targetWarehouse: { select: { name: true } },
         createdBy: { select: { name: true } },
+        reversedByMovement: { select: { movementNumber: true } },
         items: {
           include: {
             variant: { include: { product: true } },

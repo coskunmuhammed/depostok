@@ -1,0 +1,309 @@
+// Intent (the task's ask): the features that had an API and no screen - drawer cash in and out, the
+// end-of-day report and its print, a manager's PIN, movement reversal, customers and groups, price
+// lists, gift cards and loyalty points - can each be used from a screen and reach the database.
+// Manual stock adjustment already has its screen test in depot-screens.spec.ts.
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+
+const prisma = new PrismaClient();
+const run = Date.now().toString(36).toUpperCase();
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+async function tenantId() {
+  return (await prisma.tenant.findUniqueOrThrow({ where: { code: 'DIDIM-001' } })).id;
+}
+
+/**
+ * A till of the test's own, with an open drawer holding 500 ₺ and ten shirts at 500 ₺ on its shelf,
+ * so that drawer totals and stock hold only what the test did.
+ */
+async function makeTill(request: APIRequestContext, name: string) {
+  const tenant = await tenantId();
+  const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
+  const code = `${name}-${run}`.toUpperCase();
+  const warehouse = await prisma.warehouse.create({
+    data: {
+      tenantId: tenant, branchId: branch.id, name: `Mağaza ${code}`, code, type: 'STORE',
+      locations: { create: [{ tenantId: tenant, zone: 'A', aisle: '01', rack: '01', shelf: '01', code: 'A-01', barcode: `LOC-${code}` }] },
+    },
+    include: { locations: true },
+  });
+  const locationId = warehouse.locations[0].id;
+  const register = await prisma.cashRegister.create({
+    data: { tenantId: tenant, branchId: branch.id, warehouseId: warehouse.id, defaultLocationId: locationId, code, name: `Kasa ${code}` },
+  });
+
+  const productName = `Keten Gömlek ${code}`;
+  const product = await (await request.post('/api/product', {
+    data: { name: productName, mainSku: code, purchasePrice: 200, salePrice: 500 },
+  })).json();
+  const variants = await (await request.post('/api/product/generate-variants', {
+    data: { productId: product.data.id, sizes: ['M'], colors: ['Beyaz'] },
+  })).json();
+  const variant = variants.data[0];
+  const adjusted = await request.post('/api/v1/stock/adjust', {
+    data: { variantId: variant.id, locationId, adjustmentType: 'MANUAL_INCREASE', quantity: 10, reason: 'Açılış stoğu' },
+  });
+  expect(adjusted.ok()).toBeTruthy();
+  const barcode = (await prisma.barcode.findFirstOrThrow({ where: { variantId: variant.id } })).code;
+
+  const opened = await (await request.post(`/api/v1/registers/${register.id}/open`, { data: { openingCash: 500 } })).json();
+  expect(opened.success).toBeTruthy();
+  return { tenant, register, locationId, variant, barcode, productName, sessionId: opened.data.id as string };
+}
+
+type Till = Awaited<ReturnType<typeof makeTill>>;
+
+async function openTill(page: Page, till: Till) {
+  await page.goto('/pos');
+  await page.waitForLoadState('networkidle');
+  await page.locator('header select').selectOption(till.register.id);
+  await expect(page.getByRole('button', { name: 'Kasa Kapat' })).toBeVisible();
+}
+
+async function scan(page: Page, till: Till) {
+  const box = page.locator('input[data-scanner-capture]');
+  await box.fill(till.barcode);
+  await box.press('Enter');
+  await expect(page.getByLabel(`Satır indirimi ${till.productName}`)).toBeVisible();
+}
+
+const pay = (page: Page) => page.getByRole('button', { name: /SATIŞI TAMAMLA/ }).click();
+const confirmPayment = (page: Page) => page.getByRole('button', { name: 'Onayla ve Satışı Tamamla' }).click();
+const saleDone = (page: Page) => expect(page.getByRole('heading', { name: /SATIŞ TAMAMLANDI/ })).toBeVisible();
+
+async function paymentsOf(till: Till) {
+  const payments = await prisma.payment.findMany({ where: { sale: { registerSessionId: till.sessionId } } });
+  return payments.map((p) => [p.paymentType, Number(p.amount)]).sort();
+}
+
+test('cash put in and taken out of the drawer is recorded and moves the expected cash', async ({ page, request }) => {
+  const till = await makeTill(request, 'NAKIT');
+  await openTill(page, till);
+
+  await page.getByRole('button', { name: 'Kasa Giriş / Çıkış' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Kasa nakit hareketi' });
+  await dialog.getByLabel('Tutar (₺)').fill('200');
+  await dialog.getByLabel('Açıklama / Sebep').fill('Bozuk para takviyesi');
+  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await expect(dialog.getByText('Bozuk para takviyesi')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Nakit Çıkışı' }).click();
+  await dialog.getByLabel('Tutar (₺)').fill('75,50');
+  await dialog.getByLabel('Açıklama / Sebep').fill('Kargo ödemesi');
+  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await expect(dialog.getByText('Kargo ödemesi')).toBeVisible();
+
+  const movements = await prisma.cashMovement.findMany({ where: { registerSessionId: till.sessionId, type: { in: ['CASH_IN', 'CASH_OUT'] } }, orderBy: { createdAt: 'asc' } });
+  expect(movements.map((m) => [m.type, Number(m.amount)])).toEqual([['CASH_IN', 200], ['CASH_OUT', 75.5]]);
+  const active = await (await request.get(`/api/v1/registers/${till.register.id}/sessions/active`)).json();
+  expect(active.data.expectedCash).toBe(624.5);
+});
+
+test('the end-of-day report shows the session totals and prints only the report', async ({ page, request }) => {
+  const till = await makeTill(request, 'RAPOR');
+  await openTill(page, till);
+  await scan(page, till);
+  await pay(page);
+  await confirmPayment(page);
+  await saleDone(page);
+  await request.post('/api/v1/pos/cash-movements', {
+    data: { registerSessionId: till.sessionId, type: 'CASH_OUT', amount: 100, reason: 'Temizlik malzemesi' },
+  });
+
+  await page.goto('/pos/z-report');
+  await page.getByLabel('Kasa oturumu').selectOption(till.sessionId);
+  const report = page.locator('#z-report');
+  await expect(report).toContainText(till.register.code);
+  await expect(report).toContainText(/Net satış\s*500,00/);
+  // 500 opening + 500 cash sale - 100 taken out.
+  await expect(report).toContainText(/Beklenen nakit\s*900,00/);
+  await expect(report).toContainText('Temizlik malzemesi');
+  await expect(report).toContainText('mali Z raporu değildir');
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(report).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Yazdır' })).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', 'yes');
+  });
+  await page.getByRole('button', { name: 'Yazdır' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+});
+
+async function makeUser(role: string, name: string, extra: { password?: string; pin?: string }) {
+  const tenant = await tenantId();
+  const { id: roleId } = await prisma.role.findUniqueOrThrow({ where: { tenantId_name: { tenantId: tenant, name: role } } });
+  const email = `${name}-${run}@didim.test`.toLowerCase();
+  await prisma.user.create({
+    data: {
+      tenantId: tenant, name: `${name} ${run}`, email, mustChangePassword: false,
+      passwordHash: await bcrypt.hash(extra.password ?? `Kiyi-${run}-Sifre7!`, 10),
+      pinHash: extra.pin ? await bcrypt.hash(extra.pin, 10) : null,
+      userRoles: { create: [{ roleId }] },
+    },
+  });
+  return email;
+}
+
+test('a discount above the staff limit is completed only with a manager PIN', async ({ browser, request }) => {
+  const till = await makeTill(request, 'PIN');
+  const pin = String(Date.now()).slice(-6);
+  const password = `Kiyi-${run}-Sifre7!`;
+  await makeUser('MANAGER', 'mudur', { pin });
+  const email = await makeUser('STORE_STAFF', 'personel', { password });
+
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  expect((await page.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+  await openTill(page, till);
+  await scan(page, till);
+  await page.getByLabel(`Satır indirimi ${till.productName}`).fill('100');
+  await pay(page);
+  await confirmPayment(page);
+
+  const dialog = page.getByRole('dialog', { name: 'Yönetici onayı' });
+  await dialog.getByLabel('Yönetici PIN').fill(pin === '000000' ? '111111' : '000000');
+  await dialog.getByLabel('Onay sebebi').fill('Vitrin ürünü, küçük leke');
+  await dialog.getByRole('button', { name: 'Onayla ve Satışı Tamamla' }).click();
+  await expect(dialog.getByText('Yönetici PIN kodu hatalı.')).toBeVisible();
+  expect(await paymentsOf(till)).toEqual([]);
+
+  await dialog.getByLabel('Yönetici PIN').fill(pin);
+  await dialog.getByRole('button', { name: 'Onayla ve Satışı Tamamla' }).click();
+  await saleDone(page);
+  expect(await paymentsOf(till)).toEqual([['CASH', 400]]);
+  await context.close();
+});
+
+test('a stock movement is reversed from the history, with a reason', async ({ page, request }) => {
+  const till = await makeTill(request, 'GERI');
+  const stock = async () =>
+    (await prisma.stockBalance.findUniqueOrThrow({ where: { locationId_variantId: { locationId: till.locationId, variantId: till.variant.id } } })).quantity;
+
+  await page.goto('/stock-control');
+  const box = page.getByPlaceholder(/\(Enter\)/);
+  await box.fill(till.variant.variantSku);
+  await box.press('Enter');
+  await page.getByTitle('Hareket Geçmişi').click();
+  await page.getByRole('button', { name: 'Geri Al', exact: true }).click();
+  await page.getByLabel('Geri alma sebebi').fill('Açılış stoğu iki kez girildi');
+  await page.getByRole('button', { name: 'Hareketi Geri Al' }).click();
+
+  await expect(page.getByText('Geri alındı')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Geri Al', exact: true })).toHaveCount(0);
+  expect(await stock()).toBe(0);
+});
+
+test('a customer and a group are created and the customer is put in the group', async ({ page }) => {
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Müşteri Grupları' }).click();
+  await page.getByRole('button', { name: 'Yeni Grup' }).click();
+  await page.getByLabel('Grup adı').fill(`Toptan ${run}`);
+  await page.getByLabel('Grup kodu').fill(`TOP-${run}`);
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await expect(page.getByRole('cell', { name: `Toptan ${run}` })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Müşteriler', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Yeni Müşteri' }).click();
+  await page.getByLabel('Ad', { exact: true }).fill('Selin');
+  await page.getByLabel('Soyad').fill(`Aydın ${run}`);
+  await page.getByLabel('Telefon').fill('05321112233');
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
+
+  await page.getByRole('button', { name: `Selin Aydın ${run}` }).click();
+  await page.getByLabel('Müşteri grubu').selectOption({ label: `Toptan ${run}` });
+  await expect
+    .poll(async () => (await prisma.customer.findFirstOrThrow({ where: { lastName: `Aydın ${run}` }, include: { customerGroup: true } })).customerGroup?.name)
+    .toBe(`Toptan ${run}`);
+});
+
+test('a price list is saved and a bulk price change is previewed before it is applied', async ({ page, request }) => {
+  const till = await makeTill(request, 'FIYAT');
+  const price = async () => {
+    const variant = await prisma.productVariant.findUniqueOrThrow({ where: { id: till.variant.id }, include: { product: true } });
+    return Number(variant.salePrice ?? variant.product.salePrice);
+  };
+  const before = await price();
+
+  await page.goto('/price-lists');
+  await page.getByRole('button', { name: 'Yeni Liste' }).click();
+  await page.getByLabel('Liste adı').fill(`Yaz listesi ${run}`);
+  await page.getByLabel('Liste kodu').fill(`YAZ-${run}`);
+  await page.getByLabel('Ürün ekle').selectOption(till.variant.id);
+  await page.getByLabel(`Liste fiyatı ${till.productName}`).fill('450');
+  await page.getByRole('button', { name: 'Listeyi Kaydet' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(`Yaz listesi ${run}`) })).toContainText('1');
+  const item = await prisma.priceListItem.findFirstOrThrow({ where: { priceList: { code: `YAZ-${run}` } } });
+  expect(Number(item.price)).toBe(450);
+
+  // One lira up and then down again, so the shared database ends with the prices it began with.
+  for (const [action, expected] of [['FIXED_INCREASE', before + 1], ['FIXED_DECREASE', before]] as const) {
+    await page.getByRole('button', { name: 'Toplu Güncelle' }).click();
+    await page.getByLabel('İşlem').selectOption(action);
+    await page.getByLabel('Değer').fill('1');
+    await page.getByLabel('Gerekçe').fill('Test fiyat ayarı');
+    const unchanged = await price();
+    await page.getByRole('button', { name: 'Önizle' }).click();
+    await expect(page.getByText(/varyant değişecek/)).toBeVisible();
+    expect(await price()).toBe(unchanged);
+    await page.getByRole('button', { name: 'Fiyatları Güncelle' }).click();
+    await expect(page.getByText(/satış fiyatı güncellendi/)).toBeVisible();
+    await expect.poll(price).toBe(expected);
+  }
+});
+
+test('a gift card is issued on screen and pays part of a sale at the till', async ({ page, request }) => {
+  const till = await makeTill(request, 'KART');
+
+  await page.goto('/gift-cards');
+  await page.getByRole('button', { name: 'Yeni Hediye Kartı' }).click();
+  await page.getByLabel('Tutar (₺)').fill('300');
+  await page.getByRole('button', { name: 'Kartı Oluştur' }).click();
+  const code = (await page.getByRole('status').locator('strong').innerText()).trim();
+
+  await openTill(page, till);
+  await scan(page, till);
+  await pay(page);
+  await page.getByLabel('Hediye kartı kodu').fill(code);
+  await page.getByRole('button', { name: 'Kartı Sorgula' }).click();
+  await expect(page.getByLabel(/Karttan çekilecek/)).toHaveValue('300');
+  await confirmPayment(page);
+  await saleDone(page);
+
+  expect(await paymentsOf(till)).toEqual([['CASH', 200], ['GIFT_CARD', 300]]);
+  const card = await prisma.giftCard.findFirstOrThrow({ where: { code } });
+  expect([Number(card.currentBalance), card.status]).toEqual([0, 'FULLY_REDEEMED']);
+});
+
+test('the customer chosen at the till pays with points and earns on the rest', async ({ page, request }) => {
+  const till = await makeTill(request, 'PUAN');
+  const customer = await prisma.customer.create({
+    data: {
+      tenantId: till.tenant, customerCode: `PUAN-${run}`, firstName: 'Emre', lastName: `Kaya ${run}`,
+      loyaltyAccount: { create: { tenantId: till.tenant, pointsBalance: 100, lifetimeEarned: 100 } },
+    },
+  });
+
+  await openTill(page, till);
+  await scan(page, till);
+  await page.getByRole('button', { name: 'Müşteri Seç (F7)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Müşteri seç' });
+  await dialog.getByLabel('Müşteri ara').fill(`Kaya ${run}`);
+  await dialog.getByRole('button', { name: new RegExp(`Emre Kaya ${run}`) }).click();
+  await expect(page.getByText('100 puan')).toBeVisible();
+  await pay(page);
+  await page.getByLabel(/Kullanılacak puan/).fill('100');
+  await confirmPayment(page);
+  await saleDone(page);
+
+  expect(await paymentsOf(till)).toEqual([['CASH', 400], ['LOYALTY_POINTS', 100]]);
+  const account = await prisma.loyaltyAccount.findFirstOrThrow({ where: { customerId: customer.id } });
+  // The 100 points are spent; the 400 ₺ paid in money earns 1 point per 100 ₺.
+  expect(Number(account.pointsBalance)).toBe(4);
+});
