@@ -81,10 +81,14 @@ describe('Smart stock engine notifications', () => {
       await prisma.$executeRawUnsafe(`ALTER TABLE "PurchaseOrder" ${state} TRIGGER USER`);
     };
     await triggers('DISABLE');
-    await prisma.stockMovement.deleteMany({ where: { tenantId } });
-    await prisma.purchaseOrder.deleteMany({ where: { tenantId } }); // its supplier cannot go first
-    await prisma.tenant.delete({ where: { id: tenantId } });
-    await triggers('ENABLE');
+    try {
+      await prisma.stockMovement.deleteMany({ where: { tenantId } });
+      await prisma.purchaseOrder.deleteMany({ where: { tenantId } }); // its supplier cannot go first
+      await prisma.tenant.delete({ where: { id: tenantId } });
+    } finally {
+      // Left off, they would stay off for every test file that runs after this one.
+      await triggers('ENABLE');
+    }
     await prisma.$disconnect();
   });
 
