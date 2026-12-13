@@ -211,6 +211,8 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
 
   // The 20 units are now on order, so the same suggestion proposes nothing more.
   await page.getByRole('button', { name: 'Satın Alma Siparişi Oluştur' }).click();
+  // The field reads 0 while orders load, so wait for the loaded open-order count first.
+  await expect(page.getByText('açık sipariş 20')).toBeVisible();
   await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('0');
 });
 
