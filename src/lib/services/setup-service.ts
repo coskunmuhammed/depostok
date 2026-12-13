@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { prisma, runAsTenant } from '@/lib/prisma';
 import { hashPassword } from '@/lib/auth';
 import { AppError } from '@/lib/errors/app-error';
-import { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS } from '@/lib/permissions';
+import { DEFAULT_ROLE_PERMISSIONS } from '@/lib/permissions';
+import { ensurePermissionRecords } from '@/lib/services/permission-records';
 
 export async function isSetupNeeded(): Promise<boolean> {
   return (await prisma.tenant.count()) === 0;
@@ -19,7 +20,6 @@ export interface FirstStoreInput {
 export async function createFirstStore(input: FirstStoreInput) {
   const tenantId = randomUUID();
   const passwordHash = await hashPassword(input.adminPassword);
-  const codes = Object.keys(PERMISSIONS);
 
   return runAsTenant(tenantId, () =>
     prisma.$transaction(async (tx) => {
@@ -27,18 +27,7 @@ export async function createFirstStore(input: FirstStoreInput) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('depostok-first-run'))`;
       if ((await tx.tenant.count()) > 0) throw new AppError('Kurulum daha önce tamamlanmış.', 409);
 
-      await tx.permission.createMany({
-        data: codes.map((code) => ({
-          code,
-          name: code.replace(/_/g, ' '),
-          category: code.split('_')[0],
-          description: `${code} yetkisi`,
-        })),
-        skipDuplicates: true,
-      });
-      const permissionIds = new Map(
-        (await tx.permission.findMany()).map((p) => [p.code, p.id])
-      );
+      const permissionIds = await ensurePermissionRecords(tx);
 
       await tx.tenant.create({ data: { id: tenantId, name: input.storeName, code: 'MAGAZA-001' } });
 

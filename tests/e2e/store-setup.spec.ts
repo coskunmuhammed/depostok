@@ -38,3 +38,28 @@ test('users screen: a manager is given a PIN', async ({ page }) => {
   await page.getByRole('button', { name: "PIN'i Kaydet" }).click();
   await expect(row.getByRole('button', { name: 'PIN Değiştir' })).toBeVisible();
 });
+
+// Intent (the captain's ruling): the administrator adds and removes what a role can do.
+test('role screen: a ticked permission is still ticked after reload, and can be removed again', async ({ page }) => {
+  await page.goto('/users');
+  await page.getByRole('link', { name: 'Rol yetkileri', exact: true }).click();
+  const open = () => page.getByRole('button', { name: 'Sayım personeli' }).click();
+  const box = page.getByRole('checkbox', { name: 'Denetim kayıtlarını görme' });
+  const save = async () => {
+    await page.getByRole('button', { name: 'Yetkileri Kaydet' }).click();
+    await expect(page.getByRole('status')).toContainText('Kaydedildi');
+  };
+
+  await open();
+  await box.check();
+  await save();
+  await page.reload();
+  await open();
+  await expect(box).toBeChecked();
+
+  await box.uncheck();
+  await save();
+  await page.reload();
+  await open();
+  await expect(box).not.toBeChecked();
+});

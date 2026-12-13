@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { formatDate } from '@/lib/formatters';
 import { PinModal } from './PinModal';
+import Link from 'next/link';
+import { ROLE_LABELS } from '@/lib/permission-labels';
 
 interface UserItem {
   id: string;
@@ -220,6 +222,9 @@ export default function UsersPage() {
         subtitle="Sistem kullanıcıları, yetki rolleri, mobil terminal erişimleri ve depo izin yetkileri."
         actions={
           <div className="flex items-center gap-2">
+            <Link href="/users/roles" className="bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-700 font-semibold text-xs px-3.5 py-2 transition-colors">
+              Rol yetkileri
+            </Link>
             <button
               onClick={fetchUsers}
               className="p-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-700 transition-colors cursor-pointer"
@@ -356,12 +361,9 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
                   className="w-full p-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
                 >
-                  <option value="ADMIN">Yönetici (tam yetki)</option>
-                  <option value="MANAGER">Mağaza müdürü</option>
-                  <option value="CASHIER">Kasiyer</option>
-                  <option value="STORE_STAFF">Satış personeli</option>
-                  <option value="WAREHOUSE_STAFF">Depo personeli</option>
-                  <option value="COUNT_STAFF">Sayım personeli</option>
+                  {Object.entries(ROLE_LABELS).map(([name, label]) => (
+                    <option key={name} value={name}>{name === 'ADMIN' ? `${label} (tam yetki)` : label}</option>
+                  ))}
                 </select>
               </div>
 

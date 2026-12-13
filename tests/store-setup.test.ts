@@ -35,6 +35,8 @@ const load = async () => ({
   users: await import('@/app/api/users/route'),
   pin: await import('@/app/api/v1/users/[id]/pin/route'),
   approval: await import('@/app/api/v1/pos/manager-override/route'),
+  roles: await import('@/app/api/v1/roles/route'),
+  role: await import('@/app/api/v1/roles/[id]/route'),
 });
 
 async function call(handler: any, body?: unknown, cookie?: string, options: { method?: string; id?: string } = {}) {
@@ -182,5 +184,52 @@ describe('manager PIN', () => {
     expect(approval.body, JSON.stringify(approval.body)).toMatchObject({ success: true });
     const record = await owner.managerApproval.findFirstOrThrow();
     expect([record.approverUserId, record.requestedById]).toEqual([manager, cashier]);
+  });
+});
+
+// Intent (the captain's ruling): the store's administrator adds and removes what each role can do.
+describe('role permissions', () => {
+  const roles = async () => (await call(routes.roles.GET, undefined, admin)).body.data as { id: string; name: string; permissions: string[] }[];
+  const roleNamed = async (roleName: string) => (await roles()).find((r) => r.name === roleName)!;
+  const save = (id: string, permissions: string[], cookie = admin) =>
+    call(routes.role.PUT, { permissions }, cookie, { method: 'PUT', id });
+  const signIn = async () =>
+    (await call(routes.login.POST, { email: 'kasiyer@ege.test', password: 'Personel-Sifresi-7' })).cookie!;
+
+  it('grants and removes a permission for a signed-in user from their next request', async () => {
+    const session = await signIn();
+    const reads = async () => (await call(routes.settings.GET, undefined, session)).status;
+    const cashier = await roleNamed('CASHIER');
+    expect(await reads()).toBe(403);
+    // A permission added by a later version has no row in an existing store.
+    await owner.permission.delete({ where: { code: 'SETTINGS_MANAGE' } });
+
+    expect((await save(cashier.id, [...cashier.permissions, 'SETTINGS_MANAGE'])).status).toBe(200);
+    expect(await reads()).toBe(200);
+    expect((await save(cashier.id, cashier.permissions)).status).toBe(200);
+    expect(await reads()).toBe(403);
+    expect((await roleNamed('CASHIER')).permissions.sort()).toEqual(cashier.permissions.sort());
+
+    const log = await owner.auditLog.findMany({ where: { action: 'ROLE_PERMISSIONS_UPDATE' }, orderBy: { createdAt: 'asc' } });
+    expect(log.map((row) => row.details)).toEqual([
+      { role: 'CASHIER', added: ['SETTINGS_MANAGE'], removed: [] },
+      { role: 'CASHIER', added: [], removed: ['SETTINGS_MANAGE'] },
+    ]);
+  });
+
+  it('refuses the administrator role, another store, an unknown code and a user without the permission', async () => {
+    const before = await owner.rolePermission.count();
+    expect((await save((await roleNamed('ADMIN')).id, [])).status).toBe(400);
+
+    const other = await owner.tenant.findUniqueOrThrow({ where: { code: 'BASKA' } });
+    const foreign = await owner.role.create({ data: { tenantId: other.id, name: 'CASHIER' } });
+    expect((await save(foreign.id, ['SETTINGS_MANAGE'])).status).toBe(404);
+
+    const cashier = await roleNamed('CASHIER');
+    expect((await save(cashier.id, ['HER_SEY'])).status).toBe(400);
+    const session = await signIn();
+    expect((await save(cashier.id, ['USER_MANAGE'], session)).status).toBe(403);
+    expect((await call(routes.roles.GET, undefined, session)).status).toBe(403);
+    expect(await owner.rolePermission.count()).toBe(before);
   });
 });
