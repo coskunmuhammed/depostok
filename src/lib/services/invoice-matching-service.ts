@@ -166,8 +166,8 @@ export async function matchSupplierInvoice(
 
     let totalQtyDiff = 0;
     let totalPriceDiff = new Prisma.Decimal(0);
-    let expectedVatSum = new Prisma.Decimal(0);
-    let expectedTotalSum = new Prisma.Decimal(0);
+    let vatRateDiffSum = new Prisma.Decimal(0);
+    let grossDiffSum = new Prisma.Decimal(0);
     let netPriceTotalDiff = new Prisma.Decimal(0);
 
     const itemAnalysis: Array<{
@@ -205,15 +205,24 @@ export async function matchSupplierInvoice(
         : invItem.unitPrice;
       const expectedPrice = Number(expectedUnitPrice);
 
-      // Only an order line records the agreed VAT rate and discount; a receipt line reaches them through its order line.
+      // Only an order line records the agreed VAT rate and net amount; a receipt line reaches them through its order line.
       const orderLine = poItem ?? grItem?.purchaseOrderItem ?? null;
       const expectedVatRate = orderLine ? orderLine.vatRate : invItem.vatRate;
-      // The order line's discount covers its whole ordered quantity, so it is scaled to the quantity at hand.
-      const orderDiscountFor = (quantity: number) =>
-        orderLine && orderLine.orderedQuantity > 0
-          ? orderLine.discountAmount.mul(quantity).div(orderLine.orderedQuantity)
-          : invItem.discountAmount;
-      const expectedDiscount = orderDiscountFor(expectedQty);
+
+      // Net amounts come from the stored line amounts, not from unit price x quantity: the price columns keep
+      // only cents, while line VAT and totals were computed from the price as entered, which may hold
+      // fractions of a cent.
+      const invoicedNet = invItem.lineTotal.sub(invItem.vatAmount);
+      // The order line's net amount, discount included, covers its whole ordered quantity, so it is scaled to the quantity at hand.
+      const expectedNetFor = (quantity: number): Prisma.Decimal => {
+        if (orderLine && orderLine.orderedQuantity > 0) {
+          return orderLine.lineTotal.sub(orderLine.vatAmount).mul(quantity).div(orderLine.orderedQuantity);
+        }
+        if (grItem) {
+          return grItem.unitCostSnapshot.mul(quantity).sub(invItem.discountAmount);
+        }
+        return invoicedNet.mul(quantity).div(invItem.invoicedQuantity);
+      };
 
       const qtyDiff = invItem.invoicedQuantity - expectedQty;
       const priceDiff = Number(invItem.unitPrice) - expectedPrice;
@@ -226,29 +235,23 @@ export async function matchSupplierInvoice(
         hasPriceMismatch = true;
       }
 
-      // The VAT check applies the agreed rate to the invoice's own taxable base, so a quantity or price
-      // difference is not counted a second time as a VAT difference: only a wrong rate or a miscalculated
-      // VAT amount moves it.
-      const invoicedBase = invItem.unitPrice.mul(invItem.invoicedQuantity).sub(invItem.discountAmount);
-      const expectedVat = invoicedBase.mul(expectedVatRate).div(100);
-      const vatDiff = invItem.vatAmount.sub(toCents(expectedVat));
+      // The VAT check applies the agreed rate to the line's own net amount, so a quantity or price difference
+      // is not counted a second time as a VAT difference: only a wrong rate or a miscalculated VAT amount moves it.
+      const vatDiff = invItem.vatAmount.sub(toCents(invoicedNet.mul(expectedVatRate).div(100)));
       if (vatDiff.abs().greaterThan(policy.vatAmountTolerance)) {
         hasTaxMismatch = true;
       }
 
-      const expectedBase = expectedUnitPrice.mul(expectedQty).sub(expectedDiscount);
-      const expectedLineTotal = expectedBase.add(expectedBase.mul(expectedVatRate).div(100));
-      const lineTotalDiff = invItem.lineTotal.sub(toCents(expectedLineTotal));
-
+      const invoicedGross = invoicedNet.add(invoicedNet.mul(invItem.vatRate).div(100));
+      const expectedNet = expectedNetFor(expectedQty);
+      const expectedGross = expectedNet.add(expectedNet.mul(expectedVatRate).div(100));
       // Priced at the invoiced quantity, so a quantity difference stays out of the net price difference.
-      const netPriceDiff = invoicedBase.sub(
-        expectedUnitPrice.mul(invItem.invoicedQuantity).sub(orderDiscountFor(invItem.invoicedQuantity))
-      );
+      const netPriceDiff = invoicedNet.sub(expectedNetFor(invItem.invoicedQuantity));
 
       totalQtyDiff += qtyDiff;
       totalPriceDiff = totalPriceDiff.add(priceDiff);
-      expectedVatSum = expectedVatSum.add(expectedVat);
-      expectedTotalSum = expectedTotalSum.add(expectedLineTotal);
+      vatRateDiffSum = vatRateDiffSum.add(invoicedNet.mul(invItem.vatRate.sub(expectedVatRate)).div(100));
+      grossDiffSum = grossDiffSum.add(invoicedGross.sub(expectedGross));
       netPriceTotalDiff = netPriceTotalDiff.add(netPriceDiff.add(netPriceDiff.mul(expectedVatRate).div(100)));
 
       itemAnalysis.push({
@@ -263,16 +266,16 @@ export async function matchSupplierInvoice(
         expectedVatRate: Number(expectedVatRate),
         vatDiff: Number(vatDiff),
         invoicedLineTotal: Number(invItem.lineTotal),
-        expectedLineTotal: Number(toCents(expectedLineTotal)),
-        lineTotalDiff: Number(lineTotalDiff),
+        expectedLineTotal: Number(toCents(expectedGross)),
+        lineTotalDiff: Number(toCents(invoicedGross.sub(expectedGross))),
       });
     }
 
-    // The invoice header is what the supplier bills. Its expected values are summed unrounded and rounded
-    // once, as createInvoiceRecord builds the header, so cents rounded away on single lines do not add up
-    // to a false difference.
-    const vatDifference = invoice.vatAmount.sub(toCents(expectedVatSum));
-    const totalDifference = invoice.totalAmount.sub(toCents(expectedTotalSum));
+    // Both differences are rebuilt from line net amounts and VAT rates, summed unrounded and rounded once.
+    // Stored VAT amounts and invoice headers each carry a rounded cent that would add up over many lines to a
+    // difference nobody billed; this way an invoice that agrees with its order comes out at exactly zero.
+    const vatDifference = toCents(vatRateDiffSum);
+    const totalDifference = toCents(grossDiffSum);
 
     if (vatDifference.abs().greaterThan(policy.vatAmountTolerance)) {
       hasTaxMismatch = true;

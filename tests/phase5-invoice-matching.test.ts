@@ -363,4 +363,50 @@ describe('Phase 5 Three-Way Invoice Matching Integration Test Suite', () => {
     expect(result.snapshot.vatDifference.toFixed(2)).toBe('-180.00');
     expect(result.snapshot.totalDifference.toFixed(2)).toBe('-60.00');
   });
+
+  it('9. Should keep an invoice MATCHED when it agrees with its order at unit prices finer than a cent', async () => {
+    const { productId } = await superuserPrisma.productVariant.findUniqueOrThrow({ where: { id: variantId } });
+    const buttonVariant = await superuserPrisma.productVariant.create({
+      data: {
+        tenantId,
+        productId,
+        variantSku: `PNT-JEAN-DUGME-${Date.now()}`,
+        size: 'STD',
+        color: 'Bakır',
+        costPrice: 2.13,
+        salePrice: 5.0,
+      },
+    });
+    // Unit price columns keep two decimals, so 2.125 and 33.335 are stored as 2.13 and 33.34, while the
+    // line VAT and totals are computed from the prices as entered.
+    const lines = [
+      { variantId: buttonVariant.id, quantity: 100, price: 2.125 },
+      { variantId, quantity: 1000, price: 33.335 },
+    ];
+    const po = await approvedOrder(
+      lines.map((l) => ({ variantId: l.variantId, orderedQuantity: l.quantity, unitCost: l.price, vatRate: 20 }))
+    );
+
+    const invoice = await createInvoiceRecord(tenantId, userId, {
+      supplierInvoiceNumber: 'FAT-MATCH-SUBCENT-' + Date.now(),
+      supplierId,
+      purchaseOrderId: po.id,
+      invoiceDate: new Date(),
+      items: lines.map((l, i) => ({
+        purchaseOrderItemId: po.items[i].id,
+        variantId: l.variantId,
+        invoicedQuantity: l.quantity,
+        unitPrice: l.price,
+        vatRate: 20,
+      })),
+    });
+    const buttonLine = invoice.items.find((item) => item.variantId === buttonVariant.id)!;
+    expect(buttonLine.unitPrice.toFixed(2)).toBe('2.13');
+    expect(buttonLine.vatAmount.toFixed(2)).toBe('42.50');
+
+    const result = await matchSupplierInvoice(tenantId, userId, invoice.id);
+    expect(result.invoice.status).toBe(InvoiceStatus.MATCHED);
+    expect(result.snapshot.vatDifference.toFixed(2)).toBe('0.00');
+    expect(result.snapshot.totalDifference.toFixed(2)).toBe('0.00');
+  });
 });
