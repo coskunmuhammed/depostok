@@ -41,6 +41,11 @@ export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
   vatAmountTolerance: 0.01,
 };
 
+// Rounds the way PostgreSQL stores a value into a DECIMAL(12,2) column: to cents, ties away from zero.
+function toCents(value: Prisma.Decimal): Prisma.Decimal {
+  return value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
+
 export async function createInvoiceRecord(
   tenantId: string,
   userId: string,
@@ -140,7 +145,7 @@ export async function matchSupplierInvoice(
         items: {
           include: {
             purchaseOrderItem: true,
-            goodsReceiptItem: true,
+            goodsReceiptItem: { include: { purchaseOrderItem: true } },
           },
         },
         purchaseOrder: {
@@ -158,12 +163,13 @@ export async function matchSupplierInvoice(
 
     let hasQtyMismatch = false;
     let hasPriceMismatch = false;
-    const hasTaxMismatch = false;
+    let hasTaxMismatch = false;
 
     let totalQtyDiff = 0;
     let totalPriceDiff = new Prisma.Decimal(0);
-    const totalVatDiff = new Prisma.Decimal(0);
-    const totalTotalDiff = new Prisma.Decimal(0);
+    let vatRateDiffSum = new Prisma.Decimal(0);
+    let grossDiffSum = new Prisma.Decimal(0);
+    let netPriceTotalDiff = new Prisma.Decimal(0);
 
     const itemAnalysis: Array<{
       variantId: string;
@@ -173,6 +179,12 @@ export async function matchSupplierInvoice(
       invoicedPrice: number;
       expectedPrice: number;
       priceDiff: number;
+      invoicedVatRate: number;
+      expectedVatRate: number;
+      vatDiff: number;
+      invoicedLineTotal: number;
+      expectedLineTotal: number;
+      lineTotalDiff: number;
     }> = [];
 
     for (const invItem of invoice.items) {
@@ -187,11 +199,31 @@ export async function matchSupplierInvoice(
         : invItem.invoicedQuantity;
 
       // Expected Price: from PO item or GoodsReceiptItem snapshot
-      const expectedPrice = poItem
-        ? Number(poItem.unitCost)
+      const expectedUnitPrice = poItem
+        ? poItem.unitCost
         : grItem
-        ? Number(grItem.unitCostSnapshot)
-        : Number(invItem.unitPrice);
+        ? grItem.unitCostSnapshot
+        : invItem.unitPrice;
+      const expectedPrice = Number(expectedUnitPrice);
+
+      // Only an order line records the agreed VAT rate and net amount; a receipt line reaches them through its order line.
+      const orderLine = poItem ?? grItem?.purchaseOrderItem ?? null;
+      const expectedVatRate = orderLine ? orderLine.vatRate : invItem.vatRate;
+
+      // Net amounts come from the stored line amounts, not from unit price x quantity: the price columns keep
+      // only cents, while line VAT and totals were computed from the price as entered, which may hold
+      // fractions of a cent.
+      const invoicedNet = invItem.lineTotal.sub(invItem.vatAmount);
+      // The order line's net amount, discount included, covers its whole ordered quantity, so it is scaled to the quantity at hand.
+      const expectedNetFor = (quantity: number): Prisma.Decimal => {
+        if (orderLine && orderLine.orderedQuantity > 0) {
+          return orderLine.lineTotal.sub(orderLine.vatAmount).mul(quantity).div(orderLine.orderedQuantity);
+        }
+        if (grItem) {
+          return grItem.unitCostSnapshot.mul(quantity).sub(invItem.discountAmount);
+        }
+        return invoicedNet.mul(quantity).div(invItem.invoicedQuantity);
+      };
 
       const qtyDiff = invItem.invoicedQuantity - expectedQty;
       const priceDiff = Number(invItem.unitPrice) - expectedPrice;
@@ -204,8 +236,24 @@ export async function matchSupplierInvoice(
         hasPriceMismatch = true;
       }
 
+      // The VAT check applies the agreed rate to the line's own net amount, so a quantity or price difference
+      // is not counted a second time as a VAT difference: only a wrong rate or a miscalculated VAT amount moves it.
+      const vatDiff = invItem.vatAmount.sub(toCents(invoicedNet.mul(expectedVatRate).div(100)));
+      if (vatDiff.abs().greaterThan(policy.vatAmountTolerance)) {
+        hasTaxMismatch = true;
+      }
+
+      const invoicedGross = invoicedNet.add(invoicedNet.mul(invItem.vatRate).div(100));
+      const expectedNet = expectedNetFor(expectedQty);
+      const expectedGross = expectedNet.add(expectedNet.mul(expectedVatRate).div(100));
+      // Priced at the invoiced quantity, so a quantity difference stays out of the net price difference.
+      const netPriceDiff = invoicedNet.sub(expectedNetFor(invItem.invoicedQuantity));
+
       totalQtyDiff += qtyDiff;
       totalPriceDiff = totalPriceDiff.add(priceDiff);
+      vatRateDiffSum = vatRateDiffSum.add(invoicedNet.mul(invItem.vatRate.sub(expectedVatRate)).div(100));
+      grossDiffSum = grossDiffSum.add(invoicedGross.sub(expectedGross));
+      netPriceTotalDiff = netPriceTotalDiff.add(netPriceDiff.add(netPriceDiff.mul(expectedVatRate).div(100)));
 
       itemAnalysis.push({
         variantId: invItem.variantId,
@@ -215,18 +263,43 @@ export async function matchSupplierInvoice(
         invoicedPrice: Number(invItem.unitPrice),
         expectedPrice,
         priceDiff,
+        invoicedVatRate: Number(invItem.vatRate),
+        expectedVatRate: Number(expectedVatRate),
+        vatDiff: Number(vatDiff),
+        invoicedLineTotal: Number(invItem.lineTotal),
+        expectedLineTotal: Number(toCents(expectedGross)),
+        lineTotalDiff: Number(toCents(invoicedGross.sub(expectedGross))),
       });
     }
 
-    // Determine final InvoiceStatus
-    let status: InvoiceStatus = InvoiceStatus.MATCHED;
-    if (hasQtyMismatch && hasPriceMismatch) {
-      status = InvoiceStatus.MULTIPLE_MISMATCH;
-    } else if (hasQtyMismatch) {
-      status = InvoiceStatus.QUANTITY_MISMATCH;
-    } else if (hasPriceMismatch) {
-      status = InvoiceStatus.PRICE_MISMATCH;
+    // Both differences are rebuilt from line net amounts and VAT rates, summed unrounded and rounded once.
+    // Stored VAT amounts and invoice headers each carry a rounded cent that would add up over many lines to a
+    // difference nobody billed; this way an invoice that agrees with its order comes out at exactly zero.
+    const vatDifference = toCents(vatRateDiffSum);
+    const totalDifference = toCents(grossDiffSum);
+
+    if (vatDifference.abs().greaterThan(policy.vatAmountTolerance)) {
+      hasTaxMismatch = true;
     }
+
+    // The share of the total difference that the net price makes at the agreed VAT rate: a discount that
+    // differs from the order, or unit price differences under their own tolerance that add up over the
+    // quantity. Quantity and VAT differences are left to their own tolerances.
+    if (netPriceTotalDiff.abs().greaterThan(policy.totalAmountTolerance)) {
+      hasPriceMismatch = true;
+    }
+
+    const mismatches: InvoiceStatus[] = [];
+    if (hasQtyMismatch) mismatches.push(InvoiceStatus.QUANTITY_MISMATCH);
+    if (hasPriceMismatch) mismatches.push(InvoiceStatus.PRICE_MISMATCH);
+    if (hasTaxMismatch) mismatches.push(InvoiceStatus.TAX_MISMATCH);
+
+    const status: InvoiceStatus =
+      mismatches.length === 0
+        ? InvoiceStatus.MATCHED
+        : mismatches.length === 1
+        ? mismatches[0]
+        : InvoiceStatus.MULTIPLE_MISMATCH;
 
     // Update invoice record status
     const updatedInvoice = await tx.invoiceRecord.update({
@@ -243,8 +316,8 @@ export async function matchSupplierInvoice(
         status,
         quantityDifference: totalQtyDiff,
         priceDifference: totalPriceDiff,
-        vatDifference: totalVatDiff,
-        totalDifference: totalTotalDiff,
+        vatDifference,
+        totalDifference,
         details: JSON.parse(JSON.stringify(itemAnalysis)),
         policySnapshot: JSON.parse(JSON.stringify(policy)),
       },
@@ -255,8 +328,8 @@ export async function matchSupplierInvoice(
         status,
         quantityDifference: totalQtyDiff,
         priceDifference: totalPriceDiff,
-        vatDifference: totalVatDiff,
-        totalDifference: totalTotalDiff,
+        vatDifference,
+        totalDifference,
         details: JSON.parse(JSON.stringify(itemAnalysis)),
         policySnapshot: JSON.parse(JSON.stringify(policy)),
       },
