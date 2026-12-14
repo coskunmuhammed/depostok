@@ -28,7 +28,7 @@ const createInvoiceSchema = z.object({
   ).min(1, 'En az 1 fatura kalemi gereklidir.'),
 });
 
-export const GET = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (req, auth) => {
+export const GET = apiRoute([PERMISSIONS.INVOICE_MATCH_MANAGE, PERMISSIONS.INVOICE_APPROVE], async (req, auth) => {
   const { searchParams } = new URL(req.url);
   const supplierId = searchParams.get('supplierId');
   const status = searchParams.get('status');
@@ -41,6 +41,9 @@ export const GET = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (req, auth) 
     where,
     include: {
       supplier: true,
+      // Names only: a whole user row carries the password and PIN hashes.
+      createdBy: { select: { name: true } },
+      decidedBy: { select: { name: true } },
       purchaseOrder: true,
       goodsReceipt: true,
       snapshot: true,

@@ -39,7 +39,12 @@ interface LineMatch {
 
 /** An invoice as GET /api/v1/invoices returns it. */
 export interface InvoiceDetail {
+  id: string;
   status: string;
+  createdBy?: { name: string } | null;
+  decidedBy?: { name: string } | null;
+  decidedAt?: string | null;
+  decisionReason?: string | null;
   supplier?: { company: string } | null;
   purchaseOrder?: { orderNumber: string } | null;
   goodsReceipt?: { receiptNumber: string } | null;
@@ -134,7 +139,7 @@ function Total({ label, value }: { label: string; value?: Amount }) {
   );
 }
 
-export function InvoiceDifferences({ invoice }: { invoice: InvoiceDetail }) {
+export function InvoiceDifferences({ invoice, canMatch }: { invoice: InvoiceDetail; canMatch: boolean }) {
   const snapshot = invoice.snapshot;
   const pairs = pairLines(invoice.items, snapshot?.details ?? []);
   const oldRecord = pairs.some(({ match }) => match && match.expectedDiscount === undefined);
@@ -151,6 +156,8 @@ export function InvoiceDifferences({ invoice }: { invoice: InvoiceDetail }) {
             <dd className="font-mono text-slate-900">{invoice.purchaseOrder?.orderNumber ?? '—'}</dd>
             <dt className="text-slate-500">Mal kabul</dt>
             <dd className="font-mono text-slate-900">{invoice.goodsReceipt?.receiptNumber ?? '—'}</dd>
+            <dt className="text-slate-500">Faturayı giren</dt>
+            <dd className="text-slate-900">{invoice.createdBy?.name ?? 'Kayıtlı değil'}</dd>
           </dl>
         </div>
         <div className="flex gap-6">
@@ -161,14 +168,13 @@ export function InvoiceDifferences({ invoice }: { invoice: InvoiceDetail }) {
 
       {!snapshot && (
         <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-orange-800">
-          Bu fatura henüz eşleştirilmedi; beklenen değerler listedeki «Yeniden Eşleştir» ile hesaplanır.
+          Bu fatura henüz eşleştirilmedi
+          {canMatch ? '; beklenen değerler listedeki «Yeniden Eşleştir» ile hesaplanır.' : '.'}
         </p>
       )}
       {oldRecord && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-600">
-          Bu eski eşleştirme kaydında beklenen iskonto yok
-          {/* Rematching a matched result is refused, so it is not offered for one. */}
-          {snapshot?.status === 'MATCHED' ? '.' : '; listedeki «Yeniden Eşleştir» ile güncellenir.'}
+          Bu eski eşleştirme kaydında beklenen iskonto yok.
         </p>
       )}
 

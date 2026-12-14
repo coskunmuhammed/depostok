@@ -80,7 +80,7 @@ export function Sidebar({
     { label: 'Satın Alma', href: '/purchase-orders', icon: ShoppingCart, permission: 'PURCHASE_ORDER_VIEW' },
     { label: 'Tedarikçiler', href: '/suppliers', icon: Users, permission: 'SUPPLIER_MANAGE' },
     { label: 'Tedarikçi İadeleri', href: '/supplier-returns', icon: RotateCcw, permission: 'SUPPLIER_RETURN_MANAGE' },
-    { label: 'Faturalar', href: '/invoices', icon: Receipt, permission: 'INVOICE_MATCH_MANAGE' },
+    { label: 'Faturalar', href: '/invoices', icon: Receipt, permission: ['INVOICE_MATCH_MANAGE', 'INVOICE_APPROVE'] },
     { label: 'Raporlar', href: '/reports', icon: BarChart3, permission: 'REPORT_VIEW' },
     { label: 'Bildirimler', href: '/notifications', icon: Bell, permission: undefined },
     { label: 'Kullanıcılar', href: '/users', icon: UserCog, permission: 'USER_VIEW' },

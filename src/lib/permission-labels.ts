@@ -49,6 +49,7 @@ export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   PURCHASE_OVER_RECEIVE: ['Satın alma', 'Siparişten fazla mal kabul'],
   SUPPLIER_RETURN_MANAGE: ['Satın alma', 'Tedarikçiye iade'],
   INVOICE_MATCH_MANAGE: ['Satın alma', 'Fatura eşleştirme'],
+  INVOICE_APPROVE: ['Satın alma', 'Fatura farkını onaylama ve reddetme'],
   SALE_CREATE: ['Kasa ve satış', 'Satış kaydı açma'],
   SALE_VIEW: null,
   SALE_RETURN: ['Kasa ve satış', 'Satış iadesi (genel)'],

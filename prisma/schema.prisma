@@ -258,6 +258,8 @@ model User {
   srtCreated        SupplierReturn[]     @relation("SRTCreatedBy")
   srtApproved       SupplierReturn[]     @relation("SRTApprovedBy")
   matchSnapshots    MatchResultSnapshot[]
+  invoicesCreated   InvoiceRecord[]      @relation("InvoiceCreatedBy")
+  invoicesDecided   InvoiceRecord[]      @relation("InvoiceDecidedBy")
   cashMovements     CashMovement[]
   managerApprovals  ManagerApproval[]
   priceHistoriesChanged PriceHistory[]
@@ -1521,6 +1523,14 @@ model InvoiceRecord {
   fileUrl               String?
   notes                 String?
   createdAt             DateTime      @default(now())
+  // Null on invoices recorded before this column existed.
+  createdById           String?
+  createdBy             User?         @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  // Set together when the difference is approved or rejected.
+  decidedById           String?
+  decidedBy             User?         @relation("InvoiceDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt             DateTime?
+  decisionReason        String?
 
   items  InvoiceItem[]
   snapshot MatchResultSnapshot?

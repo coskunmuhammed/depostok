@@ -45,7 +45,7 @@ export class AuthError extends AppError {
  */
 export async function requireAuthContext(
   request: NextRequest,
-  requiredPermission?: PermissionCode,
+  requiredPermission?: PermissionCode | PermissionCode[],
   options: { allowPasswordChange?: boolean } = {}
 ): Promise<AuthContext> {
   const token =
@@ -86,8 +86,9 @@ export async function requireAuthContext(
   const { roles: roleNames, permissions } = resolveAccess(user);
 
   // 4. Check Required Permission (if specified)
-  if (requiredPermission && !permissions.includes(requiredPermission) && !roleNames.includes('ADMIN')) {
-    throw new AuthError(`Bu işlem için '${requiredPermission}' yetkisi gereklidir.`, 403);
+  const anyOf = requiredPermission ? [requiredPermission].flat() : [];
+  if (anyOf.length && !anyOf.some((code) => permissions.includes(code)) && !roleNames.includes('ADMIN')) {
+    throw new AuthError(`Bu işlem için '${anyOf.join("' veya '")}' yetkisi gereklidir.`, 403);
   }
 
   return {

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { INVOICE_STATUS_LABELS } from '@/lib/status-labels';
 
 export interface CreateInvoiceItemInput {
   purchaseOrderItemId?: string;
@@ -40,6 +41,20 @@ export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
   totalAmountTolerance: 1.00,
   vatAmountTolerance: 0.01,
 };
+
+// The outcomes a person settles by approving or rejecting.
+export const MISMATCH_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.QUANTITY_MISMATCH,
+  InvoiceStatus.PRICE_MISMATCH,
+  InvoiceStatus.TAX_MISMATCH,
+  InvoiceStatus.MULTIPLE_MISMATCH,
+];
+
+// Matching and deciding both read the invoice's status and then write on the strength of it, so they take
+// turns on one invoice; the second one sees what the first committed.
+function lockInvoice(tx: Prisma.TransactionClient, invoiceId: string) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invoice:${invoiceId}`}))`;
+}
 
 // Rounds the way PostgreSQL stores a value into a DECIMAL(12,2) column: to cents, ties away from zero.
 function toCents(value: Prisma.Decimal): Prisma.Decimal {
@@ -118,6 +133,7 @@ export async function createInvoiceRecord(
         vatAmount,
         totalAmount,
         status: InvoiceStatus.MANUAL_REVIEW,
+        createdById: userId,
         notes: input.notes,
         items: {
           create: preparedItems,
@@ -139,6 +155,7 @@ export async function matchSupplierInvoice(
   policy: MatchingPolicy = DEFAULT_MATCHING_POLICY
 ) {
   return await prisma.$transaction(async (tx) => {
+    await lockInvoice(tx, invoiceId);
     const invoice = await tx.invoiceRecord.findFirst({
       where: { id: invoiceId, tenantId },
       include: {
@@ -162,8 +179,14 @@ export async function matchSupplierInvoice(
       throw new AppError('Fatura kaydı bulunamadı.');
     }
 
-    // A MATCHED result is final: the database refuses to change its snapshot, so the request is turned down
-    // here with a message the person can act on instead of failing inside the transaction.
+    // MATCHED, approved and rejected results are final: the database refuses to change them, so the request is
+    // turned down here with a message the person can act on instead of failing inside the transaction.
+    if (invoice.status === InvoiceStatus.APPROVED) {
+      throw new AppError('Onaylanmış bir fatura yeniden eşleştirilemez; eşleştirme sonucu korunur.', 409);
+    }
+    if (invoice.status === InvoiceStatus.REJECTED) {
+      throw new AppError('Reddedilmiş bir fatura yeniden eşleştirilemez; eşleştirme sonucu korunur.', 409);
+    }
     if (invoice.snapshot?.status === InvoiceStatus.MATCHED) {
       throw new AppError('Eşleşmiş bir fatura yeniden eşleştirilemez; eşleştirme sonucu korunur.', 409);
     }
@@ -370,5 +393,51 @@ export async function matchSupplierInvoice(
     });
 
     return { invoice: updatedInvoice, snapshot };
+  });
+}
+
+/** Settles an invoice that came out with differences; the match record stays as the evidence it was decided on. */
+export async function decideInvoiceDifference(
+  tenantId: string,
+  userId: string,
+  invoiceId: string,
+  decision: 'APPROVED' | 'REJECTED',
+  reason: string
+) {
+  const trimmed = reason.trim();
+  if (!trimmed) throw new AppError('Gerekçe zorunludur.');
+
+  return await prisma.$transaction(async (tx) => {
+    await lockInvoice(tx, invoiceId);
+    const invoice = await tx.invoiceRecord.findFirst({ where: { id: invoiceId, tenantId } });
+    if (!invoice) throw new AppError('Fatura kaydı bulunamadı.', 404);
+    if (!MISMATCH_STATUSES.includes(invoice.status)) {
+      throw new AppError(
+        `Yalnızca fark çıkmış fatura onaylanabilir veya reddedilebilir. (Mevcut: ${INVOICE_STATUS_LABELS[invoice.status]})`,
+        409
+      );
+    }
+
+    const decided = await tx.invoiceRecord.update({
+      where: { id: invoice.id },
+      data: { status: decision, decidedById: userId, decidedAt: new Date(), decisionReason: trimmed },
+    });
+    // Written through tx, unlike createAuditLog: a decision that cannot be recorded must not stand.
+    await tx.auditLog.create({
+      data: {
+        tenantId,
+        userId,
+        action: decision === 'APPROVED' ? 'INVOICE_APPROVE' : 'INVOICE_REJECT',
+        entity: 'InvoiceRecord',
+        entityId: invoice.id,
+        details: {
+          supplierInvoiceNumber: invoice.supplierInvoiceNumber,
+          previousStatus: invoice.status,
+          status: decision,
+          reason: trimmed,
+        },
+      },
+    });
+    return decided;
   });
 }
