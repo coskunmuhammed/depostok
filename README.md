@@ -137,6 +137,8 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 > Karar (13 Aralık 2026): cihaz olarak Hugin S1, PC Link (Gateway) bağlantısıyla seçildi; API belgeleri açık ve 20 günlük deneme sunuluyor. Mağaza pilotu bu bağlantıyla birlikte başlar; araştırmaya göre satış yazılımının cihaza bağlı olması zorunlu (VUK 483). Ayrıntı: [karar kaydı](docs/KARARLAR.md).
 >
 > Karar (14 Aralık 2026): aynı günkü kısmi kart iadesi Z raporundan sonra bankaya gönderilir, çünkü cihaz gün kapanmadan istenen kısmi iadeyi ödemenin tamamının iptaline çeviriyor. Her mali sicil numarası ayrı cihaz kaydıdır, çünkü yeni cihazın fiş ve Z sayaçları baştan başlar.
+>
+> Karar (14 Aralık 2026): bu bağlantı gerçek cihazda denenmeden kabul edildi, çünkü Hugin test cihazı ve test anahtarı henüz yok; akışlar taklit cihazla denendi. Cihaz gelince deneme yapılır; o zamana kadar mağazada yazar kasa bağlamayın.
 
 Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
 
@@ -163,7 +165,7 @@ Yazar kasalı kasada ödeme ekranında **Fatura istiyor** seçilir. Önce fatura
 
 Başka bir entegratöre geçmek için `src/lib/einvoice/types.ts` içindeki `EInvoiceProvider` arayüzünü uygulayın, yeni sağlayıcıyı `src/lib/einvoice/index.ts` içine ekleyin ve `EINVOICE_PROVIDER` ile seçin. Geçmeden önce **Fiş Bekliyor** durumundaki faturalı satışları sonuçlandırın: bekleyen faturaya yeni entegratörden bakılır. Daha önce kesilen faturalar eski entegratörde kalır.
 
-Ne yazar kasa ne de Nilvera bağlantısı henüz gerçek hesapla denendi; canlı satıştan önce Hugin'in test cihazı ve Nilvera'nın test ortamıyla deneyin.
+Yazar kasa bağlantısı gerçek cihazda, Nilvera bağlantısı gerçek hesapla henüz denenmedi; bir kasaya cihaz bağlamadan ya da canlı fatura kesmeden önce Hugin'in test cihazı ve Nilvera'nın test ortamıyla deneyin.
 
 ## Veritabanı ve migration'lar
 
