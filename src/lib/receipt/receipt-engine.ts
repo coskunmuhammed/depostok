@@ -93,20 +93,6 @@ export class FutureEscPosProvider implements ReceiptPrinterProvider {
   }
 }
 
-export class FutureFiscalDeviceProvider implements ReceiptPrinterProvider {
-  name = 'FutureFiscalDeviceProvider';
-
-  async printReceipt(data: SaleReceiptData, options?: PrintOptions): Promise<PrintResult> {
-    const htmlContent = generateReceiptHtml(data, options?.width || data.width || '80mm');
-    return {
-      success: true,
-      htmlContent,
-      copyNumber: data.copyNumber || 1,
-      message: 'Resmi ÖKC / Mali Cihaz Entegrasyon Altyapısı (Gelecek Sürüm).',
-    };
-  }
-}
-
 /**
  * Generate Responsive & Pixel-Accurate Thermal Receipt HTML/CSS
  */
@@ -293,10 +279,15 @@ export class ReceiptPrintEngine {
           register: true,
           user: true,
           receiptLogs: true,
+          fiscalJobs: { where: { kind: 'SALE' }, select: { id: true } },
         },
       });
 
       if (!sale) throw new AppError('Satış kaydı bulunamadı.');
+      // The receipt of such a sale is the one the fiscal device prints; a look-alike must not exist beside it.
+      if (sale.fiscalJobs.length) {
+        throw new AppError('Bu satışın fişi yazar kasadan kesilir; uygulama ayrıca bilgi fişi basmaz.', 409);
+      }
 
       const isReprint = sale.receiptLogs.length > 0;
       const copyNumber = sale.receiptLogs.length + 1;

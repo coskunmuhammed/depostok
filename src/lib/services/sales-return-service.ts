@@ -6,6 +6,7 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { reversePointsInTx } from '@/lib/services/loyalty-service';
 import { MovementType, SaleStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
+import { invoiceLines, isBusinessBuyer, queueCardRefund, receiptRequest } from '@/lib/services/fiscal-service';
 
 export interface SalesReturnItemInput {
   saleItemId: string;
@@ -21,6 +22,8 @@ export interface ProcessSalesReturnInput {
   items: SalesReturnItemInput[];
   reason?: string;
   refundPaymentType?: string;
+  /** The business buyer's return invoice. */
+  buyerInvoiceNo?: string;
   idempotencyKey?: string;
 }
 
@@ -48,6 +51,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         returns: { include: { items: true } },
         register: true,
         warehouse: true,
+        eInvoice: true,
       },
     });
 
@@ -57,6 +61,15 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
 
     if (sale.status === SaleStatus.CANCELLED || sale.status === SaleStatus.RETURNED) {
       throw new AppError('Bu satış zaten tamamen iptal veya iade edilmiş.');
+    }
+
+    if (sale.status !== SaleStatus.COMPLETED && sale.status !== SaleStatus.PARTIALLY_RETURNED) {
+      throw new AppError('Yalnız tamamlanmış satış iade alınabilir.');
+    }
+
+    const buyerInvoiceNo = isBusinessBuyer(sale.eInvoice) ? String(input.buyerInvoiceNo ?? '').trim() : null;
+    if (buyerInvoiceNo === '') {
+      throw new AppError('Alıcı VKN’li bir işletme: iade için alıcının kestiği iade faturasının numarasını girin.');
     }
 
     // 3. Find default location & quarantine location
@@ -94,6 +107,11 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       }
     }
 
+    // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid:
+    // each line's share of it, to the kuruş, as the invoice splits it.
+    const fiscal = await tx.fiscalJob.count({ where: { saleId: sale.id } });
+    const paidLines = fiscal ? invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null })) : null;
+
     let totalRefundAmount = 0;
     const validatedReturnItems: any[] = [];
     const stockMovementItems: any[] = [];
@@ -117,26 +135,42 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         );
       }
 
-      const unitRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
-      const lineRefundTotal = unitRefundPrice * itemInput.quantity;
-      totalRefundAmount += lineRefundTotal;
+      const listRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
+      // One [quantity, unit price] per distinct price: a line's kuruş do not always divide evenly by its pieces.
+      let priced: Array<[number, number]> = [[itemInput.quantity, listRefundPrice]];
+      if (paidLines) {
+        const linePaid = Math.round(paidLines[sale.items.indexOf(saleItem)].paid * 100);
+        // Counted cumulatively, so returns in any number of steps add up to exactly what the line cost.
+        const upTo = (pieces: number) => Math.round((linePaid * pieces) / saleItem.quantity);
+        const kurus = upTo(previouslyReturned + itemInput.quantity) - upTo(previouslyReturned);
+        const unit = Math.floor(kurus / itemInput.quantity);
+        const extra = kurus - unit * itemInput.quantity;
+        priced = [
+          [itemInput.quantity - extra, unit / 100],
+          [extra, (unit + 1) / 100],
+        ];
+      }
 
       const targetLocationId = itemInput.isDamaged ? targetQuarantineLocationId : targetSellableLocationId;
 
-      validatedReturnItems.push({
-        variantId: saleItem.variantId,
-        quantity: itemInput.quantity,
-        refundPrice: unitRefundPrice,
-        isDamaged: itemInput.isDamaged || false,
-        reason: itemInput.reason || input.reason || null,
-        targetLocationId,
-      });
+      for (const [quantity, refundPrice] of priced) {
+        if (!quantity) continue;
+        totalRefundAmount = Math.round((totalRefundAmount + refundPrice * quantity) * 100) / 100;
+        validatedReturnItems.push({
+          variantId: saleItem.variantId,
+          quantity,
+          refundPrice,
+          isDamaged: itemInput.isDamaged || false,
+          reason: itemInput.reason || input.reason || null,
+          targetLocationId,
+        });
+      }
 
       stockMovementItems.push({
         variantId: saleItem.variantId,
         targetLocationId,
         quantity: itemInput.quantity,
-        unitPrice: unitRefundPrice,
+        unitPrice: priced[0][1],
       });
     }
 
@@ -151,6 +185,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         returnNumber,
         refundAmount: totalRefundAmount,
         reason: input.reason || 'Müşteri İadesi',
+        buyerInvoiceNo,
       },
     });
 
@@ -200,10 +235,13 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
     // register when that till has no open session; without this entry the expected cash still counts
     // money the customer took back.
     const paid = sale.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-    const paidCash = sale.payments
-      .filter((p) => p.paymentType === 'CASH')
-      .reduce((sum, p) => sum + Number(p.amount), 0);
-    const cashRefund = paid > 0 ? Math.round(((totalRefundAmount * paidCash) / paid) * 100) / 100 : 0;
+    const refundShare = (...types: string[]) => {
+      const part = sale.payments
+        .filter((p) => types.includes(p.paymentType))
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+      return paid > 0 ? Math.round(((totalRefundAmount * part) / paid) * 100) / 100 : 0;
+    };
+    const cashRefund = refundShare('CASH');
     let openSession = null;
     for (const registerId of [input.registerId, sale.registerId]) {
       if (cashRefund > 0 && registerId && !openSession) {
@@ -226,6 +264,10 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         },
       });
     }
+
+    // The card gets neither the drawer's share of the refund nor the share paid by gift card or points.
+    const storedShare = refundShare('GIFT_CARD', 'LOYALTY_POINTS');
+    await queueCardRefund(tx, auth, sale.id, salesReturn.id, totalRefundAmount - cashRefund - storedShare);
 
     // 9. Audit Log
     await createAuditLog(

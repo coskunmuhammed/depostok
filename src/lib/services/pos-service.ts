@@ -10,6 +10,9 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
+import { einvoiceProvider } from '@/lib/einvoice';
+import type { InvoiceCustomer } from '@/lib/einvoice/types';
+import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
@@ -39,6 +42,8 @@ export interface CompleteSaleInput {
   idempotencyKey: string;
   /** Id of a MAX_DISCOUNT_OVERRIDE approval from the manager-override endpoint. */
   managerApprovalId?: string;
+  /** The customer asked for an invoice: an e-Arşiv is issued before the money is recorded on the device. */
+  invoice?: InvoiceCustomer;
 }
 
 export interface HoldSaleInput {
@@ -186,8 +191,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
   const payloadHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments }))
+    .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments, invoice: input.invoice }))
     .digest('hex');
+
+  // Outside the transaction: the integrator can take longer than one may stay open.
+  if (input.invoice) await refuseEInvoiceUser(input.invoice.taxNumber);
 
   return withTenantTransaction(auth.tenantId, async (tx) => {
     // 1. Permission Check
@@ -213,7 +221,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 
     if (existingSale) {
       if (existingSale.payloadHash && existingSale.payloadHash !== payloadHash) {
-        throw new AppError('IDEMPOTENCY_PAYLOAD_MISMATCH: Aynı işlem anahtarı farklı ödeme veya ürün grubu ile tekrar gönderilemez.', 409);
+        throw new AppError(
+          `Sepet değişmiş. Önceki basış ${existingSale.saleNumber} numaralı satışı kaydetti; onu kontrol edin, sonra sepeti temizleyip yalnız kalan ürünleri satın.`,
+          409,
+          'IDEMPOTENCY_PAYLOAD_MISMATCH'
+        );
       }
       return existingSale;
     }
@@ -412,6 +424,12 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       }
     }
 
+    const fiscalDevice = await findActiveDevice(tx, register.id);
+    if (fiscalDevice) {
+      await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate), !!input.invoice);
+    }
+    const invoiceCustomer = input.invoice ? assertInvoiceable(auth, input.invoice, !!fiscalDevice) : null;
+
     // 6. Generate Document Number & Receipt Token
     const saleNumber = await getNextDocumentNumber(tx, auth.tenantId, 'SAL');
     const receiptToken = crypto.randomBytes(16).toString('hex');
@@ -518,16 +536,26 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       });
     }
 
-    // 11. Mark Sale as COMPLETED
-    await tx.sale.update({
-      where: { id: sale.id },
-      data: {
-        status: SaleStatus.COMPLETED,
-        completedAt: new Date(),
-      },
-    });
+    // 11. Mark Sale as COMPLETED. With a fiscal device it is not until the device has printed the receipt.
+    if (fiscalDevice) {
+      await tx.sale.update({ where: { id: sale.id }, data: { status: SaleStatus.AWAITING_FISCAL } });
+      await tx.fiscalJob.create({
+        data: { tenantId: auth.tenantId, deviceId: fiscalDevice.id, saleId: sale.id, kind: 'SALE' },
+      });
+      if (invoiceCustomer) {
+        await tx.eInvoice.create({
+          data: { tenantId: auth.tenantId, saleId: sale.id, provider: einvoiceProvider().name, customer: { ...invoiceCustomer } },
+        });
+      }
+    } else {
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: { status: SaleStatus.COMPLETED, completedAt: new Date() },
+      });
+    }
 
-    if (input.customerId) {
+    // A sale waiting for its receipt earns when the receipt is out, so a cancelled one earns nothing.
+    if (input.customerId && !fiscalDevice) {
       await earnPointsInTx(tx, auth.tenantId, sale.id);
     }
 
@@ -571,7 +599,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       {
         tenantId: auth.tenantId,
         userId: auth.userId,
-        action: 'RETAIL_SALE_COMPLETE',
+        action: fiscalDevice ? 'RETAIL_SALE_AWAITING_FISCAL' : 'RETAIL_SALE_COMPLETE',
         entity: 'Sale',
         entityId: sale.id,
         details: {
@@ -795,6 +823,8 @@ export async function getSalesHistory(
           items: true,
           payments: true,
           returns: { include: { items: true } },
+          fiscalDocument: { select: { receiptNo: true } },
+          eInvoice: { select: { number: true, status: true, customer: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -804,7 +834,12 @@ export async function getSalesHistory(
     ]);
 
     return {
-      items,
+      // The buyer's details stay on the invoice; the till only needs to know whose document a return takes.
+      items: items.map(({ eInvoice, ...sale }) => ({
+        ...sale,
+        eInvoice: eInvoice && { number: eInvoice.number, status: eInvoice.status },
+        buyerIssuesReturnInvoice: isBusinessBuyer(eInvoice),
+      })),
       pagination: {
         page,
         limit,
@@ -831,6 +866,8 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
         customer: { select: { firstName: true, lastName: true } },
         items: true,
         payments: true,
+        fiscalDocument: { select: { receiptNo: true, createdAt: true } },
+        eInvoice: { select: { number: true, status: true } },
         returns: {
           include: {
             items: true,

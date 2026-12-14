@@ -35,11 +35,18 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 13 Aralık 2026 | Hedef mağaza pilotudur; işler parçalar hâlinde yürür (temel, güvenlik, yetki, ekranlar, kurulum ve veri aktarımı, kasa, canlıya alma, ÖKC, pilot). | Onaylanan 8–13 haftalık plan. | Sürüyor |
 | 13 Aralık 2026 | ~~Pilot ÖKC bağlantısını beklemez; ÖKC işi pilotun yanında yürür.~~ **Aşağıdaki kararla değişti.** | Pilot gecikmesin. | Geçersiz |
-| 13 Aralık 2026 | Pilot, ÖKC bağlantısıyla birlikte başlar. | Araştırmaya göre satış yazılımının ödeme kaydedici cihaza bağlı olması zorunlu (VUK 483) ve aykırılık cezaya yol açıyor. Kesin yorum için mali müşavire danışılmalı. | Henüz yok |
-| 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Henüz yok |
-| 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Henüz yok |
-| 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Henüz yok |
+| 13 Aralık 2026 | Pilot, ÖKC bağlantısıyla birlikte başlar. | Araştırmaya göre satış yazılımının ödeme kaydedici cihaza bağlı olması zorunlu (VUK 483) ve aykırılık cezaya yol açıyor. Kesin yorum için mali müşavire danışılmalı. | Bağlantı yazıldı; pilot henüz başlamadı |
+| 13 Aralık 2026 | Cihaz olarak Hugin S1 (Android yazar kasa, PC Link Gateway) hedeflenir. | API belgeleri açık, 20 günlük deneme var; en hızlı ve en kolay yol. Yıllık lisans bedeli henüz bilinmiyor. | Uygulandı; gerçek cihazda denenmedi |
+| 13 Aralık 2026 | e-Arşiv faturaları bir özel entegratörün API'siyle kesilir. | e-Arşiv için e-Fatura kaydı gerekir; entegratör API'si bu işi depostok içinden yürütür. | Uygulandı |
+| 13 Aralık 2026 | Entegratör olarak şimdilik Nilvera kullanılır; fatura kısmı ayrı bir bağlantı katmanında tutulur ki sonradan Mysoft'a geçilebilsin. | Ayrı bir test ortamı olduğu için gerçek fatura kesmeden denenebilir. Geçiş olursa Nilvera'dan kesilmiş faturaların iptali ve PDF'i için o hesap bir süre açık kalmalı. | Uygulandı; gerçek hesapla denenmedi |
 | 13 Aralık 2026 | Pilot sunucusu (VPS) dışarıdan sağlanır, satın alma yapılmaz; demo pilot hazır olunca kurulur. | Sunucu dışarıdan sağlanacağı için satın alma gerekmiyor. | Henüz yok |
+| 14 Aralık 2026 | Aynı gün yapılan kısmi kart iadesi Z raporundan sonra bankaya gönderilir; tamamının iadesi aynı gün banka iptaliyle yapılır. | Yazar kasa, gün kapanmadan istenen kısmi iadeyi tüm işlemin iptaline çeviriyor. Bekletince kayıt bankayla tutar; müşteri parasını gün sonundan sonra alır. | Uygulandı; gerçek cihazda denenmedi |
+| 14 Aralık 2026 | Her yazar kasa sicil numarası ayrı cihaz kaydıdır; bir kasada tek cihaz etkindir. | Yeni cihazın fiş ve Z sayaçları baştan başlar; eski belgeler eski cihazda kalır, değişim için sicil numarasını yazmak yeter. | Uygulandı; gerçek cihazda denenmedi |
+| 14 Aralık 2026 | e-Fatura'ya kayıtlı alıcı satıştan önce Nilvera'dan sorgulanır; kasada e-Arşiv kesilmez, faturası Nilvera portalından e-Fatura olarak kesilir. | Bu alıcıya e-Arşiv düzenlenmemiş sayılır. Sorgulayıp yönlendirmek yasal hatayı küçük işle kapatır. | Uygulandı; gerçek hesapla denenmedi |
+| 14 Aralık 2026 | VKN'li alıcının iadesinde gider pusulası düzenlenmez; alıcının iade faturası numarası iadeye kaydedilir. | İşletmenin iadesinde belge alıcının iade faturasıdır. | Uygulandı; mali müşavir onayı bekliyor |
+| 14 Aralık 2026 | e-Arşiv denemesi şimdilik taklit Nilvera ile kalır; ekip Nilvera test hesabı açmaz. | Proje sahibi ayrıca neden belirtmedi; seçilen seçenek ek iş gerektirmiyor. Gerçek PDF biçimi ve fatura numara serisi henüz görülmedi. | Kod işi yok |
+| 14 Aralık 2026 | ÖKC bağlantısı gerçek cihazda denenmeden kabul edilir; yazar kasa, deneme yapılmadan mağazada bağlanmaz. Cihaz gelince 20 deneme satışı, aynı gün kısmi kart iadesi, faturalı tahsilat ve Z raporu denenir. | Hugin test cihazı ve test anahtarı henüz yok. Akışlar taklit cihazla denendi ve bir kasaya cihaz bağlanana kadar o kasanın satışları eskisi gibi yürür. | Kod işi yok |
+| 14 Aralık 2026 | Yazar kasalı kasada hediye kartı ve puanla ödeme alınır; ikisi de cihaza nakit dışı ödeme olarak gönderilir. | Her ödeme her kasada çalışsın. Gizlemek daha kısa sürerdi ama pilotta bu iki ödeme alınamazdı. | Uygulandı; mali müşavir onayı ve gerçek cihaz denemesi bekliyor |
 
 ## Stok bildirimleri
 
@@ -71,9 +78,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 
 Bunlar henüz karara bağlanmadı:
 
-- ÖKC: gün sonu alınmadan istenen kısmi kart iadesi nasıl ödensin?
-- ÖKC: bir kasanın yazar kasası değişince eski ve yeni cihazın kayıtları nasıl tutulsun?
 - Fatura uyuşmazlığı çözüm planının onayı (kim onaylayacak, yanlış fatura nasıl düzeltilecek).
 - Canlı ortam için alan adı.
-- Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı.
+- Mali müşavirle netleşecekler: defter türü ve e-Fatura kaydı; VKN'li (işletme) alıcının faturalı satıştan iadesinde alıcının iade faturasını kaydetmenin yeterli olup olmadığı ve gider pusulası düzenlenip düzenlenmeyeceği; satış yazılımının ödeme kaydedici cihaza bağlanma zorunluluğunun (VUK 483) bu mağazaya nasıl uygulanacağı; sadakat puanıyla ödemenin fişte ödeme mi indirim mi sayılacağı.
 - Pilot için mağazadan gelecekler: ürün listesi (barkod, beden, renk, fiyat), personel ve görevleri, donanım ve pilot günü.

@@ -41,3 +41,8 @@ export function formatNumber(numInput: number | string | null | undefined): stri
   const num = typeof numInput === 'string' ? parseFloat(numInput) : numInput;
   return new Intl.NumberFormat('tr-TR').format(num);
 }
+
+/** One value of a Z report comparison: the count fields are plain numbers, the rest are money. */
+export function formatZValue(field: string, value: number): string {
+  return field.endsWith('sayısı') ? String(value) : formatCurrency(value);
+}

@@ -11,6 +11,10 @@ export interface PosCustomer {
   lastName: string;
   phone?: string | null;
   customerCode: string;
+  taxNo?: string | null;
+  taxOffice?: string | null;
+  address?: string | null;
+  email?: string | null;
 }
 
 interface Props {
