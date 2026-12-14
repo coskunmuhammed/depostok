@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Stepper, FormSection, FormField, StepItem } from '@/components/ui/Tabs';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { api } from '@/lib/client/api';
@@ -18,6 +19,8 @@ interface Line {
   vatRate: number;
   discount: number;
 }
+
+type LineNumber = 'quantity' | 'unitPrice' | 'discount' | 'vatRate';
 
 const STEPS: StepItem[] = [
   { id: 1, title: 'Mal Kabul' },
@@ -163,29 +166,10 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
               <div key={l.goodsReceiptItemId} className="p-3 bg-slate-50 border rounded-lg space-y-2">
                 <div className="font-bold text-slate-900">{l.label}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {([
-                    ['quantity', 'Fatura Miktarı'],
-                    ['unitPrice', 'Birim Fiyat (₺)'],
-                    ['discount', 'Satır İskontosu (₺)'],
-                    ['vatRate', 'KDV Oranı (%)'],
-                  ] as const).map(([key, label]) => (
-                    <label key={key} className="block">
-                      <span className="text-[10px] font-semibold">{label}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={key === 'quantity' ? 1 : 0.01}
-                        aria-label={`${label}: ${l.label}`}
-                        value={l[key]}
-                        onChange={(e) =>
-                          update(l.goodsReceiptItemId, {
-                            [key]: key === 'quantity' ? parseInt(e.target.value) || 0 : parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className={fieldClass}
-                      />
-                    </label>
-                  ))}
+                  <LineField line={l} field="quantity" label="Fatura Miktarı" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
+                  <LineField line={l} field="unitPrice" label="Birim Fiyat (₺)" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
+                  <LineField line={l} field="vatRate" label="KDV Oranı (%)" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
+                  <LineDiscount line={l} onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
                 </div>
               </div>
             ))}
@@ -207,4 +191,66 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
       <WizardFooter step={step} lastStep={4} onStep={goTo} onSubmit={submit} submitLabel="Kaydet ve Eşleştir" submitting={submitting} />
     </div>
   );
+}
+
+function LineField({
+  line,
+  field,
+  label,
+  onChange,
+  ref,
+}: {
+  line: Line;
+  field: LineNumber;
+  label: string;
+  onChange: (patch: Partial<Line>) => void;
+  ref?: React.Ref<HTMLInputElement>;
+}) {
+  return (
+    <label className="block">
+      <span className="text-[10px] font-semibold">{label}</span>
+      <input
+        ref={ref}
+        type="number"
+        min={0}
+        step={field === 'quantity' ? 1 : 0.01}
+        aria-label={`${label}: ${line.label}`}
+        value={line[field]}
+        onChange={(e) => onChange({ [field]: field === 'quantity' ? parseInt(e.target.value) || 0 : parseFloat(e.target.value) || 0 })}
+        className={fieldClass}
+      />
+    </label>
+  );
+}
+
+// A line that arrives with a discount, such as one brought from the order, shows its field from the start, so that
+// discount is never out of sight; any other line keeps the field behind a button until it is pressed.
+function LineDiscount({ line, onChange }: { line: Line; onChange: (patch: Partial<Line>) => void }) {
+  const [shownOnArrival] = useState(line.discount !== 0);
+  const [open, setOpen] = useState(shownOnArrival);
+  const input = useRef<HTMLInputElement>(null);
+
+  // The pressed button is gone, so focus moves into the field it opened, with its 0 selected so typing replaces it.
+  useEffect(() => {
+    if (!open || shownOnArrival) return;
+    input.current?.focus();
+    input.current?.select();
+  }, [open, shownOnArrival]);
+
+  if (!open) {
+    return (
+      <div className="flex items-end">
+        <button
+          type="button"
+          aria-label={`İskonto ekle: ${line.label}`}
+          onClick={() => setOpen(true)}
+          className="w-full flex items-center justify-center gap-1 border border-dashed border-slate-300 rounded-lg p-2 text-xs font-semibold text-slate-600 bg-white hover:border-slate-400 hover:text-slate-900"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          İskonto ekle
+        </button>
+      </div>
+    );
+  }
+  return <LineField ref={input} line={line} field="discount" label="Satır İskontosu (₺)" onChange={onChange} />;
 }
