@@ -41,6 +41,12 @@ interface LineMatch {
 export interface InvoiceDetail {
   id: string;
   status: string;
+  supplierInvoiceNumber: string;
+  supplierId: string;
+  invoiceDate: string;
+  goodsReceiptId?: string | null;
+  replaces?: { supplierInvoiceNumber: string } | null;
+  replacedBy?: { id: string; supplierInvoiceNumber: string; status: string }[];
   createdBy?: { name: string } | null;
   decidedBy?: { name: string } | null;
   decidedAt?: string | null;
@@ -51,6 +57,7 @@ export interface InvoiceDetail {
   items: InvoiceLine[];
   snapshot?: {
     status: string;
+    matchedAt: string;
     totalDifference: Amount;
     vatDifference: Amount;
     details: LineMatch[] | null;
@@ -158,6 +165,26 @@ export function InvoiceDifferences({ invoice, canMatch }: { invoice: InvoiceDeta
             <dd className="font-mono text-slate-900">{invoice.goodsReceipt?.receiptNumber ?? '—'}</dd>
             <dt className="text-slate-500">Faturayı giren</dt>
             <dd className="text-slate-900">{invoice.createdBy?.name ?? 'Kayıtlı değil'}</dd>
+            {invoice.replaces && (
+              <>
+                <dt className="text-slate-500">Yerine geçtiği fatura</dt>
+                <dd className="font-mono text-slate-900">{invoice.replaces.supplierInvoiceNumber}</dd>
+              </>
+            )}
+            {!!invoice.replacedBy?.length && (
+              <>
+                <dt className="text-slate-500">Yerine girilen fatura</dt>
+                <dd className="font-mono text-slate-900">
+                  {invoice.replacedBy
+                    .map((r) =>
+                      r.status === 'CANCELLED' || r.status === 'REJECTED'
+                        ? `${r.supplierInvoiceNumber} (${labelFor(INVOICE_STATUS_LABELS, r.status)})`
+                        : r.supplierInvoiceNumber
+                    )
+                    .join(', ')}
+                </dd>
+              </>
+            )}
           </dl>
         </div>
         <div className="flex gap-6">
@@ -168,8 +195,9 @@ export function InvoiceDifferences({ invoice, canMatch }: { invoice: InvoiceDeta
 
       {!snapshot && (
         <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-orange-800">
-          Bu fatura henüz eşleştirilmedi
-          {canMatch ? '; beklenen değerler listedeki «Yeniden Eşleştir» ile hesaplanır.' : '.'}
+          {invoice.status === 'CANCELLED'
+            ? 'Bu fatura eşleştirilmeden iptal edildi.'
+            : `Bu fatura henüz eşleştirilmedi${canMatch ? '; beklenen değerler listedeki «Yeniden Eşleştir» ile hesaplanır.' : '.'}`}
         </p>
       )}
       {oldRecord && (

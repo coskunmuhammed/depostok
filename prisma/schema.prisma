@@ -1501,6 +1501,7 @@ enum InvoiceStatus {
   MANUAL_REVIEW
   APPROVED
   REJECTED
+  CANCELLED
 }
 
 model InvoiceRecord {
@@ -1526,17 +1527,23 @@ model InvoiceRecord {
   // Null on invoices recorded before this column existed.
   createdById           String?
   createdBy             User?         @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  // Set together when the difference is approved or rejected.
+  // Set together when the difference is approved or rejected, or the invoice is cancelled.
   decidedById           String?
   decidedBy             User?         @relation("InvoiceDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
   decidedAt             DateTime?
   decisionReason        String?
+  // The rejected or cancelled invoice this one was recorded in place of.
+  replacesInvoiceId     String?
+  replaces              InvoiceRecord?  @relation("InvoiceReplacement", fields: [replacesInvoiceId], references: [id], onDelete: NoAction)
+  replacedBy            InvoiceRecord[] @relation("InvoiceReplacement")
 
   items  InvoiceItem[]
   snapshot MatchResultSnapshot?
 
-  @@unique([tenantId, supplierId, supplierInvoiceNumber])
+  // The supplier's invoice number is unique among invoices that are not cancelled; that partial index is
+  // written in a migration, because the schema cannot express it.
   @@index([tenantId])
+  @@index([replacesInvoiceId])
 }
 
 model InvoiceItem {

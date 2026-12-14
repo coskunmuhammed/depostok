@@ -13,6 +13,7 @@ const createInvoiceSchema = z.object({
   invoiceDate: z.string().min(1, 'Fatura tarihi zorunludur.'),
   currency: z.string().optional(),
   notes: z.string().optional(),
+  replacesInvoiceId: z.string().optional(),
   items: z.array(
     z.object({
       purchaseOrderItemId: z.string().optional(),
@@ -44,6 +45,8 @@ export const GET = apiRoute([PERMISSIONS.INVOICE_MATCH_MANAGE, PERMISSIONS.INVOI
       // Names only: a whole user row carries the password and PIN hashes.
       createdBy: { select: { name: true } },
       decidedBy: { select: { name: true } },
+      replaces: { select: { supplierInvoiceNumber: true } },
+      replacedBy: { select: { id: true, supplierInvoiceNumber: true, status: true } },
       purchaseOrder: true,
       goodsReceipt: true,
       snapshot: true,

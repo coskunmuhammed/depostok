@@ -34,6 +34,8 @@ export default function InvoicesPage() {
   const [loadError, setLoadError] = useState('');
   const [warning, setWarning] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  // The invoice the wizard is correcting; its panel comes back when the wizard closes.
+  const [correcting, setCorrecting] = useState<InvoiceDetail | null>(null);
   const [user, setUser] = useState<{ roles: string[]; permissions: string[] }>();
 
   useEffect(() => {
@@ -189,7 +191,7 @@ export default function InvoicesPage() {
         />
       </Suspense>
 
-      {openInvoice && (
+      {openInvoice && !correcting && (
         <Drawer
           isOpen
           onClose={() => setOpenId(null)}
@@ -201,6 +203,11 @@ export default function InvoicesPage() {
             key={openInvoice.id}
             invoice={openInvoice.detail}
             canDecide={can('INVOICE_APPROVE')}
+            canMatch={canMatch}
+            onCorrect={() => {
+              setWarning('');
+              setCorrecting(openInvoice.detail);
+            }}
             onDecided={fetchInvoices}
           />
         </Drawer>
@@ -214,6 +221,18 @@ export default function InvoicesPage() {
             fetchInvoices();
           }}
         />
+      </Modal>
+
+      <Modal isOpen={!!correcting} onClose={() => setCorrecting(null)} maxWidth="2xl" title="Faturayı Düzelt">
+        {correcting && (
+          <InvoiceWizard
+            invoice={correcting}
+            onSaved={() => {
+              setCorrecting(null);
+              fetchInvoices();
+            }}
+          />
+        )}
       </Modal>
     </AppShell>
   );

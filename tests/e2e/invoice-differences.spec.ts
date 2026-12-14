@@ -173,7 +173,7 @@ test('an unmatched invoice says so, and rematching from the list does not open t
   const panel = await openPanel(page, billed.number);
   await expect(panel).toContainText('Bu fatura henüz eşleştirilmedi');
   await expectCell(line(panel, 'Keten Gömlek').discount, '0,00', '—', false);
-  await panel.getByRole('button').click();
+  await panel.getByRole('button', { name: 'Kapat' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await listRow(page, billed.number).getByRole('button', { name: 'Yeniden Eşleştir' }).click();
