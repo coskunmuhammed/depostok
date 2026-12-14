@@ -138,7 +138,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 >
 > Karar (14 Aralık 2026): aynı günkü kısmi kart iadesi Z raporundan sonra bankaya gönderilir, çünkü cihaz gün kapanmadan istenen kısmi iadeyi ödemenin tamamının iptaline çeviriyor. Her mali sicil numarası ayrı cihaz kaydıdır, çünkü yeni cihazın fiş ve Z sayaçları baştan başlar.
 >
-> Karar (14 Aralık 2026): bu bağlantı gerçek cihazda denenmeden kabul edildi, çünkü Hugin test cihazı ve test anahtarı henüz yok; akışlar taklit cihazla denendi. Cihaz gelince deneme yapılır; o zamana kadar mağazada yazar kasa bağlamayın.
+> Karar (14 Aralık 2026): bu bağlantı gerçek cihazda denenmeden kabul edildi, çünkü Hugin test cihazı ve test anahtarı henüz yok; akışlar taklit cihazla denendi. Cihaz gelince 20 deneme satışı, aynı gün kısmi kart iadesi, faturalı tahsilat ve Z raporu denenir; o zamana kadar mağazada yazar kasa bağlamayın.
 
 Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
 

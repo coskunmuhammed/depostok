@@ -45,7 +45,7 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | 14 Aralık 2026 | e-Fatura'ya kayıtlı alıcı satıştan önce Nilvera'dan sorgulanır; kasada e-Arşiv kesilmez, faturası Nilvera portalından e-Fatura olarak kesilir. | Bu alıcıya e-Arşiv düzenlenmemiş sayılır. Sorgulayıp yönlendirmek yasal hatayı küçük işle kapatır. | Uygulandı; gerçek hesapla denenmedi |
 | 14 Aralık 2026 | VKN'li alıcının iadesinde gider pusulası düzenlenmez; alıcının iade faturası numarası iadeye kaydedilir. | İşletmenin iadesinde belge alıcının iade faturasıdır. | Uygulandı; mali müşavir onayı bekliyor |
 | 14 Aralık 2026 | e-Arşiv denemesi şimdilik taklit Nilvera ile kalır; ekip Nilvera test hesabı açmaz. | Proje sahibi ayrıca neden belirtmedi; seçilen seçenek ek iş gerektirmiyor. Gerçek PDF biçimi ve fatura numara serisi henüz görülmedi. | Kod işi yok |
-| 14 Aralık 2026 | ÖKC bağlantısı gerçek cihazda denenmeden kabul edilir; yazar kasa, deneme yapılmadan mağazada bağlanmaz. Deneme cihaz gelince yapılır. | Hugin test cihazı ve test anahtarı henüz yok. Akışlar taklit cihazla denendi ve bir kasaya cihaz bağlanana kadar o kasanın satışları eskisi gibi yürür. | Kod işi yok |
+| 14 Aralık 2026 | ÖKC bağlantısı gerçek cihazda denenmeden kabul edilir; yazar kasa, deneme yapılmadan mağazada bağlanmaz. Cihaz gelince 20 deneme satışı, aynı gün kısmi kart iadesi, faturalı tahsilat ve Z raporu denenir. | Hugin test cihazı ve test anahtarı henüz yok. Akışlar taklit cihazla denendi ve bir kasaya cihaz bağlanana kadar o kasanın satışları eskisi gibi yürür. | Kod işi yok |
 
 ## Stok bildirimleri
 
