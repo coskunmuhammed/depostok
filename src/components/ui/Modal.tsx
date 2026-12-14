@@ -90,9 +90,10 @@ interface DrawerProps {
   title?: React.ReactNode;
   children: React.ReactNode;
   position?: 'right' | 'left';
+  maxWidth?: 'md' | '4xl';
 }
 
-export function Drawer({ isOpen, onClose, title, children, position = 'right' }: DrawerProps) {
+export function Drawer({ isOpen, onClose, title, children, position = 'right', maxWidth = 'md' }: DrawerProps) {
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -108,8 +109,11 @@ export function Drawer({ isOpen, onClose, title, children, position = 'right' }:
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} />
       <div
+        role="dialog"
+        aria-modal="true"
         className={clsx(
-          'fixed inset-y-0 max-w-md w-full bg-white shadow-2xl border-slate-200 z-10 flex flex-col',
+          'fixed inset-y-0 w-full bg-white shadow-2xl border-slate-200 z-10 flex flex-col',
+          maxWidth === '4xl' ? 'max-w-4xl' : 'max-w-md',
           position === 'right' ? 'right-0 border-l' : 'left-0 border-r'
         )}
       >

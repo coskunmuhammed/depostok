@@ -7,7 +7,8 @@ import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { Modal } from '@/components/ui/Modal';
+import { Drawer, Modal } from '@/components/ui/Modal';
+import { InvoiceDifferences, type InvoiceDetail } from '@/components/purchasing/InvoiceDifferences';
 import { InvoiceWizard } from '@/components/purchasing/InvoiceWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -22,6 +23,7 @@ interface InvoiceRecordUI {
   totalAmount: number;
   currency: string;
   status: string;
+  detail: InvoiceDetail;
 }
 
 export default function InvoicesPage() {
@@ -30,6 +32,7 @@ export default function InvoicesPage() {
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [warning, setWarning] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchInvoices();
@@ -50,6 +53,7 @@ export default function InvoicesPage() {
           totalAmount: Number(inv.totalAmount || 0),
           currency: inv.currency || 'TRY',
           status: inv.status,
+          detail: inv,
         })));
       } else {
         setLoadError(data.error || 'Faturalar yüklenemedi.');
@@ -79,7 +83,16 @@ export default function InvoicesPage() {
     {
       key: 'supplierInvoiceNumber',
       header: 'Fatura No',
-      accessor: (item) => <span className="font-mono font-bold text-slate-900">{item.supplierInvoiceNumber}</span>,
+      // A button so the keyboard can open the invoice too; the rest of the row opens it on a click.
+      accessor: (item) => (
+        <button
+          type="button"
+          onClick={() => setOpenId(item.id)}
+          className="font-mono font-bold text-slate-900 hover:underline cursor-pointer"
+        >
+          {item.supplierInvoiceNumber}
+        </button>
+      ),
       sortable: true,
     },
     {
@@ -122,6 +135,8 @@ export default function InvoicesPage() {
     },
   ];
 
+  const openInvoice = invoices.find((item) => item.id === openId);
+
   return (
     <AppShell tenantName="Didim Kıyı Export" userEmail="admin@didimkiyi.com" roles={['ADMIN']}>
       <PageHeader
@@ -149,12 +164,24 @@ export default function InvoicesPage() {
           columns={columns}
           data={invoices}
           keyExtractor={(item) => item.id}
+          onRowClick={(item) => setOpenId(item.id)}
           isLoading={loading}
           totalCount={invoices.length}
           exportFileName="didim-fatura-eslestirme"
           searchPlaceholder="Fatura no veya tedarikçi arayın..."
         />
       </Suspense>
+
+      {openInvoice && (
+        <Drawer
+          isOpen
+          onClose={() => setOpenId(null)}
+          maxWidth="4xl"
+          title={<span className="font-mono">{openInvoice.supplierInvoiceNumber}</span>}
+        >
+          <InvoiceDifferences invoice={openInvoice.detail} />
+        </Drawer>
+      )}
 
       <Modal isOpen={isWizardOpen} onClose={() => setIsWizardOpen(false)} maxWidth="2xl" title="Tedarikçi Faturası Kayıt Sihirbazı">
         <InvoiceWizard
