@@ -189,12 +189,14 @@ test('invoice wizard records the invoice of a goods receipt and matches it', asy
 
 // Intent (this test and the next two): the invoice wizard brings each order line's discount and lets it be
 // edited, so the invoice of an order with a line discount, entered on screen as the supplier billed it, matches.
+// With the discount field behind a button, a discount brought from the order is on screen without a press.
 test('invoice wizard brings the order line discount and the invoice of a discounted order matches', async ({ page }) => {
   const f = await fixtures(page.request);
   const order = await approvedOrder(page.request, f, 100);
   const receipt = await completedReceipt(page.request, f, order);
 
   const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+  await expect(lineDiscount(page)).toBeVisible();
   await expect(lineDiscount(page)).toHaveValue('100');
   await next(page, 1);
   await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
@@ -237,6 +239,28 @@ test('invoice wizard saves the discount typed over the one brought from the orde
   await expect(page.getByRole('row').filter({ hasText: invoiceNumber })).toContainText('2.088,00');
   const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
   expect(Number(stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber).items[0].discountAmount)).toBe(60);
+});
+
+// Intent: a line with no discount shows an "İskonto ekle" button instead of an always open discount box, and
+// pressing it opens the box for typing the discount.
+test('invoice wizard opens the line discount from its button and saves what is typed', async ({ page }) => {
+  const f = await fixtures(page.request);
+  const order = await approvedOrder(page.request, f);
+  const receipt = await completedReceipt(page.request, f, order);
+
+  const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+  await expect(lineDiscount(page)).toHaveCount(0);
+  await page.getByRole('button', { name: /^İskonto ekle:/ }).click();
+  await expect(lineDiscount(page)).toBeFocused();
+  await page.keyboard.type('40');
+  await expect(lineDiscount(page)).toHaveValue('40');
+  await next(page, 1);
+  await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+  // (10 × 180 − 40) × 1.20
+  await expect(page.getByRole('row').filter({ hasText: invoiceNumber })).toContainText('2.112,00');
+  const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
+  expect(Number(stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber).items[0].discountAmount)).toBe(40);
 });
 
 // Intent: the panel is in Turkish, so the invoice list names each match outcome in Turkish while the stored

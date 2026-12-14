@@ -19,7 +19,10 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 
 **Faturalar** ekranındaki fatura kayıt sihirbazı (`/invoices`, **Yeni Fatura Kaydet**) kalemleri seçilen mal kabulden doldurur: fatura miktarı, birim fiyat, satır iskontosu (₺) ve KDV oranı. Satır iskontosu siparişin satır iskontosundan gelir; mal kabul siparişin bir kısmını kapsıyorsa kabul edilen miktara düşen payı yazılır (100 ₺ iskontolu 10 adetlik satırın 5 adedi için 50 ₺). Değerler faturada yazana göre değiştirilir; kaydedince eşleştirme faturayı sipariş ve mal kabulle karşılaştırır.
 
+İskontosu olmayan satırda iskonto kutusu kapalıdır; yerinde **İskonto ekle** düğmesi durur ve basınca kutu açılır, imleç kutuya geçer. Siparişten iskonto gelen satırda kutu baştan açıktır.
+
 - Karar (14 Aralık 2026): iskonto siparişten gelir ama değiştirilebilir. Gerekçe: iskontolu siparişin ekrandan girilen faturası hep fiyat farkı veriyordu ve tedarikçinin faturası siparişten farklı olabilir.
+- Karar (14 Aralık 2026): satır iskontosu sürekli açık bir kutu değil, basınca açılan bir düğmedir; siparişten iskonto gelen satırda kutu açık gelir. Gerekçe: iskonto her satırda boş bir kutu olarak durmasın, gerektiğinde girilsin; siparişten gelen iskonto ise gizlenmesin.
 
 ## Gereksinimler
 
