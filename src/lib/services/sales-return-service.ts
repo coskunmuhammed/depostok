@@ -110,7 +110,7 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
     // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid:
     // each line's share of it, to the kuruş, as the invoice splits it.
     const fiscal = await tx.fiscalJob.count({ where: { saleId: sale.id } });
-    const paid = fiscal ? invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null })) : null;
+    const paidLines = fiscal ? invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null })) : null;
 
     let totalRefundAmount = 0;
     const validatedReturnItems: any[] = [];
@@ -138,8 +138,8 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       const listRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
       // One [quantity, unit price] per distinct price: a line's kuruş do not always divide evenly by its pieces.
       let priced: Array<[number, number]> = [[itemInput.quantity, listRefundPrice]];
-      if (paid) {
-        const linePaid = Math.round(paid[sale.items.indexOf(saleItem)].paid * 100);
+      if (paidLines) {
+        const linePaid = Math.round(paidLines[sale.items.indexOf(saleItem)].paid * 100);
         // Counted cumulatively, so returns in any number of steps add up to exactly what the line cost.
         const upTo = (pieces: number) => Math.round((linePaid * pieces) / saleItem.quantity);
         const kurus = upTo(previouslyReturned + itemInput.quantity) - upTo(previouslyReturned);

@@ -410,6 +410,7 @@ export async function sendSaleToDevice(auth: AuthContext, saleId: string): Promi
     if (sale.payments.every((p) => p.paymentType === PaymentType.BANK_TRANSFER)) {
       await withTenantTransaction(auth.tenantId, async (tx) => {
         await tx.sale.update({ where: { id: saleId }, data: { status: SaleStatus.COMPLETED, completedAt: new Date() } });
+        await earnPointsInTx(tx, auth.tenantId, saleId);
         const done = await tx.fiscalJob.update({ where: { id: job.id }, data: { status: 'DONE', lastError: null } });
         await auditResult(tx, auth, done, 'DONE', null);
       });

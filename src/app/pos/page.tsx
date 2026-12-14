@@ -1979,7 +1979,6 @@ export default function PosTerminalPage() {
         onClose={() => setShowClosureModal(false)}
       />
 
-      {/* MODAL 6: RETURN MODAL */}
       {showFiscalDialog && fiscalSale && (
         <FiscalSaleDialog
           state={fiscalSale}
@@ -2032,6 +2031,7 @@ export default function PosTerminalPage() {
         </div>
       )}
 
+      {/* MODAL 6: RETURN MODAL */}
       {showReturnModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-4 flex flex-col max-h-[85vh]">

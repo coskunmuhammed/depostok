@@ -117,7 +117,7 @@ describe('Till sales on a fiscal device', () => {
   const buyer = { taxNumber: '10000000146', name: 'Ayşe Yılmaz', address: 'Atatürk Bulvarı 1', district: 'Didim', city: 'Aydın' };
   const sell = (
     payments: Array<{ paymentType: PaymentType; amount: number }>,
-    extra: { quantity?: number; cartDiscount?: number; invoice?: typeof buyer; as?: AuthContext } = {}
+    extra: { quantity?: number; cartDiscount?: number; invoice?: typeof buyer; as?: AuthContext; customerId?: string } = {}
   ) =>
     completeSale(extra.as ?? auth, {
       registerId,
@@ -126,6 +126,7 @@ describe('Till sales on a fiscal device', () => {
       payments,
       cartDiscount: extra.cartDiscount,
       invoice: extra.invoice,
+      customerId: extra.customerId,
       idempotencyKey: `fiscal-${Date.now()}-${++keys}`,
     });
   const card = (amount = PRICE) => [{ paymentType: CREDIT_CARD, amount }];
@@ -150,6 +151,24 @@ describe('Till sales on a fiscal device', () => {
     expect(Number(row.fiscalDocument!.vatTotal)).toBe(158.3);
     expect(await prisma.notification.count({ where: { tenantId, type: 'FISCAL_MISMATCH' } })).toBe(0);
     await expect(new ReceiptPrintEngine().printSaleReceipt(auth, sale.id)).rejects.toThrow('yazar kasadan kesilir');
+  });
+
+  // A till with a register must not quietly stop giving loyalty points.
+  it('gives a chosen customer their points once the receipt or the transfer invoice completes the sale', async () => {
+    const customerId = (await prisma.customer.create({
+      data: { tenantId, customerCode: `FIS-${Date.now()}`, firstName: 'Deniz', lastName: 'Aksoy' },
+    })).id;
+    const points = async () => Number((await prisma.loyaltyAccount.findUnique({ where: { customerId } }))?.pointsBalance ?? 0);
+
+    const paidByCard = (await sell(card(), { customerId }))!;
+    expect(await points()).toBe(0);
+    await sendSaleToDevice(auth, paidByCard.id);
+    // 1% of 499,90, cut to two decimals.
+    expect(await points()).toBe(4.99);
+
+    const transferred = (await sell([{ paymentType: BANK_TRANSFER, amount: PRICE }], { invoice: buyer, customerId }))!;
+    await sendSaleToDevice(auth, transferred.id);
+    expect(await points()).toBe(9.98);
   });
 
   it('refuses what one receipt cannot carry, and a new sale or a session close while one waits', async () => {
@@ -529,6 +548,27 @@ describe('Till sales on a fiscal device', () => {
     expect(Number(first.refundAmount) * 100 + Number(rest.refundAmount) * 100).toBeCloseTo(149969, 6);
     const voucher = await expenseVoucherHtml(auth, first.id);
     expect(voucher).toContain(`${Number(first.refundAmount).toFixed(2)} ₺</th></tr></table>`);
+  });
+
+  // Without the drawer's share taken off, the card would give back money the till already handed over.
+  it('splits a return of a cash and card sale between the drawer and the card', async () => {
+    const sale = (await sell(
+      [{ paymentType: CASH, amount: 400 }, { paymentType: CREDIT_CARD, amount: 599.8 }],
+      { quantity: 2 }
+    ))!;
+    await sendSaleToDevice(auth, sale.id);
+    const row = await saleRow(sale.id);
+
+    const salesReturn = (await processSalesReturn(auth, {
+      saleId: sale.id,
+      reason: 'Beden uymadı',
+      items: [{ saleItemId: row.items[0].id, variantId, quantity: 1, isDamaged: false }],
+    }))!;
+
+    // Half of the 999,80 comes back: 200,00 of the 400,00 cash and 299,90 of the 599,80 on the card.
+    const out = await prisma.cashMovement.findFirstOrThrow({ where: { tenantId, referenceId: salesReturn.id } });
+    expect(Number(out.amount)).toBe(200);
+    expect((await sendCardRefund(auth, salesReturn.id))?.amount).toBe(299.9);
   });
 
   it('sends a held refund although its own day’s Z report never reached the app', async () => {
