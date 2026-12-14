@@ -233,7 +233,7 @@ test('a match record written before lines carried their ids pairs them by produc
 
   const panel = await openPanel(page, billed.number);
 
-  await expect(panel).toContainText('Bu eski eşleştirme kaydında beklenen iskonto yok');
+  await expect(panel).toContainText('Bu eski eşleştirme kaydında beklenen iskonto yok; listedeki «Yeniden Eşleştir»');
   const shirt = line(panel, 'Keten Gömlek');
   await expectCell(shirt.price, '180,00', '180,00', false);
   await expectCell(shirt.discount, '0,00', '—', false);
@@ -242,6 +242,38 @@ test('a match record written before lines carried their ids pairs them by produc
   const shorts = line(panel, 'Kanvas Şort');
   await expectCell(shorts.price, '90,00', '90,00', false);
   await expect(shorts.difference).toHaveText('0,00 ₺Uyuşuyor');
+});
+
+test('an old record of a matched invoice does not offer the rematch that is refused for it', async ({ page }) => {
+  const order = await receivedOrder(page.request);
+  const source = await invoice(page.request, order, { discountAmount: 100 });
+  const billed = await invoice(page.request, order, { discountAmount: 100 }, { match: false });
+
+  // The database refuses to rewrite a matched record, so the old form is written as a new record.
+  const db = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
+  try {
+    const { id, invoiceId, details, policySnapshot, ...snapshot } = await db.matchResultSnapshot.findUniqueOrThrow({
+      where: { invoiceId: source.id },
+    });
+    await db.matchResultSnapshot.create({
+      data: {
+        ...snapshot,
+        invoiceId: billed.id,
+        policySnapshot: policySnapshot as object,
+        details: (details as any[]).map(
+          ({ invoiceItemId, invoicedDiscount, expectedDiscount, agreedDiscount, netPriceDiff, ...old }) => old
+        ),
+      },
+    });
+    await db.invoiceRecord.update({ where: { id: billed.id }, data: { status: 'MATCHED' } });
+  } finally {
+    await db.$disconnect();
+  }
+
+  const panel = await openPanel(page, billed.number);
+
+  await expect(panel).toContainText('Bu eski eşleştirme kaydında beklenen iskonto yok');
+  await expect(panel).not.toContainText('Yeniden Eşleştir');
 });
 
 test('an unmatched invoice says so, and rematching from the list does not open the panel', async ({ page }) => {

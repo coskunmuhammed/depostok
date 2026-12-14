@@ -45,6 +45,7 @@ export interface InvoiceDetail {
   goodsReceipt?: { receiptNumber: string } | null;
   items: InvoiceLine[];
   snapshot?: {
+    status: string;
     totalDifference: Amount;
     vatDifference: Amount;
     details: LineMatch[] | null;
@@ -165,7 +166,9 @@ export function InvoiceDifferences({ invoice }: { invoice: InvoiceDetail }) {
       )}
       {oldRecord && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-600">
-          Bu eski eşleştirme kaydında beklenen iskonto yok; listedeki «Yeniden Eşleştir» ile güncellenir.
+          Bu eski eşleştirme kaydında beklenen iskonto yok
+          {/* Rematching a matched result is refused, so it is not offered for one. */}
+          {snapshot?.status === 'MATCHED' ? '.' : '; listedeki «Yeniden Eşleştir» ile güncellenir.'}
         </p>
       )}
 
