@@ -91,7 +91,9 @@ function priceLine(line: InvoiceLineAmounts) {
   return { invoicedQuantity: line.invoicedQuantity, unitPrice, discountAmount, vatRate, vatAmount, lineTotal };
 }
 
-// Header totals are summed from the unrounded lines and rounded once, by the database.
+// Header totals are the sum of the lines given, rounded once by the database. A new invoice gives unrounded
+// lines; a correction gives untouched lines as stored, already rounded to the cent, so its header can differ by a
+// cent from pricing every line afresh.
 function invoiceTotals(lines: Array<{ vatAmount: Prisma.Decimal; lineTotal: Prisma.Decimal }>) {
   const vatAmount = lines.reduce((sum, l) => sum.add(l.vatAmount), new Prisma.Decimal(0));
   const totalAmount = lines.reduce((sum, l) => sum.add(l.lineTotal), new Prisma.Decimal(0));

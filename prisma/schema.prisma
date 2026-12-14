@@ -1540,8 +1540,9 @@ model InvoiceRecord {
   items  InvoiceItem[]
   snapshot MatchResultSnapshot?
 
-  // The supplier's invoice number is unique among invoices that are not cancelled; that partial index is
-  // written in a migration, because the schema cannot express it.
+  // The partial unique index InvoiceRecord_live_number_key (a supplier's invoice number is unique among invoices
+  // that are not cancelled) lives only in migration 20261214150100: Prisma cannot declare it, so delete any
+  // DROP INDEX of it that `migrate dev` writes.
   @@index([tenantId])
   @@index([replacesInvoiceId])
 }
