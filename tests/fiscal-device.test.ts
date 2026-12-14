@@ -11,6 +11,7 @@ import type { AuthContext } from '../src/lib/auth-context';
 import { createRegister, openRegisterSession, closeRegisterSession } from '../src/lib/services/register-service';
 import { completeSale, getSalesHistory } from '../src/lib/services/pos-service';
 import { processSalesReturn } from '../src/lib/services/sales-return-service';
+import { calculateExpectedSessionCash } from '../src/lib/services/cash-movement-service';
 import {
   cancelWaitingSale,
   checkConnection,
@@ -169,6 +170,17 @@ describe('Till sales on a fiscal device', () => {
     const transferred = (await sell([{ paymentType: BANK_TRANSFER, amount: PRICE }], { invoice: buyer, customerId }))!;
     await sendSaleToDevice(auth, transferred.id);
     expect(await points()).toBe(9.98);
+  });
+
+  // Money for a sale with no receipt was never collected, so the close must not ask for it.
+  it('expects no cash in the drawer for a sale that waits for its receipt or was taken back', async () => {
+    const expected = async () => (await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash;
+    const before = await expected();
+
+    const sale = (await sell([{ paymentType: CASH, amount: PRICE }]))!;
+    expect((await expected()) - before).toBe(0);
+    await cancelWaitingSale(auth, sale.id);
+    expect((await expected()) - before).toBe(0);
   });
 
   it('refuses what one receipt cannot carry, and a new sale or a session close while one waits', async () => {

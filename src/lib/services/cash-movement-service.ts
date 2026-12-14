@@ -109,7 +109,8 @@ export async function calculateExpectedSessionCash(
     where: {
       tenantId,
       paymentType: 'CASH',
-      sale: { registerSessionId },
+      // A sale waiting for its receipt, or taken back before it, keeps its payment rows but put no money in the drawer.
+      sale: { registerSessionId, status: { in: ['COMPLETED', 'PARTIALLY_RETURNED', 'RETURNED'] } },
     },
   });
   const cashSalesTotal = cashPayments.reduce((acc, p) => acc + Number(p.amount), 0);
