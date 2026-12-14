@@ -36,6 +36,7 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   MANUAL_REVIEW: 'İnceleme Bekliyor',
   APPROVED: 'Onaylandı',
   REJECTED: 'Reddedildi',
+  CANCELLED: 'İptal Edildi',
 };
 
 export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
@@ -194,6 +195,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   INVOICE_MATCH_MANAGE: 'Fatura Eşleştirildi',
   INVOICE_APPROVE: 'Fatura Farkı Onaylandı',
   INVOICE_REJECT: 'Fatura Reddedildi',
+  INVOICE_UPDATE: 'Fatura Düzeltildi',
+  INVOICE_CANCEL: 'Fatura İptal Edildi',
   CASH_REGISTER_CREATE: 'Kasa Tanımlandı',
   REGISTER_SESSION_OPEN: 'Kasa Açıldı',
   REGISTER_SESSION_CLOSE: 'Kasa Kapatıldı',

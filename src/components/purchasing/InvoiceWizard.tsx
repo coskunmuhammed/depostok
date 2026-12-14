@@ -7,9 +7,13 @@ import { formatCurrency, formatDate } from '@/lib/formatters';
 import { api } from '@/lib/client/api';
 import { postJson, lineTotal, discountShare } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
+import type { InvoiceDetail } from './InvoiceDifferences';
+import { INVOICE_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { FormError } from '@/components/ui/FormError';
 
 interface Line {
+  /** The receipt item a new invoice bills, or the invoice item being corrected. */
+  key: string;
   goodsReceiptItemId: string;
   purchaseOrderItemId?: string;
   variantId: string;
@@ -31,29 +35,63 @@ const STEPS: StepItem[] = [
 
 const today = () => new Date().toLocaleDateString('en-CA');
 
-/** `onSaved` closes the wizard; a warning means the invoice was saved but not matched. */
-export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void }) {
+/** A recorded invoice's lines, as the correction wizard starts them. */
+function recordedLines(invoice: InvoiceDetail): Line[] {
+  return invoice.items.map((i) => ({
+    key: i.id,
+    goodsReceiptItemId: '',
+    variantId: i.variantId,
+    label: `${i.variant.product.name} (${i.variant.color} - ${i.variant.size}) · ${i.variant.variantSku}`,
+    quantity: i.invoicedQuantity,
+    unitPrice: Number(i.unitPrice),
+    vatRate: Number(i.vatRate),
+    discount: Number(i.discountAmount),
+  }));
+}
+
+/**
+ * Records a new invoice, or corrects `invoice`. `onSaved` closes the wizard; a warning means a new invoice
+ * was saved but not matched.
+ */
+export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceDetail; onSaved: (warning?: string) => void }) {
   const { step, goTo, error, setError, setLoadError } = useWizardSteps();
   const [receipts, setReceipts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [receiptId, setReceiptId] = useState('');
-  const [number, setNumber] = useState('');
-  const [date, setDate] = useState(today);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceDetail[]>([]);
+  const [number, setNumber] = useState(edited?.supplierInvoiceNumber ?? '');
+  const [date, setDate] = useState(() => edited?.invoiceDate.slice(0, 10) ?? today());
+  const [lines, setLines] = useState<Line[]>(() => (edited ? recordedLines(edited) : []));
   const [submitting, setSubmitting] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
+  // A correction keeps its supplier and goods receipt, so it has nothing to choose from.
+  const correction = !!edited;
   useEffect(() => {
-    Promise.all([api<any[]>('/api/v1/goods-receipts?status=COMPLETED'), api<any[]>('/api/v1/purchase-orders')])
-      .then(([r, o]) => {
+    if (correction) return;
+    Promise.all([
+      api<any[]>('/api/v1/goods-receipts?status=COMPLETED'),
+      api<any[]>('/api/v1/purchase-orders'),
+      api<InvoiceDetail[]>('/api/v1/invoices'),
+    ])
+      .then(([r, o, i]) => {
         setReceipts(r);
         setOrders(o);
+        setInvoices(i);
         setLoaded(true);
       })
       .catch((e) => setLoadError(e.message));
-  }, [setLoadError]);
+  }, [setLoadError, correction]);
 
   const receipt = receipts.find((r) => r.id === receiptId);
+  const supplierName = edited ? edited.supplier?.company : receipt?.supplier.company;
+  const receiptNumber = edited ? edited.goodsReceipt?.receiptNumber : receipt?.receiptNumber;
+
+  // What this receipt has already been billed with. The list is newest first.
+  const billed = receiptId ? invoices.filter((i) => i.goodsReceiptId === receiptId) : [];
+  const closed = (status: string) => status === 'REJECTED' || status === 'CANCELLED';
+  const live = billed.filter((i) => !closed(i.status));
+  const replaced = billed.find((i) => closed(i.status) && !i.replacedBy?.some((r) => !closed(r.status)));
 
   const selectReceipt = (id: string) => {
     setReceiptId(id);
@@ -65,6 +103,7 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
           const orderItem = orderItems.find((o) => o.id === i.purchaseOrderItemId);
           const quantity = i.acceptedQuantity + i.damagedAcceptedQuantity;
           return {
+            key: i.id,
             goodsReceiptItemId: i.id,
             purchaseOrderItemId: i.purchaseOrderItemId ?? undefined,
             variantId: i.variantId,
@@ -80,12 +119,12 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
   };
 
   const update = (id: string, patch: Partial<Line>) =>
-    setLines((prev) => prev.map((l) => (l.goodsReceiptItemId === id ? { ...l, ...patch } : l)));
+    setLines((prev) => prev.map((l) => (l.key === id ? { ...l, ...patch } : l)));
 
   const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, l.unitPrice, l.vatRate, l.discount), 0);
 
   const submit = async () => {
-    if (!receipt || !number.trim() || !date || lines.length === 0) {
+    if ((!edited && !receipt) || !number.trim() || !date || lines.length === 0) {
       setError('Mal kabul, fatura numarası, fatura tarihi ve en az bir kalem gereklidir.');
       return;
     }
@@ -97,11 +136,30 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
     setError('');
     let invoiceId = '';
     try {
+      if (edited) {
+        await api(`/api/v1/invoices/${edited.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            supplierInvoiceNumber: number.trim(),
+            invoiceDate: date,
+            items: lines.map((l) => ({
+              id: l.key,
+              invoicedQuantity: l.quantity,
+              unitPrice: l.unitPrice,
+              discountAmount: l.discount,
+              vatRate: l.vatRate,
+            })),
+          }),
+        });
+        onSaved();
+        return;
+      }
       const invoice = await postJson('/api/v1/invoices', {
         supplierInvoiceNumber: number.trim(),
         supplierId: receipt.supplierId,
         purchaseOrderId: receipt.purchaseOrderId ?? undefined,
         goodsReceiptId: receipt.id,
+        replacesInvoiceId: replaced?.id,
         invoiceDate: date,
         items: lines.map((l) => ({
           goodsReceiptItemId: l.goodsReceiptItemId,
@@ -129,7 +187,18 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
       <Stepper steps={STEPS} currentStep={step} onStepClick={goTo} />
       <FormError message={error} />
 
-      {step === 1 && (
+      {step === 1 && edited && (
+        <FormSection title="1. Faturalanan Mal Kabul">
+          <p className="sm:col-span-2 text-xs text-slate-700">
+            <span className="font-mono font-semibold">{receiptNumber ?? 'Mal kabulsüz'}</span> · {supplierName}
+          </p>
+          <p className="sm:col-span-2 text-xs text-slate-500">
+            Tedarikçi ve mal kabul düzeltilemez; yanlışsa faturayı iptal edip yeniden girin.
+          </p>
+        </FormSection>
+      )}
+
+      {step === 1 && !edited && (
         <FormSection title="1. Faturalanan Mal Kabul">
           <FormField label="Tamamlanmış Mal Kabul" required className="sm:col-span-2">
             <select aria-label="Tamamlanmış Mal Kabul" value={receiptId} onChange={(e) => selectReceipt(e.target.value)} className={fieldClass}>
@@ -143,6 +212,19 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
           </FormField>
           {loaded && receipts.length === 0 && (
             <p className="sm:col-span-2 text-xs text-slate-500">Faturalanacak tamamlanmış mal kabul yok.</p>
+          )}
+          {live.length > 0 && (
+            <p role="status" className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              Bu mal kabulün zaten bir faturası var:{' '}
+              {live.map((i) => `${i.supplierInvoiceNumber} (${labelFor(INVOICE_STATUS_LABELS, i.status)})`).join(', ')}.
+              Aynı malı ikinci kez faturalamadığınızdan emin olun.
+            </p>
+          )}
+          {replaced && (
+            <p role="status" className="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
+              Bu mal kabulün {replaced.status === 'REJECTED' ? 'reddedilmiş' : 'iptal edilmiş'} bir faturası var:{' '}
+              <span className="font-mono font-semibold">{replaced.supplierInvoiceNumber}</span>. Yeni fatura onun yerine geçer.
+            </p>
           )}
         </FormSection>
       )}
@@ -163,13 +245,13 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
           <div className="sm:col-span-2 space-y-3 text-xs">
             {lines.length === 0 && <p className="text-slate-500">Önce 1. adımda mal kabul seçin.</p>}
             {lines.map((l) => (
-              <div key={l.goodsReceiptItemId} className="p-3 bg-slate-50 border rounded-lg space-y-2">
+              <div key={l.key} className="p-3 bg-slate-50 border rounded-lg space-y-2">
                 <div className="font-bold text-slate-900">{l.label}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <LineField line={l} field="quantity" label="Fatura Miktarı" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
-                  <LineField line={l} field="unitPrice" label="Birim Fiyat (₺)" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
-                  <LineField line={l} field="vatRate" label="KDV Oranı (%)" onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
-                  <LineDiscount line={l} onChange={(patch) => update(l.goodsReceiptItemId, patch)} />
+                  <LineField line={l} field="quantity" label="Fatura Miktarı" onChange={(patch) => update(l.key, patch)} />
+                  <LineField line={l} field="unitPrice" label="Birim Fiyat (₺)" onChange={(patch) => update(l.key, patch)} />
+                  <LineField line={l} field="vatRate" label="KDV Oranı (%)" onChange={(patch) => update(l.key, patch)} />
+                  <LineDiscount line={l} onChange={(patch) => update(l.key, patch)} />
                 </div>
               </div>
             ))}
@@ -180,10 +262,11 @@ export function InvoiceWizard({ onSaved }: { onSaved: (warning?: string) => void
       {step === 4 && (
         <div className="p-4 bg-slate-50 border rounded-xl space-y-2 text-xs">
           <h4 className="font-bold text-sm text-slate-900 border-b pb-2">Fatura Özeti</h4>
-          <div><strong>Tedarikçi:</strong> {receipt?.supplier.company ?? 'Seçilmedi'}</div>
-          <div><strong>Mal Kabul:</strong> {receipt?.receiptNumber ?? 'Seçilmedi'}</div>
+          <div><strong>Tedarikçi:</strong> {supplierName ?? 'Seçilmedi'}</div>
+          <div><strong>Mal Kabul:</strong> {receiptNumber ?? 'Seçilmedi'}</div>
           <div><strong>Fatura No:</strong> {number || 'Girilmedi'}</div>
           <div><strong>Kalem Sayısı:</strong> {lines.length}</div>
+          {replaced && <div><strong>Yerine Geçtiği Fatura:</strong> {replaced.supplierInvoiceNumber}</div>}
           <div className="pt-2 text-sm font-black text-slate-900 border-t">KDV Dahil Toplam: {formatCurrency(total)}</div>
         </div>
       )}

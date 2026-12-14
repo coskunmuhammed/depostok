@@ -120,6 +120,7 @@ export function Drawer({ isOpen, onClose, title, children, position = 'right', m
         <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50/50">
           <h3 className="text-base font-bold text-slate-900">{title}</h3>
           <button
+            aria-label="Kapat"
             onClick={onClose}
             className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/50 transition-colors"
           >

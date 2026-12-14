@@ -11,7 +11,6 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 `development` dalında henüz olmayanlar:
 
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
-- Yanlış girilen faturayı düzeltme ya da iptal etme
 - Kasada nakit giriş-çıkışı, gün sonu (Z) raporu (yazar kasanın Z raporu **Yazar Kasa** ekranındadır), müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
 
 ## Fatura eşleştirme
@@ -31,6 +30,15 @@ Fark çıkan fatura aynı panelden kapatılır: gerekçe yazılır ve **Farkı o
 - Gerekçe hem onayda hem retde zorunludur.
 - **Yeniden Eşleştir** yalnızca henüz eşleştirilmemiş (**İnceleme Bekliyor**) faturada görünür.
 - Reddetme yalnızca depostok'taki kaydı kapatır; tedarikçiye ya da e-Fatura sistemine bir şey göndermez. Onaylanan fark stok maliyetine yansımaz.
+
+### Yanlış girilen faturayı düzeltme ve iptal
+
+Eşleşmemiş (İnceleme Bekliyor) ya da fark çıkmış faturanın ayrıntı panelinde, fatura eşleştirme yetkisi (`INVOICE_MATCH_MANAGE`) olan kullanıcı iki şey yapabilir:
+
+- **Faturayı düzelt:** sihirbaz kayıtlı değerlerle açılır (fatura no, tarih, miktar, birim fiyat, satır iskontosu, KDV oranı). Kaydedince toplamlar yeniden hesaplanır ve fatura aynı işlemde yeniden eşleştirilir; eski ve yeni değerler denetim kaydına yazılır. Tedarikçi ve mal kabul değiştirilemez, kalem eklenip çıkarılamaz.
+- **İptal et:** gerekçe ister. Fatura **İptal Edildi** durumuna geçer, ana sayfadaki fatura hata sayacından düşer ve aynı tedarikçi için aynı numara yeniden girilebilir.
+
+Eşleşmiş, onaylanmış, reddedilmiş ve iptal edilmiş faturada bu düğmeler yoktur. Yeni fatura girerken seçilen mal kabulün reddedilmiş ya da iptal edilmiş faturası varsa sihirbaz bunu gösterir ve yeni faturayı onun yerine geçen fatura olarak bağlar; mal kabulün başka bir faturası varsa uyarır.
 
 Bu seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KARARLAR.md) dosyasındadır.
 
@@ -190,14 +198,15 @@ Yazar kasa bağlantısı gerçek cihazda, Nilvera bağlantısı gerçek hesapla 
 - `prisma/migrations/20260726120100_rls_and_immutability`: satır bazlı güvenlik (RLS) politikaları, çalışma zamanı rolü için yetkiler ve değiştirilemezlik tetikleyicileri (tamamlanmış stok hareketleri, satışlar, mal kabul, tedarikçi iadesi, kapatılmış satın alma siparişleri, eşleşmiş fatura eşleştirme kayıtları, denetim kayıtları).
 - `prisma/migrations/20261214090000_matched_snapshot_own_status`: fatura eşleştirme kaydının tetikleyicisi, kaydın korunup korunmayacağına faturanın değil kaydın kendi durumuna bakarak karar verir.
 - `prisma/migrations/20261214120000_invoice_approval`: faturayı giren kişi ve onay ya da ret kararı alanları; onaylanmış ya da reddedilmiş fatura ile eşleştirme kaydı değiştirilemez.
+- `prisma/migrations/20261214150000_invoice_cancelled_status` ve `20261214150100_invoice_correction`: İptal Edildi durumu, yerine geçilen fatura alanı, iptal edilen faturanın numarasını serbest bırakan kısmi benzersizlik indeksi `InvoiceRecord_live_number_key` (yalnızca migration'da durur; `schema.prisma` bunu ifade edemez, `migrate dev` onun için bir `DROP INDEX` yazarsa o satırı silin) ve iptal edilmiş faturanın değiştirilemezliği.
 
 Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 
 ### Fatura eşleştirme sonucu
 
-Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResultSnapshot`) güncellenemez ve silinemez. Onaylanan (`APPROVED`) ve reddedilen (`REJECTED`) faturada hem eşleştirme kaydı hem faturanın kendisi korunur. `POST /api/v1/invoices/{id}/match` bu üç durumdaki faturayı yeniden eşleştirmez ve 409 yanıtı verir. İstek gövdesinden tolerans almaz; fark ancak gerekçeli onayla kapanır.
+Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResultSnapshot`) güncellenemez ve silinemez. Onaylanan (`APPROVED`), reddedilen (`REJECTED`) ve iptal edilen (`CANCELLED`) faturada hem eşleştirme kaydı hem faturanın kendisi korunur. `POST /api/v1/invoices/{id}/match` bu dört durumdaki faturayı yeniden eşleştirmez ve 409 yanıtı verir. İstek gövdesinden tolerans almaz; fark ancak gerekçeli onayla kapanır.
 
-`POST /api/v1/invoices/{id}/approve` ve `/reject` gövdede `{ "reason": "..." }` ister ve yalnızca fark durumundaki faturada çalışır.
+`POST /api/v1/invoices/{id}/approve` ve `/reject` gövdede `{ "reason": "..." }` ister ve yalnızca fark durumundaki faturada çalışır. Gövdede isteğe bağlı `matchedAt` (ekranda görülen eşleştirme kaydının zamanı) gönderilirse, fatura o zamandan sonra yeniden eşleşmişse karar 409 ile reddedilir. `PUT /api/v1/invoices/{id}` (düzeltme) ve `POST /api/v1/invoices/{id}/cancel` (gerekçeli iptal) yalnızca eşleşmemiş ya da fark durumundaki faturada çalışır.
 
 ### Önceden elle oluşturulmuş veritabanı
 
