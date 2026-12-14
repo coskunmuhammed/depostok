@@ -29,6 +29,7 @@ interface LineMatch {
   priceDiff: number;
   expectedPrice: number;
   expectedDiscount?: number;
+  agreedDiscount?: number;
   netPriceDiff?: number;
   expectedVatRate?: number;
   vatDiff?: number;
@@ -103,11 +104,19 @@ function differenceKinds(
   ].filter((kind): kind is string => Boolean(kind));
 }
 
-function Cell({ invoiced, expected, marked }: { invoiced: string; expected?: string; marked: boolean }) {
+interface CellProps {
+  invoiced: string;
+  expected?: string;
+  note?: string;
+  marked: boolean;
+}
+
+function Cell({ invoiced, expected, note, marked }: CellProps) {
   return (
     <td data-differs={marked || undefined} className={clsx('px-2 py-2 text-right whitespace-nowrap', marked && 'bg-rose-50')}>
       <div className={clsx(marked ? 'font-bold text-rose-700' : 'text-slate-900')}>{invoiced}</div>
       <div className="text-[11px] text-slate-500">{expected ?? '—'}</div>
+      {note && <div className="text-[11px] font-semibold text-slate-700">{note}</div>}
     </td>
   );
 }
@@ -198,7 +207,16 @@ export function InvoiceDifferences({ invoice }: { invoice: InvoiceDetail }) {
                   <Cell
                     invoiced={amount(line.discountAmount)}
                     expected={match?.expectedDiscount === undefined ? undefined : amount(match.expectedDiscount)}
-                    marked={match?.expectedDiscount !== undefined && differs(line.discountAmount, match.expectedDiscount)}
+                    // The price is judged at the invoiced quantity, so the discount cell is too. Where that
+                    // amount is not the expected one above it, it gets its own line.
+                    note={
+                      match?.agreedDiscount !== undefined &&
+                      match.expectedDiscount !== undefined &&
+                      differs(match.agreedDiscount, match.expectedDiscount)
+                        ? `${formatNumber(line.invoicedQuantity)} adet için ${amount(match.agreedDiscount)}`
+                        : undefined
+                    }
+                    marked={match?.agreedDiscount !== undefined && differs(line.discountAmount, match.agreedDiscount)}
                   />
                   <Cell
                     invoiced={rate(line.vatRate)}

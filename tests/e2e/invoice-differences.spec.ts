@@ -129,9 +129,9 @@ function line(panel: Locator, product: string) {
   };
 }
 
-/** A cell shows the invoiced value over the expected one and is marked when they differ. */
-async function expectCell(cell: Locator, invoiced: string, expected: string, marked: boolean) {
-  await expect(cell.locator('div')).toHaveText([invoiced, expected]);
+/** A cell shows the invoiced value over the expected one, then any `more` lines, and is marked or not. */
+async function expectCell(cell: Locator, invoiced: string, expected: string, marked: boolean, ...more: string[]) {
+  await expect(cell.locator('div')).toHaveText([invoiced, expected, ...more]);
   if (marked) await expect(cell).toHaveAttribute('data-differs', 'true');
   else await expect(cell).not.toHaveAttribute('data-differs');
 }
@@ -180,9 +180,24 @@ test('an over-billed quantity at the wrong VAT rate is marked as quantity and VA
 
   const shirt = line(panel, 'Keten Gömlek');
   await expectCell(shirt.quantity, '11', '10', true);
+  await expectCell(shirt.discount, '110,00', '100,00', false, '11 adet için 110,00');
   await expectCell(shirt.vat, '%10', '%20', true);
   await expectCell(shirt.total, '2.057,00', '2.040,00', true);
   await expect(shirt.difference).toHaveText('+17,00 ₺Miktar FarkıKDV Farkı');
+});
+
+// The captain's choice on the discount cell: the expected 100 stays, the 110 agreed for 11 units sits under
+// it, and the cell is marked by the same rule as the price difference label.
+test('a discount that falls short of the invoiced quantity is marked, with the amount agreed for that quantity', async ({ page }) => {
+  const order = await receivedOrder(page.request);
+  const billed = await invoice(page.request, order, { invoicedQuantity: 11, discountAmount: 100 });
+
+  const panel = await openPanel(page, billed.number);
+
+  const shirt = line(panel, 'Keten Gömlek');
+  await expectCell(shirt.discount, '100,00', '100,00', true, '11 adet için 110,00');
+  await expect(shirt.difference).toHaveText('+216,00 ₺Miktar FarkıFiyat Farkı');
+  await expectCell(line(panel, 'Kanvas Şort').discount, '0,00', '0,00', false);
 });
 
 // A kurus on the unit price is within its own tolerance; over 1000 units it makes the invoice a price mismatch.
@@ -209,7 +224,7 @@ test('a match record written before lines carried their ids pairs them by produc
   try {
     const snapshot = await db.matchResultSnapshot.findUniqueOrThrow({ where: { invoiceId: billed.id } });
     const details = (snapshot.details as any[])
-      .map(({ invoiceItemId, invoicedDiscount, expectedDiscount, netPriceDiff, ...old }) => old)
+      .map(({ invoiceItemId, invoicedDiscount, expectedDiscount, agreedDiscount, netPriceDiff, ...old }) => old)
       .sort((a, b) => a.expectedPrice - b.expectedPrice);
     await db.matchResultSnapshot.update({ where: { id: snapshot.id }, data: { details } });
   } finally {

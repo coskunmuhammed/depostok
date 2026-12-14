@@ -189,6 +189,7 @@ export async function matchSupplierInvoice(
       priceDiff: number;
       invoicedDiscount: number;
       expectedDiscount: number;
+      agreedDiscount: number;
       netPriceDiff: number;
       invoicedVatRate: number;
       expectedVatRate: number;
@@ -236,11 +237,12 @@ export async function matchSupplierInvoice(
         return invoicedNet.mul(quantity).div(invItem.invoicedQuantity);
       };
 
-      // Scaled to the expected quantity like expectedNet, so the expected price, discount and line total agree.
+      // The order line's discount covers its whole ordered quantity, so it is scaled like expectedNet: to the
+      // expected quantity it agrees with the expected line total, to the invoiced one with netPriceDiff.
       // Without an order line there is no agreed discount and expectedNet takes the invoice's own.
-      const expectedDiscount =
+      const discountFor = (quantity: number): Prisma.Decimal =>
         orderLine && orderLine.orderedQuantity > 0
-          ? toCents(orderLine.discountAmount.mul(expectedQty).div(orderLine.orderedQuantity))
+          ? toCents(orderLine.discountAmount.mul(quantity).div(orderLine.orderedQuantity))
           : invItem.discountAmount;
 
       const qtyDiff = invItem.invoicedQuantity - expectedQty;
@@ -283,7 +285,8 @@ export async function matchSupplierInvoice(
         expectedPrice,
         priceDiff,
         invoicedDiscount: Number(invItem.discountAmount),
-        expectedDiscount: Number(expectedDiscount),
+        expectedDiscount: Number(discountFor(expectedQty)),
+        agreedDiscount: Number(discountFor(invItem.invoicedQuantity)),
         netPriceDiff: Number(toCents(netPriceDiff)),
         invoicedVatRate: Number(invItem.vatRate),
         expectedVatRate: Number(expectedVatRate),
