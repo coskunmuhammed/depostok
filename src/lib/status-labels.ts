@@ -192,6 +192,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PURCHASE_ORDER_APPROVE: 'Satın Alma Siparişi Onaylandı',
   PURCHASE_ORDER_CANCEL: 'Satın Alma Siparişi İptal Edildi',
   INVOICE_MATCH_MANAGE: 'Fatura Eşleştirildi',
+  INVOICE_APPROVE: 'Fatura Farkı Onaylandı',
+  INVOICE_REJECT: 'Fatura Reddedildi',
   CASH_REGISTER_CREATE: 'Kasa Tanımlandı',
   REGISTER_SESSION_OPEN: 'Kasa Açıldı',
   REGISTER_SESSION_CLOSE: 'Kasa Kapatıldı',

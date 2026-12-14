@@ -32,10 +32,10 @@ type RouteContext = { params: Promise<Record<string, string>> };
 
 /**
  * A route handler that runs only for a signed-in, active user holding `permission`
- * (null: any signed-in user), with every query limited to that user's tenant.
+ * (null: any signed-in user; a list: any one of them), with every query limited to that user's tenant.
  */
 export function apiRoute<C = RouteContext>(
-  permission: PermissionCode | null,
+  permission: PermissionCode | PermissionCode[] | null,
   handler: (request: NextRequest, auth: AuthContext, context: C) => Promise<Response>,
   options: { allowPasswordChange?: boolean } = {}
 ) {

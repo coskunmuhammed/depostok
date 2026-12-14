@@ -80,7 +80,8 @@ function DataTableInner<T extends Record<string, any>>({
 
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-  const [visibleColumns, setVisibleColumns] = useState<string[]>(columns.map(c => c.key));
+  // What the person turned off, so a column a page adds later, once it knows their permissions, still shows.
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
   const [showColMenu, setShowColMenu] = useState(false);
   const [searchTerm, setSearchTerm] = useState(searchValue);
 
@@ -184,7 +185,7 @@ function DataTableInner<T extends Record<string, any>>({
     }
   };
 
-  const activeColumns = columns.filter(c => visibleColumns.includes(c.key));
+  const activeColumns = columns.filter(c => !hiddenColumns.includes(c.key));
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden space-y-0">
@@ -239,13 +240,13 @@ function DataTableInner<T extends Record<string, any>>({
                   >
                     <input
                       type="checkbox"
-                      checked={visibleColumns.includes(col.key)}
+                      checked={!hiddenColumns.includes(col.key)}
                       onChange={(e) => {
                         if (e.target.checked) {
-                          setVisibleColumns([...visibleColumns, col.key]);
+                          setHiddenColumns(hiddenColumns.filter(k => k !== col.key));
                         } else {
-                          if (visibleColumns.length > 1) {
-                            setVisibleColumns(visibleColumns.filter(k => k !== col.key));
+                          if (activeColumns.length > 1) {
+                            setHiddenColumns([...hiddenColumns, col.key]);
                           }
                         }
                       }}

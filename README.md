@@ -11,7 +11,7 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 `development` dalında henüz olmayanlar:
 
 - Canlı ortam kurulumu (sunucu, yedek, izleme)
-- Fatura uyuşmazlığını onaylama ya da reddetme akışı
+- Yanlış girilen faturayı düzeltme ya da iptal etme
 - Kasada nakit giriş-çıkışı, gün sonu (Z) raporu (yazar kasanın Z raporu **Yazar Kasa** ekranındadır), müşteri, fiyat listesi, hediye kartı ve sadakat ekranları
 
 ## Fatura eşleştirme
@@ -23,9 +23,16 @@ Verilen ürün ve yön kararları, tarih ve gerekçeleriyle [docs/KARARLAR.md](d
 - Karar (14 Aralık 2026): iskonto siparişten gelir ama değiştirilebilir. Gerekçe: iskontolu siparişin ekrandan girilen faturası hep fiyat farkı veriyordu ve tedarikçinin faturası siparişten farklı olabilir.
 - Karar (14 Aralık 2026): satır iskontosu sürekli açık bir kutu değil, basınca açılan bir düğmedir; siparişten iskonto gelen satırda kutu açık gelir. Gerekçe: iskonto her satırda boş bir kutu olarak durmasın, gerektiğinde girilsin; siparişten gelen iskonto ise gizlenmesin.
 
-**Faturalar** ekranında (`/invoices`) bir faturaya tıklayınca ayrıntı paneli açılır: toplam fark ve KDV farkı, her kalemde faturadaki ve beklenen miktar, birim fiyat, iskonto, KDV oranı ve satır toplamı, farklı hücreler ve farkın türü. Faturadaki miktar beklenenden farklıysa iskonto hücresi, o miktar için anlaşılan iskontoyu da yazar ve buna göre işaretlenir. Daha eski bir eşleştirme kaydında beklenen iskonto görünmez; uyuşmazlıktaki faturada **Yeniden Eşleştir** kaydı günceller, eşleşmiş faturanın kaydı değişmez.
+**Faturalar** ekranında (`/invoices`) bir faturaya tıklayınca ayrıntı paneli açılır: toplam fark ve KDV farkı, her kalemde faturadaki ve beklenen miktar, birim fiyat, iskonto, KDV oranı ve satır toplamı, farklı hücreler ve farkın türü. Faturadaki miktar beklenenden farklıysa iskonto hücresi, o miktar için anlaşılan iskontoyu da yazar ve buna göre işaretlenir. Daha eski bir eşleştirme kaydında beklenen iskonto görünmez.
 
-Farkı kapatma akışı henüz yapılmadı. Kararlaştırılan hâli: farkı Yönetici ve Müdür gerekçe yazarak onaylar ya da reddeder, faturayı giren de onaylayabilir; reddedilen faturanın yerine yeni fatura girilir ([kararlar](docs/KARARLAR.md)).
+Fark çıkan fatura aynı panelden kapatılır: gerekçe yazılır ve **Farkı onayla** ya da **Reddet** denir. Panel faturayı gireni, karar vereni, zamanı ve gerekçeyi gösterir; karar denetim kaydına da yazılır ve değiştirilemez. Onaylanan ve reddedilen fatura ana sayfadaki fatura hatası sayısından düşer (sayı en geç 15 saniye içinde güncellenir).
+
+- Karar vermek `INVOICE_APPROVE` yetkisi ister (ekranda "Fatura farkını onaylama ve reddetme"); Yönetici ve Müdür rolünde açık başlar. Faturayı giren kişi kendi faturasının farkını da onaylayabilir. **Faturalar** ekranını bu yetki ya da fatura eşleştirme yetkisi (`INVOICE_MATCH_MANAGE`) açar; fatura girmek ve eşleştirmek yalnızca ikincisiyle olur.
+- Gerekçe hem onayda hem retde zorunludur.
+- **Yeniden Eşleştir** yalnızca henüz eşleştirilmemiş (**İnceleme Bekliyor**) faturada görünür.
+- Reddetme yalnızca depostok'taki kaydı kapatır; tedarikçiye ya da e-Fatura sistemine bir şey göndermez. Onaylanan fark stok maliyetine yansımaz.
+
+Bu seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KARARLAR.md) dosyasındadır.
 
 ## Gereksinimler
 
@@ -182,12 +189,15 @@ Yazar kasa bağlantısı gerçek cihazda, Nilvera bağlantısı gerçek hesapla 
 - `prisma/migrations/20261213180000_runtime_role_login_lookup`: giriş sırasında e-postadan kiracıyı bulan işlev.
 - `prisma/migrations/20260726120100_rls_and_immutability`: satır bazlı güvenlik (RLS) politikaları, çalışma zamanı rolü için yetkiler ve değiştirilemezlik tetikleyicileri (tamamlanmış stok hareketleri, satışlar, mal kabul, tedarikçi iadesi, kapatılmış satın alma siparişleri, eşleşmiş fatura eşleştirme kayıtları, denetim kayıtları).
 - `prisma/migrations/20261214090000_matched_snapshot_own_status`: fatura eşleştirme kaydının tetikleyicisi, kaydın korunup korunmayacağına faturanın değil kaydın kendi durumuna bakarak karar verir.
+- `prisma/migrations/20261214120000_invoice_approval`: faturayı giren kişi ve onay ya da ret kararı alanları; onaylanmış ya da reddedilmiş fatura ile eşleştirme kaydı değiştirilemez.
 
 Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 
 ### Fatura eşleştirme sonucu
 
-Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResultSnapshot`) güncellenemez ve silinemez. `POST /api/v1/invoices/{id}/match` böyle bir faturayı yeniden eşleştirmez ve 409 yanıtı verir; Fatura Eşleştirme ekranındaki **Yeniden Eşleştir** düğmesi de bu mesajı gösterir. Uyuşmazlık durumundaki bir fatura yeniden eşleştirilebilir ve sonuç Eşleşti çıkarsa kaydı o andan sonra korunur.
+Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResultSnapshot`) güncellenemez ve silinemez. Onaylanan (`APPROVED`) ve reddedilen (`REJECTED`) faturada hem eşleştirme kaydı hem faturanın kendisi korunur. `POST /api/v1/invoices/{id}/match` bu üç durumdaki faturayı yeniden eşleştirmez ve 409 yanıtı verir. İstek gövdesinden tolerans almaz; fark ancak gerekçeli onayla kapanır.
+
+`POST /api/v1/invoices/{id}/approve` ve `/reject` gövdede `{ "reason": "..." }` ister ve yalnızca fark durumundaki faturada çalışır.
 
 ### Önceden elle oluşturulmuş veritabanı
 

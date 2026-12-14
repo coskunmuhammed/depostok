@@ -9,6 +9,7 @@ import { DataTable, Column } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Drawer, Modal } from '@/components/ui/Modal';
 import { InvoiceDifferences, type InvoiceDetail } from '@/components/purchasing/InvoiceDifferences';
+import { InvoiceDecision } from '@/components/purchasing/InvoiceDecision';
 import { InvoiceWizard } from '@/components/purchasing/InvoiceWizard';
 import { FormError } from '@/components/ui/FormError';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -33,10 +34,20 @@ export default function InvoicesPage() {
   const [loadError, setLoadError] = useState('');
   const [warning, setWarning] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [user, setUser] = useState<{ roles: string[]; permissions: string[] }>();
 
   useEffect(() => {
     fetchInvoices();
+    fetch('/api/auth/me')
+      .then((res) => res.json())
+      .then((data) => setUser(data.user))
+      .catch(() => setLoadError('Yetkileriniz okunamadı. Sayfayı yenileyin.'));
   }, []);
+
+  // Only which buttons are drawn: the server checks the permission on every request.
+  const can = (permission: string) =>
+    !!user && (user.roles.includes('ADMIN') || user.permissions.includes(permission));
+  const canMatch = can('INVOICE_MATCH_MANAGE');
 
   const fetchInvoices = async () => {
     try {
@@ -118,22 +129,26 @@ export default function InvoicesPage() {
       accessor: (item) => <StatusBadge status={item.status} label={labelFor(INVOICE_STATUS_LABELS, item.status)} />,
       align: 'center',
     },
-    {
+  ];
+  if (canMatch) {
+    columns.push({
       key: 'actions',
       header: 'İşlemler',
-      accessor: (item) => (
-        <div className="flex items-center justify-end gap-2">
-          <button
-            onClick={() => handleMatch(item.id)}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1 rounded-lg shadow-xs transition-colors cursor-pointer"
-          >
-            Yeniden Eşleştir
-          </button>
-        </div>
-      ),
+      // Only an unmatched invoice is offered it: a difference is settled by approving or rejecting it.
+      accessor: (item) =>
+        item.status === 'MANUAL_REVIEW' && (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              onClick={() => handleMatch(item.id)}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1 rounded-lg shadow-xs transition-colors cursor-pointer"
+            >
+              Yeniden Eşleştir
+            </button>
+          </div>
+        ),
       align: 'right',
-    },
-  ];
+    });
+  }
 
   const openInvoice = invoices.find((item) => item.id === openId);
 
@@ -144,6 +159,7 @@ export default function InvoicesPage() {
         subtitle="Satın Alma Siparişi ↔ Mal Kabul İrsaliyesi ↔ Tedarikçi Faturası 3 yollu kalem bazlı analiz."
         breadcrumbs={[{ label: 'Faturalar' }]}
         actions={
+          canMatch && (
           <button
             onClick={() => {
               setWarning('');
@@ -154,6 +170,7 @@ export default function InvoicesPage() {
             <Plus className="w-4 h-4" />
             <span>Yeni Fatura Kaydet</span>
           </button>
+          )
         }
       />
 
@@ -179,7 +196,13 @@ export default function InvoicesPage() {
           maxWidth="4xl"
           title={<span className="font-mono">{openInvoice.supplierInvoiceNumber}</span>}
         >
-          <InvoiceDifferences invoice={openInvoice.detail} />
+          <InvoiceDifferences invoice={openInvoice.detail} canMatch={canMatch} />
+          <InvoiceDecision
+            key={openInvoice.id}
+            invoice={openInvoice.detail}
+            canDecide={can('INVOICE_APPROVE')}
+            onDecided={fetchInvoices}
+          />
         </Drawer>
       )}
 

@@ -1,26 +1,11 @@
 import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { PERMISSIONS } from '@/lib/permissions';
-import { matchSupplierInvoice, DEFAULT_MATCHING_POLICY } from '@/lib/services/invoice-matching-service';
-import { z } from 'zod';
+import { matchSupplierInvoice } from '@/lib/services/invoice-matching-service';
 
-const policySchema = z.object({
-  quantityTolerance: z.number().optional(),
-  unitPriceTolerance: z.number().optional(),
-  totalAmountTolerance: z.number().optional(),
-  vatAmountTolerance: z.number().optional(),
-}).optional();
-
-export const POST = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (req, auth, { params }: { params: Promise<{ id: string }> }) => {
+// The body is not read: a caller's own tolerances would turn a difference into MATCHED with no reason given.
+export const POST = apiRoute(PERMISSIONS.INVOICE_MATCH_MANAGE, async (_req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const body = await req.json().catch(() => ({}));
-  const policyInput = policySchema.parse(body);
-
-  const policy = {
-    ...DEFAULT_MATCHING_POLICY,
-    ...policyInput,
-  };
-
-  const result = await matchSupplierInvoice(auth.tenantId, auth.userId, id, policy);
+  const result = await matchSupplierInvoice(auth.tenantId, auth.userId, id);
   return NextResponse.json({ success: true, data: result });
 });
