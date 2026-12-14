@@ -29,7 +29,7 @@ import { ReceiptPrintEngine } from '../src/lib/receipt/receipt-engine';
 import { FakeHugin } from './support/fake-hugin';
 import { FakeNilvera } from './support/fake-nilvera';
 
-const { CASH, CREDIT_CARD, BANK_TRANSFER } = PaymentType;
+const { CASH, CREDIT_CARD, BANK_TRANSFER, GIFT_CARD, LOYALTY_POINTS } = PaymentType;
 const PRICE = 499.9;
 
 describe('Till sales on a fiscal device', () => {
@@ -181,6 +181,79 @@ describe('Till sales on a fiscal device', () => {
     expect((await expected()) - before).toBe(0);
     await cancelWaitingSale(auth, sale.id);
     expect((await expected()) - before).toBe(0);
+  });
+
+  // The captain chose that gift card and points payments reach the register as non-cash payments.
+  const storedValue = async () => {
+    const run = `${Date.now()}-${++keys}`;
+    const customerId = (await prisma.customer.create({
+      data: { tenantId, customerCode: `SV-${run}`, firstName: 'Deniz', lastName: 'Aksoy', loyaltyAccount: { create: { tenantId, pointsBalance: 50 } } },
+    })).id;
+    const code = `GC-FIS-${run}`;
+    await prisma.giftCard.create({ data: { tenantId, code, initialBalance: 499.8, currentBalance: 499.8 } });
+    const balances = async () => {
+      const gift = await prisma.giftCard.findFirstOrThrow({ where: { tenantId, code } });
+      const loyalty = await prisma.loyaltyAccount.findUniqueOrThrow({ where: { customerId } });
+      return { gift: Number(gift.currentBalance), status: gift.status, points: Number(loyalty.pointsBalance) };
+    };
+    return { customerId, code, balances };
+  };
+
+  it('prints gift card and points payments as their own types, apart from the cash and card totals', async () => {
+    const { customerId, code } = await storedValue();
+    const sale = (await sell(
+      [
+        { paymentType: GIFT_CARD, amount: 100, referenceNo: code },
+        { paymentType: LOYALTY_POINTS, amount: 50 },
+        { paymentType: CASH, amount: 149.9 },
+        { paymentType: CREDIT_CARD, amount: 200 },
+      ] as Parameters<typeof sell>[0],
+      { customerId }
+    ))!;
+
+    expect(await sendSaleToDevice(auth, sale.id)).toMatchObject({ saleStatus: 'COMPLETED' });
+
+    const sent = device.receipts.at(-1)!.body.payments.map((p: any) => [p.type, p.amount]);
+    expect(sent.sort()).toEqual([['CASH', '149.90'], ['EFT_POS', '200.00'], ['GIFT_CARD', '100.00'], ['LOYALTY_POINTS', '50.00']]);
+    const { cashTotal, cardTotal } = (await saleRow(sale.id)).fiscalDocument!;
+    expect([Number(cashTotal), Number(cardTotal)]).toEqual([149.9, 200]);
+  });
+
+  // A sale with no receipt spent nothing.
+  it('gives the gift card balance and the points back when a waiting sale is taken back', async () => {
+    const { customerId, code, balances } = await storedValue();
+    const sale = (await sell(
+      [
+        { paymentType: GIFT_CARD, amount: 499.8, referenceNo: code },
+        { paymentType: LOYALTY_POINTS, amount: 0.1 },
+      ] as Parameters<typeof sell>[0],
+      { customerId }
+    ))!;
+    expect(await balances()).toEqual({ gift: 0, status: 'FULLY_REDEEMED', points: 49.9 });
+
+    await cancelWaitingSale(auth, sale.id);
+
+    expect(await balances()).toEqual({ gift: 499.8, status: 'ACTIVE', points: 50 });
+  });
+
+  it('sends back to the card only the card share of a return partly paid by gift card', async () => {
+    const { code } = await storedValue();
+    const sale = (await sell(
+      [{ paymentType: GIFT_CARD, amount: 499.8, referenceNo: code }, ...card(500)] as Parameters<typeof sell>[0],
+      { quantity: 2 }
+    ))!;
+    await sendSaleToDevice(auth, sale.id);
+    const item = (await saleRow(sale.id)).items[0];
+
+    const returned = await processSalesReturn(auth, {
+      saleId: sale.id,
+      items: [{ saleItemId: item.id, variantId, quantity: 1 }],
+      registerId,
+    });
+
+    // Half of what was paid comes back, so half of the 500,00 on the card.
+    const refund = await prisma.fiscalJob.findFirstOrThrow({ where: { returnId: returned!.id } });
+    expect(Number(refund.amount)).toBe(250);
   });
 
   it('refuses what one receipt cannot carry, and a new sale or a session close while one waits', async () => {

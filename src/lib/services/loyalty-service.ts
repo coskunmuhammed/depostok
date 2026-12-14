@@ -175,6 +175,31 @@ export async function redeemPointsInTx(
   return { transaction, updatedAccount: account };
 }
 
+/** Puts back the points a sale spent when that sale is taken back before it completes. */
+export async function restorePointsInTx(tx: Prisma.TransactionClient, tenantId: string, saleId: string) {
+  const spent = await tx.loyaltyTransaction.findMany({
+    where: { tenantId, type: 'REDEEM', referenceType: 'Sale', referenceId: saleId },
+  });
+  for (const { loyaltyAccountId, points } of spent) {
+    const back = points.negated();
+    await tx.loyaltyAccount.update({
+      where: { id: loyaltyAccountId },
+      data: { pointsBalance: { increment: back }, lifetimeSpent: { decrement: back } },
+    });
+    await tx.loyaltyTransaction.create({
+      data: {
+        tenantId,
+        loyaltyAccountId,
+        type: 'ADJUSTMENT',
+        points: back,
+        referenceType: 'Sale',
+        referenceId: saleId,
+        notes: 'Fişi kesilmeyen satışın iptali',
+      },
+    });
+  }
+}
+
 /**
  * Redeem Loyalty Points at POS Counter
  */

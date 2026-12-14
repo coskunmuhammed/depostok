@@ -139,6 +139,8 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 > Karar (14 Aralık 2026): aynı günkü kısmi kart iadesi Z raporundan sonra bankaya gönderilir, çünkü cihaz gün kapanmadan istenen kısmi iadeyi ödemenin tamamının iptaline çeviriyor. Her mali sicil numarası ayrı cihaz kaydıdır, çünkü yeni cihazın fiş ve Z sayaçları baştan başlar.
 >
 > Karar (14 Aralık 2026): bu bağlantı gerçek cihazda denenmeden kabul edildi, çünkü Hugin test cihazı ve test anahtarı henüz yok; akışlar taklit cihazla denendi. Cihaz gelince 20 deneme satışı, aynı gün kısmi kart iadesi, faturalı tahsilat ve Z raporu denenir; o zamana kadar mağazada yazar kasa bağlamayın.
+>
+> Karar (14 Aralık 2026): Hediye kartı ve puanla ödeme yazar kasada gizlenmez, cihaza nakit dışı ödeme olarak gönderilir; her ödeme her kasada çalışsın diye. Puanın fişte ödeme mi indirim mi sayılacağı için mali müşavir onayı ve gerçek cihaz denemesi bekliyor.
 
 Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugin S1). Bağlantı Hugin'in TSM Gateway'i üzerinden kurulur; mağazaya ek program kurulmaz. Sözleşme: <https://api-docs.pclink.hugin.com.tr>.
 
@@ -148,7 +150,7 @@ Desteklenen cihaz Hugin PC Link kullanan yeni nesil yazar kasalardır (ör. Hugi
 Bu kasada:
 
 - Satış, yazar kasa fişi basana kadar **Fiş Bekliyor** durumundadır ve uygulama ayrıca bilgi fişi basmaz.
-- Nakit ve tek kart ödemesi alınır; havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
+- Nakit, tek kart, hediye kartı ve sadakat puanı ödemesi alınır; hediye kartı ve puan yazar kasaya nakit dışı ödeme (`GIFT_CARD`, `LOYALTY_POINTS`) olarak gider, fişi kesilmeden vazgeçilen satışta bakiyeleri geri yüklenir. Havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
 - Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
 - Yazar kasada iade fişi yoktur: iade için gider pusulası basılır (VKN'li işletme alıcıda bunun yerine alıcının iade faturası numarası girilir), kart parası cihazdan geri gönderilir.
 - Aynı gün kartın tamamı iade ediliyorsa banka iptali yapılır. Kısmi kart iadesi bekler ve o günün ya da sonraki bir günün Z raporu uygulamaya kaydedilince gönderilir.

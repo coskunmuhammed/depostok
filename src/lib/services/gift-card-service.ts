@@ -133,6 +133,30 @@ export async function redeemGiftCardInTx(
   return { updatedGiftCard, transaction };
 }
 
+/** Puts back what a sale spent from gift cards when that sale is taken back before it completes. */
+export async function restoreGiftCardsInTx(tx: Prisma.TransactionClient, tenantId: string, saleId: string) {
+  const spent = await tx.giftCardTransaction.findMany({
+    where: { tenantId, type: 'REDEEM', referenceType: 'Sale', referenceId: saleId },
+  });
+  for (const { giftCardId, amount } of spent) {
+    const back = amount.negated();
+    await tx.giftCard.update({ where: { id: giftCardId }, data: { currentBalance: { increment: back } } });
+    // A card cancelled or expired meanwhile stays so.
+    await tx.giftCard.updateMany({ where: { id: giftCardId, status: 'FULLY_REDEEMED' }, data: { status: 'ACTIVE' } });
+    await tx.giftCardTransaction.create({
+      data: {
+        tenantId,
+        giftCardId,
+        type: 'REFUND',
+        amount: back,
+        referenceType: 'Sale',
+        referenceId: saleId,
+        notes: 'Fişi kesilmeyen satışın iptali',
+      },
+    });
+  }
+}
+
 /**
  * Redeem Gift Card at POS Counter
  */

@@ -235,10 +235,13 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
     // register when that till has no open session; without this entry the expected cash still counts
     // money the customer took back.
     const paid = sale.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-    const paidCash = sale.payments
-      .filter((p) => p.paymentType === 'CASH')
-      .reduce((sum, p) => sum + Number(p.amount), 0);
-    const cashRefund = paid > 0 ? Math.round(((totalRefundAmount * paidCash) / paid) * 100) / 100 : 0;
+    const refundShare = (...types: string[]) => {
+      const part = sale.payments
+        .filter((p) => types.includes(p.paymentType))
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+      return paid > 0 ? Math.round(((totalRefundAmount * part) / paid) * 100) / 100 : 0;
+    };
+    const cashRefund = refundShare('CASH');
     let openSession = null;
     for (const registerId of [input.registerId, sale.registerId]) {
       if (cashRefund > 0 && registerId && !openSession) {
@@ -262,8 +265,9 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       });
     }
 
-    // The drawer gives back its share of the refund above; the card gets only the rest.
-    await queueCardRefund(tx, auth, sale.id, salesReturn.id, totalRefundAmount - cashRefund);
+    // The card gets neither the drawer's share of the refund nor the share paid by gift card or points.
+    const storedShare = refundShare('GIFT_CARD', 'LOYALTY_POINTS');
+    await queueCardRefund(tx, auth, sale.id, salesReturn.id, totalRefundAmount - cashRefund - storedShare);
 
     // 9. Audit Log
     await createAuditLog(

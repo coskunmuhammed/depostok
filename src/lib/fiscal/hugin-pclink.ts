@@ -101,7 +101,7 @@ export function saleBody(sale: FiscalSaleRequest) {
     payments: sale.payments.map((p) =>
       p.type === 'CARD'
         ? { type: 'EFT_POS', amount: money(p.amount), detailedResponse: true }
-        : { type: 'CASH', amount: money(p.amount) }
+        : { type: p.type, amount: money(p.amount) }
     ),
     ...(sale.cartDiscount > 0
       ? {

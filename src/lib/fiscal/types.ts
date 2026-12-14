@@ -9,7 +9,7 @@ export interface FiscalLine {
   vatRate: number;
 }
 
-export type FiscalPaymentType = 'CASH' | 'CARD';
+export type FiscalPaymentType = 'CASH' | 'CARD' | 'GIFT_CARD' | 'LOYALTY_POINTS';
 
 export interface FiscalSaleRequest {
   lines: FiscalLine[];

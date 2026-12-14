@@ -12,7 +12,8 @@ import { AppError } from '@/lib/errors/app-error';
 import { isManager } from '@/lib/manager';
 import { formatZValue } from '@/lib/formatters';
 import { executeStockMovement } from '@/lib/services/ledger-service';
-import { earnPointsInTx } from '@/lib/services/loyalty-service';
+import { earnPointsInTx, restorePointsInTx } from '@/lib/services/loyalty-service';
+import { restoreGiftCardsInTx } from '@/lib/services/gift-card-service';
 import { fiscalProvider } from '@/lib/fiscal';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer, InvoiceRequest } from '@/lib/einvoice/types';
@@ -22,6 +23,8 @@ import type { CardPayment, FiscalSaleRequest } from '@/lib/fiscal/types';
 const STALE_SENDING_MS = 10 * 60 * 1000;
 
 const CARD_TYPES: PaymentType[] = [PaymentType.CREDIT_CARD, PaymentType.DEBIT_CARD];
+/** Printed on the receipt as their own non-cash types: no money passes the drawer or the bank. */
+const STORED_VALUE_TYPES: PaymentType[] = [PaymentType.GIFT_CARD, PaymentType.LOYALTY_POINTS];
 const round = (n: number) => Math.round(n * 100) / 100;
 const differs = (a: number, b: number) => Math.abs(a - b) > 0.005;
 
@@ -51,8 +54,9 @@ export async function assertSellableOnDevice(
     );
   }
   const transfers = payments.filter((p) => p.paymentType === PaymentType.BANK_TRANSFER).length;
-  if (payments.some((p) => p.paymentType !== PaymentType.CASH && !CARD_TYPES.includes(p.paymentType) && p.paymentType !== PaymentType.BANK_TRANSFER)) {
-    throw new AppError('Yazar kasalı kasada yalnız nakit, kart ve faturalı havale alınabilir.');
+  const accepted: PaymentType[] = [PaymentType.CASH, ...CARD_TYPES, ...STORED_VALUE_TYPES, PaymentType.BANK_TRANSFER];
+  if (payments.some((p) => !accepted.includes(p.paymentType))) {
+    throw new AppError('Yazar kasalı kasada yalnız nakit, kart, hediye kartı, puan ve faturalı havale alınabilir.');
   }
   // A transfer is not collected on the register, so it needs an invoice and cannot share a sale with what is.
   if (transfers && (!invoiced || transfers !== payments.length)) {
@@ -144,7 +148,7 @@ export function receiptRequest(
     cartDiscount: round(Number(sale.discount) - lineDiscounts),
     total: Number(sale.finalAmount),
     payments: sale.payments.map((p) => ({
-      type: p.paymentType === PaymentType.CASH ? 'CASH' : 'CARD',
+      type: p.paymentType === 'CASH' || p.paymentType === 'GIFT_CARD' || p.paymentType === 'LOYALTY_POINTS' ? p.paymentType : 'CARD',
       amount: Number(p.amount),
     })),
     invoice: sale.eInvoice
@@ -564,6 +568,8 @@ export async function cancelWaitingSale(auth: AuthContext, saleId: string): Prom
       })),
     });
     await tx.sale.update({ where: { id: saleId }, data: { status: SaleStatus.CANCELLED, cancelledAt: new Date() } });
+    await restoreGiftCardsInTx(tx, auth.tenantId, saleId);
+    await restorePointsInTx(tx, auth.tenantId, saleId);
     await tx.fiscalJob.update({ where: { id: job.id }, data: { status: 'CANCELLED', lastError: null } });
     await createAuditLog(
       {
