@@ -1261,7 +1261,7 @@ export default function PosTerminalPage() {
                     <div className="w-28 text-right">
                       <div className="font-bold text-slate-200">{item.unitPrice.toFixed(2)} ₺</div>
                       {item.priceListName && (
-                        <div className="text-[10px] font-bold text-indigo-300 truncate" title={`Normal fiyat ${item.originalUnitPrice.toFixed(2)} ₺`}>
+                        <div className="text-[10px] leading-tight font-bold text-indigo-300 break-words" title={`Normal fiyat ${item.originalUnitPrice.toFixed(2)} ₺`}>
                           {item.priceListName}
                         </div>
                       )}
