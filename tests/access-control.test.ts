@@ -311,7 +311,7 @@ describe('the application sees one tenant at a time', () => {
   });
 });
 
-// Defect fixed here: the read endpoint must change only a notification the caller's own list shows, theirs or everyone's.
+// Intent: the read endpoint changes only a notification the caller's own list shows, theirs or everyone's.
 describe('a notification is marked read only by someone it was sent to', () => {
   const cashDifference = (store: Store, userId: string) =>
     owner.notification.create({
