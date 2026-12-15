@@ -398,8 +398,8 @@ describe('an internal failure', () => {
   });
 });
 
-// PostgreSQL checks a foreign key past row level security, so an id another tenant owns used to be
-// written as given. Each id below comes from the request body.
+// PostgreSQL checks a foreign key past row level security, so without a lookup a write would accept
+// an id another tenant owns. Each id below comes from the request body.
 describe("a write takes only its own tenant's ids", () => {
   type Refs = {
     customer: string; branch: string; warehouse: string; location: string; variant: string; product: string;
@@ -683,11 +683,16 @@ describe("a write takes only its own tenant's ids", () => {
       include: { items: true },
     });
     const otherOrdersLine = { ...mine, purchaseOrderItem: spare.items[0].id };
+    const delivery = writes['receive a delivery'];
+    const supplierInvoice = writes['enter a supplier invoice'];
+    const receiptsBefore = await delivery.rows(own.tenantId);
+    const invoicesBefore = await supplierInvoice.rows(own.tenantId);
 
-    const receipt = await call(goodsReceipts.POST, { cookie: admin.cookie, body: writes['receive a delivery'].body(otherOrdersLine) });
+    const receipt = await call(delivery.handler, { cookie: admin.cookie, body: delivery.body(otherOrdersLine) });
     expect([receipt.status, receipt.body.error]).toEqual([404, 'Sipariş kalemi bulunamadı.']);
-    const invoice = await call(invoices.POST, { cookie: admin.cookie, body: writes['enter a supplier invoice'].body(otherOrdersLine) });
+    const invoice = await call(supplierInvoice.handler, { cookie: admin.cookie, body: supplierInvoice.body(otherOrdersLine) });
     expect([invoice.status, invoice.body.error]).toEqual([404, 'Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.']);
-    expect((await owner.purchaseOrderItem.findUniqueOrThrow({ where: { id: spare.items[0].id } })).receivedQuantity).toBe(0);
+    expect(await delivery.rows(own.tenantId)).toBe(receiptsBefore);
+    expect(await supplierInvoice.rows(own.tenantId)).toBe(invoicesBefore);
   });
 });
