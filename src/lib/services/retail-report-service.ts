@@ -206,14 +206,8 @@ export async function getRetailReports(auth: AuthContext, filter: RetailReportFi
     let manualDiscount = 0;
     let vatAmount = 0;
     let netAmount = 0;
-    let withoutDeviceCount = 0;
-    let withoutDeviceAmount = 0;
 
     for (const s of sales) {
-      if (s.withoutDevice) {
-        withoutDeviceCount += 1;
-        withoutDeviceAmount += Number(s.finalAmount);
-      }
       grossAmount += Number(s.subtotal);
       discountAmount += Number(s.discount);
       campaignDiscount += Number(s.campaignDiscount);
@@ -232,8 +226,6 @@ export async function getRetailReports(auth: AuthContext, filter: RetailReportFi
         manualDiscount,
         vatAmount,
         netAmount,
-        withoutDeviceCount,
-        withoutDeviceAmount,
       },
     };
   }

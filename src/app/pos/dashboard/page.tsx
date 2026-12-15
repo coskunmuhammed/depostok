@@ -143,6 +143,11 @@ export default function PosDashboardPage() {
               </div>
               <div className="text-3xl font-black text-white">{stats.saleCount} Adet</div>
               <div className="text-[11px] text-sky-400 font-semibold">Ort. Sepet: {stats.averageCartAmount.toFixed(2)} ₺</div>
+              {stats.withoutDeviceSaleCount > 0 && (
+                <div className="text-[11px] text-amber-400 font-semibold">
+                  Yazar kasaya gitmeyen: {stats.withoutDeviceSaleCount} adet · {stats.withoutDeviceSalesAmount.toFixed(2)} ₺
+                </div>
+              )}
             </div>
 
             <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-2 shadow-md">

@@ -1,4 +1,4 @@
-// Intent (DEPO-153): on a register with a fiscal device, whoever may skip it saves a sale from the payment window
+// Intent (15 Aralık 2026 kararı): on a register with a fiscal device, whoever may skip it saves a sale from the payment window
 // without sending it there; the sale is done at once, the stock is out, nothing waits for a receipt, and the
 // sales screen tells it apart and filters to it.
 import { test, expect } from '@playwright/test';
@@ -97,4 +97,11 @@ test('a sale saved without the device completes at once, takes the stock out and
   await expect(page.getByRole('row').filter({ hasNotText: 'Yazar kasasız' })).toHaveCount(1);
   await page.getByLabel('Yazar kasasız').uncheck();
   await expect(page.getByRole('row', { name: new RegExp(ordinarySale.saleNumber) })).toBeVisible();
+
+  // The end of day report and the dashboard each count it on a line of its own.
+  await page.goto('/pos/z-report');
+  await page.getByLabel('Kasa oturumu').selectOption(session.id);
+  await expect(page.getByText('Yazar kasaya gitmeyen satış')).toBeVisible();
+  await page.goto('/pos/dashboard');
+  await expect(page.getByText(/Yazar kasaya gitmeyen: \d+ adet/)).toBeVisible();
 });

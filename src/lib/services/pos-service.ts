@@ -14,7 +14,7 @@ import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
-import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
+import { assertInvoiceable, assertNoWaitingSale, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
 import { NAMED_PERSON } from '@/lib/person-fields';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
@@ -519,6 +519,8 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     // Skipping the device makes this an ordinary sale from here on: no receipt job, no waiting status, the
     // customer's points at once and the payment types of a register without a device.
     const fiscalDevice = withoutDevice ? null : registeredDevice;
+    // The same products could otherwise be saved again while the waiting sale's receipt is still to come out.
+    if (withoutDevice) await assertNoWaitingSale(tx, register.id);
     if (fiscalDevice) {
       await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate), !!input.invoice);
     }
@@ -1083,6 +1085,8 @@ export async function getPosDashboardStats(
     let cashSalesTotal = 0;
     let cardSalesTotal = 0;
     let returnTotal = 0;
+    let withoutDeviceSaleCount = 0;
+    let withoutDeviceSalesAmount = 0;
 
     const productSalesMap: Record<string, { name: string; size: string; color: string; qty: number; total: number }> = {};
     const hourlySalesMap: Record<number, number> = {};
@@ -1092,6 +1096,10 @@ export async function getPosDashboardStats(
     for (const sale of sales) {
       totalSalesAmount += Number(sale.finalAmount);
       totalDiscountAmount += Number(sale.discount);
+      if (sale.withoutDevice) {
+        withoutDeviceSaleCount += 1;
+        withoutDeviceSalesAmount += Number(sale.finalAmount);
+      }
 
       const hour = new Date(sale.createdAt).getHours();
       hourlySalesMap[hour] = (hourlySalesMap[hour] || 0) + Number(sale.finalAmount);
@@ -1132,6 +1140,8 @@ export async function getPosDashboardStats(
     return {
       totalSalesAmount,
       saleCount,
+      withoutDeviceSaleCount,
+      withoutDeviceSalesAmount,
       averageCartAmount,
       totalItemsSold,
       cashSalesTotal,

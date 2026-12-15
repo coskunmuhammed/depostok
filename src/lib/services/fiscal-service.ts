@@ -34,14 +34,8 @@ export function findActiveDevice(tx: Tx, registerId: string) {
   return tx.fiscalDevice.findFirst({ where: { registerId, isActive: true } });
 }
 
-/** Refuses, before stock moves, a sale the register's device could not put on one receipt. */
-export async function assertSellableOnDevice(
-  tx: Tx,
-  registerId: string,
-  payments: Array<{ paymentType: PaymentType }>,
-  vatRates: number[],
-  invoiced: boolean
-) {
+/** A register with a sale waiting for its receipt takes no other sale, saved without the device or not. */
+export async function assertNoWaitingSale(tx: Tx, registerId: string) {
   const waiting = await tx.sale.findFirst({
     where: { registerId, status: SaleStatus.AWAITING_FISCAL },
     select: { saleNumber: true },
@@ -53,6 +47,17 @@ export async function assertSellableOnDevice(
       'FISCAL_SALE_PENDING'
     );
   }
+}
+
+/** Refuses, before stock moves, a sale the register's device could not put on one receipt. */
+export async function assertSellableOnDevice(
+  tx: Tx,
+  registerId: string,
+  payments: Array<{ paymentType: PaymentType }>,
+  vatRates: number[],
+  invoiced: boolean
+) {
+  await assertNoWaitingSale(tx, registerId);
   const transfers = payments.filter((p) => p.paymentType === PaymentType.BANK_TRANSFER).length;
   const accepted: PaymentType[] = [PaymentType.CASH, ...CARD_TYPES, ...STORED_VALUE_TYPES, PaymentType.BANK_TRANSFER];
   if (payments.some((p) => !accepted.includes(p.paymentType))) {

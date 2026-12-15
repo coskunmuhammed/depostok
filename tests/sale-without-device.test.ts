@@ -1,17 +1,17 @@
 // Intent of every test here: the captain's ask that a sale can be saved without the fiscal device ("Post
 // olmadan veya fatura kesmeden de satış çıkabilmeli. Stoktan düşebilmeli.") on a register that has one,
-// chosen as a box in the payment window for whoever holds RETAIL_SALE_WITHOUT_DEVICE (DEPO-153).
+// chosen as a box in the payment window for whoever holds RETAIL_SALE_WITHOUT_DEVICE (13 ve 15 Aralık 2026 kararları).
 import './support/owner-connection';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { BarcodeType, PaymentType, SaleStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma';
 import type { AuthContext } from '../src/lib/auth-context';
 import { createRegister, openRegisterSession } from '../src/lib/services/register-service';
-import { completeSale, getSalesHistory } from '../src/lib/services/pos-service';
+import { completeSale, getPosDashboardStats, getSalesHistory } from '../src/lib/services/pos-service';
 import { processSalesReturn } from '../src/lib/services/sales-return-service';
 import { calculateExpectedSessionCash } from '../src/lib/services/cash-movement-service';
-import { getEndOfDaySummaryReport, getRetailReports } from '../src/lib/services/retail-report-service';
-import { closeFiscalDay, saveDevice, sendSaleToDevice } from '../src/lib/services/fiscal-service';
+import { getEndOfDaySummaryReport } from '../src/lib/services/retail-report-service';
+import { cancelWaitingSale, closeFiscalDay, saveDevice, sendSaleToDevice } from '../src/lib/services/fiscal-service';
 import { DEFAULT_ROLE_PERMISSIONS } from '../src/lib/permissions';
 import { PERMISSION_LABELS } from '../src/lib/permission-labels';
 import { FakeHugin } from './support/fake-hugin';
@@ -221,19 +221,31 @@ describe('Sale saved without the fiscal device', () => {
     expect(Math.round((report.totalSalesAmount - reportBefore.totalSalesAmount) * 100)).toBe(Math.round(PRICE * 100));
   });
 
-  it('shows the sale in the sales summary apart and filters the history to it', async () => {
-    const summary = (await getRetailReports(admin, { reportType: 'SALES_SUMMARY', registerId })) as {
-      summary: { totalSalesCount: number; withoutDeviceCount: number; withoutDeviceAmount: number };
-    };
-    const skipped = await prisma.sale.findMany({ where: { tenantId, registerId, withoutDevice: true } });
-    expect(summary.summary.withoutDeviceCount).toBe(skipped.length);
-    expect(summary.summary.totalSalesCount).toBeGreaterThan(skipped.length);
+  it('shows the sales on the register dashboard apart and filters the history to them', async () => {
+    const skipped = await prisma.sale.findMany({ where: { tenantId, registerId, withoutDevice: true, status: 'COMPLETED' } });
+    const stats = await getPosDashboardStats(admin, { registerId });
+    expect(stats.withoutDeviceSaleCount).toBe(skipped.length);
+    expect(Math.round(stats.withoutDeviceSalesAmount * 100)).toBe(Math.round(skipped.reduce((sum, s) => sum + Number(s.finalAmount), 0) * 100));
+    expect(stats.saleCount).toBeGreaterThan(skipped.length);
 
     const only = await getSalesHistory(admin, { withoutDevice: true, limit: 100 });
-    expect(only.items.length).toBe(skipped.length);
+    expect(only.items.length).toBe((await prisma.sale.count({ where: { tenantId, withoutDevice: true } })));
     expect(only.items.every((s: { withoutDevice: boolean }) => s.withoutDevice)).toBe(true);
     const all = await getSalesHistory(admin, { limit: 100 });
     expect(all.items.length).toBeGreaterThan(only.items.length);
+  });
+
+  // The register refuses any new sale while one waits for its receipt; the box must not be a way round it.
+  it('is refused while a sale waits for its receipt on the register, like every other sale', async () => {
+    const waiting = (await sell([{ paymentType: CREDIT_CARD, amount: PRICE }]))!;
+    expect(waiting.status).toBe(SaleStatus.AWAITING_FISCAL);
+    const before = await written();
+
+    await expect(skip()).rejects.toMatchObject({ statusCode: 409, code: 'FISCAL_SALE_PENDING' });
+    expect(await written()).toEqual(before);
+
+    await cancelWaitingSale(admin, waiting.id);
+    expect((await skip())!.status).toBe(SaleStatus.COMPLETED);
   });
 
   it('opens no card refund or job for the device when it is returned, and the stock comes back', async () => {
