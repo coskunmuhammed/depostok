@@ -359,3 +359,49 @@ test('the customer chosen at the till pays with points and earns on the rest', a
   // The 100 points are spent; the 400 ₺ paid in money earns 1 point per 100 ₺.
   expect(Number(account.pointsBalance)).toBe(4);
 });
+
+// Intent (a later ask): a return of a sale paid with a gift card and points shows, before it is taken, what
+// goes back where, and puts the card's and the points' shares back.
+test('a return shows what goes back where and puts the gift card and points shares back', async ({ page, request }) => {
+  const till = await makeTill(request, 'IADE');
+  const customer = await prisma.customer.create({
+    data: {
+      tenantId: till.tenant, customerCode: `IADE-${run}`, firstName: 'Ayşe', lastName: `Demir ${run}`,
+      loyaltyAccount: { create: { tenantId: till.tenant, pointsBalance: 100, lifetimeEarned: 100 } },
+    },
+  });
+  const card = (await (await request.post('/api/v1/gift-cards', { data: { amount: 300 } })).json()).data.giftCard;
+  const sold = await (await request.post('/api/v1/sales/complete', {
+    data: {
+      registerId: till.register.id, registerSessionId: till.sessionId, customerId: customer.id, idempotencyKey: `iade-${run}`,
+      items: [{ variantId: till.variant.id, quantity: 1, sourceLocationId: till.locationId }],
+      payments: [
+        { paymentType: 'GIFT_CARD', amount: 300, referenceNo: card.code },
+        { paymentType: 'LOYALTY_POINTS', amount: 100 },
+        { paymentType: 'CASH', amount: 100 },
+      ],
+    },
+  })).json();
+  expect(sold.success).toBeTruthy();
+
+  await openTill(page, till);
+  await page.getByRole('button', { name: 'Satış İadesi' }).click();
+  await page.getByPlaceholder(/Satış Numarası Girin/).fill(sold.data.saleNumber);
+  await page.getByRole('button', { name: 'Satış Bul' }).click();
+  await page.getByRole('spinbutton').last().fill('1');
+
+  const refund = page.getByRole('region', { name: 'Geri ödeme' });
+  await expect(refund.getByRole('listitem')).toHaveText([
+    /Nakit · kasadan ödenir\s*₺100,00/,
+    new RegExp(`Hediye kartı \\*{4}-${card.code.slice(-4)} · karta geri yüklenir\\s*₺300,00`),
+    /Sadakat puanı \(100 puan\) · puan hesabına geri yüklenir\s*₺100,00/,
+  ]);
+  await expect(refund).toContainText(/Geri ödenecek\s*₺500,00/);
+  await expect(refund).toContainText('Bu satıştan kazanılan 4 puan müşterinin hesabından düşülür.');
+
+  await page.getByRole('button', { name: /İadeyi Tamamla/ }).click();
+  await expect(page.getByText(/İade Tamamlandı/)).toBeVisible();
+  const after = await prisma.giftCard.findUniqueOrThrow({ where: { id: card.id } });
+  const account = await prisma.loyaltyAccount.findUniqueOrThrow({ where: { customerId: customer.id } });
+  expect([Number(after.currentBalance), Number(account.pointsBalance)]).toEqual([300, 100]);
+});

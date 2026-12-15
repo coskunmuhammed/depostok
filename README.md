@@ -166,8 +166,11 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 - Kasa ekranında: nakit giriş-çıkışı, müşteri seçimi (F7), satır indirimi, hediye kartı ve sadakat puanı ile ödeme.
 - Nakit giriş-çıkışı yeni kurulumda `ADMIN` ve `MANAGER` rollerinde açıktır; diğer rollere "Rol yetkileri" sayfasından verilir. Daha önce `/setup` ile kurulmuş mağazada müdür için de bu sayfadan açılır.
   - Karar (14 Aralık 2026): çekmece parası müdürde kalır ve müdür için ek ayar gerekmez; kasiyer bu hareketi kendisi kaydedemez.
-- Sadakat puanı: para ile ödenen her 100 ₺ için 1 puan kazanılır, 1 puan 1 ₺ olarak harcanır (`src/lib/loyalty-policy.ts`). İade, o satışta kazanılan puanı oranında geri alır. Harcanan puan ve hediye kartı bakiyesi iadede geri yüklenmez.
+- Sadakat puanı: para ile ödenen her 100 ₺ için 1 puan kazanılır, 1 puan 1 ₺ olarak harcanır (`src/lib/loyalty-policy.ts`). İade, o satışta kazanılan puanı oranında geri alır.
 - İade, ürün için ödenen tutarı geri verir: satır indirimi ve sepet indiriminin o satıra düşen payı düşülür. Sepet indirimi satırlara tutarları oranında, kuruşu kuruşuna paylaştırılır; aynı satırın parça parça iadelerinin toplamı o satır için ödeneni geçmez. Yazar kasalı kasada gider pusulası ve kart iadesi de bu tutardan yazılır.
+- İade tutarı, satışın ödendiği yollara ödedikleri oranda bölünür: nakit payı kasadan ödenir, kart ve havale payı karta ya da hesaba iade edilir, hediye kartından harcanan pay o karta, puanla ödenen pay müşterinin puan hesabına geri yüklenir. Kart ve puan hareketi iadeye bağlı yazılır. Parça parça alınan iadelerde paylar kuruşu kuruşuna toplanır; hiçbir ödeme yoluna ödediğinden fazlası dönmez. İade penceresi, iade tamamlanmadan önce bu dökümü ve müşterinin hesabından düşülecek kazanılmış puanı gösterir.
+  - Tamamı kullanılmış hediye kartı yeniden aktif olur. İptal edilmiş ya da süresi dolmuş karta da bakiye yüklenir ama kart kullanılamaz; pencere bunu uyarır.
+  - Hediye kartı ve puan satışla aynı işlemde düşülmeden önce alınmış satışlarda geri yüklenecek kart ya da puan hareketi yoktur; pencere bunu yazar.
 - İade edilen satışın nakit ödenmiş payı, iadenin alındığı kasanın açık oturumundan "iade ödemesi" hareketi olarak düşülür; o kasada açık oturum yoksa satışın yapıldığı kasanın açık oturumundan düşülür.
 - Gün sonu raporu (`/pos/z-report`) oturum özetidir ve yazdırılabilir; mali Z raporu değildir.
 - Fiyat listeleri kaydedilir ama kasa satışta henüz uygulanmaz; toplu fiyat güncelleme ise ürünlerin satış fiyatını değiştirir.

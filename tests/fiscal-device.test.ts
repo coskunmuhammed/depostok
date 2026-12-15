@@ -236,8 +236,8 @@ describe('Till sales on a fiscal device', () => {
     expect(await balances()).toEqual({ gift: 499.8, status: 'ACTIVE', points: 50 });
   });
 
-  it('sends back to the card only the card share of a return partly paid by gift card', async () => {
-    const { code } = await storedValue();
+  it('sends back to the card only the card share of a return partly paid by gift card, and puts the rest on the gift card', async () => {
+    const { code, balances } = await storedValue();
     const sale = (await sell(
       [{ paymentType: GIFT_CARD, amount: 499.8, referenceNo: code }, ...card(500)] as Parameters<typeof sell>[0],
       { quantity: 2 }
@@ -251,9 +251,10 @@ describe('Till sales on a fiscal device', () => {
       registerId,
     });
 
-    // Half of what was paid comes back, so half of the 500,00 on the card.
+    // Half of what was paid comes back: 250,00 of the 500,00 on the card and 249,90 of the 499,80 on the gift card.
     const refund = await prisma.fiscalJob.findFirstOrThrow({ where: { returnId: returned!.id } });
     expect(Number(refund.amount)).toBe(250);
+    expect(await balances()).toMatchObject({ gift: 249.9, status: 'ACTIVE' });
   });
 
   it('refuses what one receipt cannot carry, and a new sale or a session close while one waits', async () => {
