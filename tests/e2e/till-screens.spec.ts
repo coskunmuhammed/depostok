@@ -19,10 +19,10 @@ async function tenantId() {
 }
 
 /**
- * A till of the test's own, with an open drawer holding 500 ₺ and ten shirts at 500 ₺ on its shelf,
- * so that drawer totals and stock hold only what the test did.
+ * A till of the test's own, with an open drawer holding 500 ₺ and ten shirts on its shelf at 500 ₺ or the
+ * price given, so that drawer totals and stock hold only what the test did.
  */
-async function makeTill(request: APIRequestContext, name: string) {
+async function makeTill(request: APIRequestContext, name: string, salePrice = 500) {
   const tenant = await tenantId();
   const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
   const code = `${name}-${run}`.toUpperCase();
@@ -40,7 +40,7 @@ async function makeTill(request: APIRequestContext, name: string) {
 
   const productName = `Keten Gömlek ${code}`;
   const product = await (await request.post('/api/product', {
-    data: { name: productName, mainSku: code, purchasePrice: 200, salePrice: 500 },
+    data: { name: productName, mainSku: code, purchasePrice: 200, salePrice },
   })).json();
   const variants = await (await request.post('/api/product/generate-variants', {
     data: { productId: product.data.id, sizes: ['M'], colors: ['Beyaz'] },
@@ -498,5 +498,195 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
     expect(await paymentsOf(till)).toEqual([['CASH', 487.5]]);
     const lines = await prisma.saleItem.findMany({ where: { sale: { registerSessionId: till.sessionId } } });
     expect(lines.map((l) => Number(l.discountAmount))).toEqual([12.5]);
+  });
+});
+
+// Intent (the ask): the drawer cash amount, a gift card's amount when it is issued and when it pays at the till, a
+// price list price, the bulk price change value and the till's mixed payment parts, given "1.000" or "1,000", save 1000
+// or are refused with an example; none saves 1. Points to spend at the till read through the same rule, and so does
+// the cash counted at day close.
+test.describe('money boxes given an amount with a thousands separator', () => {
+  const grouped = ['1.000', '1,000'];
+  const refusal = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
+  // Every sale the page sends, so a refused click is seen to have sent none once the sale that follows is done.
+  const salesSent = (page: Page) => {
+    const sent: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/sales/complete') sent.push(r.url());
+    });
+    return sent;
+  };
+
+  test('the drawer cash amount is refused and 1000 typed without a separator is recorded as 1000', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINNAKIT');
+    await openTill(page, till);
+    await page.getByRole('button', { name: 'Kasa Giriş / Çıkış' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Kasa nakit hareketi' });
+    await dialog.getByLabel('Açıklama / Sebep').fill('Bozuk para takviyesi');
+    for (const typed of grouped) {
+      await dialog.getByLabel('Tutar (₺)').fill(typed);
+      await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+      await expect(refusal(page, 'Tutar anlaşılmadı.')).toContainText('ör. 152,50');
+    }
+
+    await dialog.getByLabel('Tutar (₺)').fill('1000');
+    await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/pos\/cash-movements$/, () =>
+      dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click()
+    );
+    const movements = await prisma.cashMovement.findMany({ where: { registerSessionId: till.sessionId, type: { in: ['CASH_IN', 'CASH_OUT'] } } });
+    expect(movements.map((m) => [m.type, Number(m.amount)])).toEqual([['CASH_IN', 1000]]);
+  });
+
+  test('a gift card amount is refused and 1000 typed without a separator issues a 1000 card', async ({ page }) => {
+    const before = await prisma.giftCard.count();
+    await page.goto('/gift-cards');
+    await page.getByRole('button', { name: 'Yeni Hediye Kartı' }).click();
+    for (const typed of grouped) {
+      await page.getByLabel('Tutar (₺)').fill(typed);
+      await page.getByRole('button', { name: 'Kartı Oluştur' }).click();
+      await expect(refusal(page, 'Tutar anlaşılmadı.')).toContainText('ör. 152,50');
+    }
+
+    await page.getByLabel('Tutar (₺)').fill('1000');
+    await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/gift-cards$/, () => page.getByRole('button', { name: 'Kartı Oluştur' }).click());
+    const code = (await page.getByRole('status').locator('strong').innerText()).trim();
+    expect(Number((await prisma.giftCard.findFirstOrThrow({ where: { code } })).initialBalance)).toBe(1000);
+    expect(await prisma.giftCard.count()).toBe(before + 1);
+  });
+
+  test('a price list price and a bulk change value are refused, and a 1000 list price is saved as 1000', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINFIYAT');
+    const code = `BIN-${run}`;
+    await page.goto('/price-lists');
+    await page.getByRole('button', { name: 'Yeni Liste' }).click();
+    await page.getByLabel('Liste adı').fill(`Bayi listesi ${run}`);
+    await page.getByLabel('Liste kodu').fill(code);
+    await page.getByLabel('Ürün ekle').selectOption(till.variant.id);
+    const price = page.getByLabel(`Liste fiyatı ${till.productName}`);
+    for (const typed of grouped) {
+      await price.fill(typed);
+      await page.getByRole('button', { name: 'Listeyi Kaydet' }).click();
+      await expect(refusal(page, `Liste fiyatı anlaşılmadı: ${till.productName}`)).toContainText('ör. 152,50');
+    }
+
+    await price.fill('1000');
+    await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/price-lists$/, () => page.getByRole('button', { name: 'Listeyi Kaydet' }).click());
+    const items = await prisma.priceListItem.findMany({ where: { priceList: { code } } });
+    expect(items.map((i) => Number(i.price))).toEqual([1000]);
+
+    const bulkRequests: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/v1/price-lists/bulk-update') bulkRequests.push(r.url());
+    });
+    await page.getByRole('button', { name: 'Toplu Güncelle' }).click();
+    await page.getByLabel('İşlem').selectOption('FIXED_INCREASE');
+    await page.getByLabel('Gerekçe').fill('Yıl sonu fiyat ayarı');
+    for (const typed of grouped) {
+      await page.getByLabel('Değer').fill(typed);
+      await page.getByRole('button', { name: 'Önizle' }).click();
+      await expect(refusal(page, 'Değer anlaşılmadı.')).toContainText('ör. 152,50');
+    }
+    await expect(page.getByText(/varyant değişecek/)).toBeHidden();
+    expect(bulkRequests).toEqual([]);
+  });
+
+  test('a mixed payment part is refused at the till and the parts typed without a separator are booked', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINKARMA', 1500);
+    const saleRequests = salesSent(page);
+    await openTill(page, till);
+    await scan(page, till);
+    await page.getByRole('button', { name: /Karma Ödeme/ }).click();
+    await pay(page);
+    const cash = page.getByLabel('Nakit kısmı');
+    const card = page.getByLabel('Kart kısmı');
+    // Read as 1, each grouped part below would make the 1500 due add up and be booked as a 1 ₺ part.
+    for (const [box, other, otherPart, label] of [[cash, card, '1499', 'Nakit kısmı'], [card, cash, '1499', 'Kart kısmı']] as const) {
+      await other.fill(otherPart);
+      for (const typed of grouped) {
+        await box.fill(typed);
+        await expect(box).toHaveAttribute('aria-invalid', 'true');
+        await expect(refusal(page, `${label} anlaşılmadı.`)).toContainText('ör. 152,50');
+        await confirmPayment(page);
+      }
+    }
+
+    await cash.fill('1000');
+    await card.fill('500');
+    await confirmPayment(page);
+    await saleDone(page);
+    expect(saleRequests).toHaveLength(1);
+    expect(await paymentsOf(till)).toEqual([['CASH', 1000], ['CREDIT_CARD', 500]]);
+  });
+
+  test('a gift card amount or points are refused at the till and 1000 from the card is taken as 1000', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINKART', 1500);
+    const card = (await (await request.post('/api/v1/gift-cards', { data: { amount: 2000 } })).json()).data.giftCard;
+    await prisma.customer.create({
+      data: {
+        tenantId: till.tenant, customerCode: `BIN-${run}`, firstName: 'Deniz', lastName: `Binlik ${run}`,
+        loyaltyAccount: { create: { tenantId: till.tenant, pointsBalance: 2000, lifetimeEarned: 2000 } },
+      },
+    });
+    const saleRequests = salesSent(page);
+    await openTill(page, till);
+    await scan(page, till);
+    await chooseCustomer(page, `Deniz Binlik ${run}`);
+    await expect(page.getByText('2.000 puan')).toBeVisible();
+    await pay(page);
+    await page.getByLabel('Hediye kartı kodu').fill(card.code);
+    await page.getByRole('button', { name: 'Kartı Sorgula' }).click();
+    const fromCard = page.getByLabel(/Karttan çekilecek/);
+    const points = page.getByLabel(/Kullanılacak puan/);
+
+    for (const typed of grouped) {
+      await fromCard.fill(typed);
+      await expect(refusal(page, 'Karttan çekilecek tutar anlaşılmadı.')).toContainText('ör. 152,50');
+      await confirmPayment(page);
+    }
+    await fromCard.fill('1000');
+    for (const typed of grouped) {
+      await points.fill(typed);
+      await expect(refusal(page, 'Kullanılacak puan anlaşılmadı.')).toContainText('ör. 150');
+      await confirmPayment(page);
+    }
+
+    await points.fill('200');
+    await confirmPayment(page);
+    await saleDone(page);
+    expect(saleRequests).toHaveLength(1);
+    expect(await paymentsOf(till)).toEqual([['CASH', 300], ['GIFT_CARD', 1000], ['LOYALTY_POINTS', 200]]);
+    expect(Number((await prisma.giftCard.findUniqueOrThrow({ where: { id: card.id } })).currentBalance)).toBe(1000);
+  });
+
+  test('the cash counted at day close is refused and 1000 typed without a separator closes the till at 1000', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINSAYIM');
+    // 500 opening + 500 put in: 1000 is expected, so "1.000" read as 1 would close 999 short.
+    await request.post('/api/v1/pos/cash-movements', {
+      data: { registerSessionId: till.sessionId, type: 'CASH_IN', amount: 500, reason: 'Bozuk para takviyesi' },
+    });
+    const closePath = `/api/v1/registers/${till.register.id}/close`;
+    const closeRequests: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === closePath) closeRequests.push(r.url());
+    });
+    await openTill(page, till);
+    await page.getByRole('button', { name: 'Kasa Kapat' }).click();
+    const counted = page.getByLabel('Sayın Kasa Nakit Tutarı (₺)');
+    const close = page.getByRole('button', { name: 'Oturumu Kapat ve Mutabakat Yap' });
+    for (const typed of grouped) {
+      await counted.fill(typed);
+      await expect(counted).toHaveAttribute('aria-invalid', 'true');
+      await expect(refusal(page, 'Sayılan nakit anlaşılmadı.')).toContainText('ör. 152,50');
+      // Nothing readable is counted, so there is no difference for a manager to approve.
+      await expect(page.getByText('Sayılan Nakit:').locator('..')).toContainText('—');
+      await expect(page.getByPlaceholder('Yönetici hesabının şifresi...')).toBeHidden();
+      await close.click();
+    }
+
+    await counted.fill('1000');
+    await clickAndAwaitResponse(page, 'POST', new RegExp(`^${closePath}$`), () => close.click());
+    expect(closeRequests).toHaveLength(1);
+    const session = await prisma.registerSession.findUniqueOrThrow({ where: { id: till.sessionId } });
+    expect([session.status, Number(session.closingCash), Number(session.difference)]).toEqual(['CLOSED', 1000, 0]);
   });
 });

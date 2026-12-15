@@ -14,7 +14,7 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
 import type { FiscalState } from '@/lib/services/fiscal-service';
 import type { ReturnRefund } from '@/lib/services/sales-return-service';
-import { parseCurrencyInput, parseMoneyInput, MONEY_INPUT_HINT, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { formatNumber } from '@/lib/formatters';
 import {
   ShoppingCart,
@@ -79,6 +79,20 @@ interface TillPrice {
 /** A line whose discount box holds text that is not an amount; nothing is sold or held while one does. */
 const unreadableDiscount = (item: CartItem) =>
   item.discountText !== undefined && item.discountText.trim() !== '' && parseMoneyInput(item.discountText) === null;
+
+/** Text in a tender or count box that is not an amount; an empty box is no tender, or nothing counted. */
+const unreadableAmount = (text: string) => text.trim() !== '' && parseMoneyInput(text) === null;
+
+/** The counted cash after a quick-add button; text that is not an amount stays as typed, under its warning. */
+const addToCount = (counted: string, amount: number) => {
+  if (unreadableAmount(counted)) return counted;
+  // Rounded to kuruş: a float sum can print more decimals than parseMoneyInput reads back.
+  return String(Math.round(((parseMoneyInput(counted) ?? 0) + amount) * 100) / 100);
+};
+
+const POINTS_INPUT_HINT = 'Puanı rakamla, ondalığı virgülle yazın (ör. 150 ya da 12,50); binlik ayırıcı kullanmayın.';
+
+type TenderBox = 'gift' | 'points' | 'mixedCash' | 'mixedCard';
 
 interface Register {
   id: string;
@@ -537,10 +551,20 @@ export default function PosTerminalPage() {
 
   // Tenders that come off a stored balance are taken first; the chosen method pays the rest.
   const toMoney = (value: number) => Math.round(value * 100) / 100;
-  const giftTender = giftCard ? toMoney(Math.min(parseCurrencyInput(giftAmountInput), giftCard.balance, grandTotal)) : 0;
-  const pointsUsed = selectedCustomer ? toMoney(Math.min(parseCurrencyInput(pointsInput), loyaltyPoints ?? 0)) : 0;
+  const giftTender = giftCard ? toMoney(Math.min(parseMoneyInput(giftAmountInput) ?? 0, giftCard.balance, grandTotal)) : 0;
+  const pointsUsed = selectedCustomer ? toMoney(Math.min(parseMoneyInput(pointsInput) ?? 0, loyaltyPoints ?? 0)) : 0;
   const pointsTender = toMoney(Math.min(pointsUsed * DEFAULT_LOYALTY_POLICY.redeemRate, grandTotal - giftTender));
   const amountDue = toMoney(grandTotal - giftTender - pointsTender);
+  // A tender box counts only while it is in use; nothing is sold while one holds text that is not an amount.
+  const unreadableTenders = (
+    [
+      { box: 'gift', label: 'Karttan çekilecek tutar', hint: MONEY_INPUT_HINT, text: giftCard ? giftAmountInput : '' },
+      { box: 'points', label: 'Kullanılacak puan', hint: POINTS_INPUT_HINT, text: selectedCustomer ? pointsInput : '' },
+      { box: 'mixedCash', label: 'Nakit kısmı', hint: MONEY_INPUT_HINT, text: paymentType === 'MIXED' && amountDue > 0 ? cashReceived : '' },
+      { box: 'mixedCard', label: 'Kart kısmı', hint: MONEY_INPUT_HINT, text: paymentType === 'MIXED' && amountDue > 0 ? cardAmount : '' },
+    ] satisfies { box: TenderBox; label: string; hint: string; text: string }[]
+  ).filter((tender) => unreadableAmount(tender.text));
+  const unreadableTender = (box: TenderBox) => unreadableTenders.some((tender) => tender.box === box);
   // The cash the customer handed over, for the change shown; a cash sale is booked at amountDue.
   const cashGiven = parseMoneyInput(cashReceived);
 
@@ -601,6 +625,12 @@ export default function PosTerminalPage() {
     const line = cart.find(unreadableDiscount);
     if (line) showToast(`Satır indirimi anlaşılmadı: ${line.productName}. ${MONEY_INPUT_HINT}`, 'error');
     return !!line;
+  };
+
+  const refuseUnreadableTender = () => {
+    const [tender] = unreadableTenders;
+    if (tender) showToast(`${tender.label} anlaşılmadı. ${tender.hint}`, 'error');
+    return !!tender;
   };
 
   // One sale's buyer is never offered to the next, and a new cart is a new sale.
@@ -786,8 +816,12 @@ export default function PosTerminalPage() {
   // Close Register Session
   const handleCloseSession = async () => {
     if (!activeSession) return;
+    if (unreadableAmount(closingCashInput)) {
+      showToast(`Sayılan nakit anlaşılmadı. ${MONEY_INPUT_HINT}`, 'error');
+      return;
+    }
     try {
-      const parsedClosingCash = parseCurrencyInput(closingCashInput);
+      const parsedClosingCash = parseMoneyInput(closingCashInput) ?? 0;
       const res = await fetch(`/api/v1/registers/${selectedRegisterId}/close`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -823,7 +857,7 @@ export default function PosTerminalPage() {
       showToast('Çevrimdışı durumda satış tamamlanamaz! Lütfen internet bağlantısını kontrol ediniz.', 'error');
       return;
     }
-    if (cart.length === 0 || !activeSession || refuseUnreadableDiscount()) return;
+    if (cart.length === 0 || !activeSession || refuseUnreadableDiscount() || refuseUnreadableTender()) return;
     if (unpricedKey) {
       setPriceRetry((n) => n + 1);
       showToast('Fiyatlar seçili kasa ve müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
@@ -841,8 +875,8 @@ export default function PosTerminalPage() {
 
       if (amountDue > 0) {
         if (paymentType === 'MIXED') {
-          const cashVal = parseCurrencyInput(cashReceived);
-          const cardVal = parseCurrencyInput(cardAmount);
+          const cashVal = parseMoneyInput(cashReceived) ?? 0;
+          const cardVal = parseMoneyInput(cardAmount) ?? 0;
           if (cashVal > 0) payments.push({ paymentType: 'CASH', amount: cashVal });
           if (cardVal > 0) payments.push({ paymentType: 'CREDIT_CARD', amount: cardVal });
         } else {
@@ -1560,9 +1594,10 @@ export default function PosTerminalPage() {
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-invalid={unreadableTender('gift')}
                     value={giftAmountInput}
                     onChange={(e) => setGiftAmountInput(e.target.value)}
-                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                    className={`w-32 bg-slate-900 border rounded-lg px-3 py-1.5 text-right text-white font-bold ${unreadableTender('gift') ? 'border-rose-500' : 'border-slate-700'}`}
                   />
                 </label>
               )}
@@ -1573,9 +1608,10 @@ export default function PosTerminalPage() {
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-invalid={unreadableTender('points')}
                     value={pointsInput}
                     onChange={(e) => setPointsInput(e.target.value)}
-                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                    className={`w-32 bg-slate-900 border rounded-lg px-3 py-1.5 text-right text-white font-bold ${unreadableTender('points') ? 'border-rose-500' : 'border-slate-700'}`}
                   />
                 </label>
               )}
@@ -1592,14 +1628,34 @@ export default function PosTerminalPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs font-bold text-slate-400 uppercase">
                   Nakit kısmı
-                  <input type="text" inputMode="decimal" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-invalid={unreadableTender('mixedCash')}
+                    value={cashReceived}
+                    onChange={(e) => setCashReceived(e.target.value)}
+                    className={`w-full mt-1 bg-slate-950 border rounded-xl px-3 py-2 text-lg font-black text-white ${unreadableTender('mixedCash') ? 'border-rose-500' : 'border-slate-800'}`}
+                  />
                 </label>
                 <label className="text-xs font-bold text-slate-400 uppercase">
                   Kart kısmı
-                  <input type="text" inputMode="decimal" value={cardAmount} onChange={(e) => setCardAmount(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-invalid={unreadableTender('mixedCard')}
+                    value={cardAmount}
+                    onChange={(e) => setCardAmount(e.target.value)}
+                    className={`w-full mt-1 bg-slate-950 border rounded-xl px-3 py-2 text-lg font-black text-white ${unreadableTender('mixedCard') ? 'border-rose-500' : 'border-slate-800'}`}
+                  />
                 </label>
               </div>
             )}
+
+            {unreadableTenders.map((tender) => (
+              <p key={tender.box} role="alert" className="text-sm font-bold text-amber-400">
+                {tender.label} anlaşılmadı. {tender.hint}
+              </p>
+            ))}
 
             {paymentType === 'CASH' && amountDue > 0 && (
               <div className="space-y-4">
@@ -1903,10 +1959,12 @@ export default function PosTerminalPage() {
             ) : (
               (() => {
                 const liveExpectedCash = Number(activeSession.expectedCash ?? activeSession.openingCash ?? 0);
-                const liveCountedCash = parseCurrencyInput(closingCashInput);
+                const countUnreadable = unreadableAmount(closingCashInput);
+                const liveCountedCash = parseMoneyInput(closingCashInput) ?? 0;
                 const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
                 const absLiveDiff = Math.abs(liveDiff);
-                const requiresManagerOverride = absLiveDiff > 250;
+                // A count that is not an amount has no difference to approve; the close is refused until it is fixed.
+                const requiresManagerOverride = !countUnreadable && absLiveDiff > 250;
 
                 // Dynamic closing presets around expectedCash
                 const presets = [
@@ -1930,24 +1988,30 @@ export default function PosTerminalPage() {
                       </div>
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-slate-400">Sayılan Nakit:</span>
-                        <span className="font-extrabold text-amber-300">{formatCurrency(liveCountedCash)}</span>
+                        <span className="font-extrabold text-amber-300">{countUnreadable ? '—' : formatCurrency(liveCountedCash)}</span>
                       </div>
 
                       <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
                         <span className="text-xs font-bold text-slate-300">Canlı Kasa Farkı:</span>
                         <div className="flex items-center gap-2">
-                          <span className={`text-base font-black ${liveDiff === 0 ? 'text-emerald-400' : liveDiff > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
-                            {liveDiff > 0 ? `+${formatCurrency(liveDiff)}` : formatCurrency(liveDiff)}
-                          </span>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            liveDiff === 0
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : liveDiff > 0
-                              ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                              : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                          }`}>
-                            {liveDiff === 0 ? 'DENK KASA' : liveDiff > 0 ? 'FAZLA' : 'EKSİK'}
-                          </span>
+                          {countUnreadable ? (
+                            <span className="text-base font-black text-slate-400">—</span>
+                          ) : (
+                            <>
+                              <span className={`text-base font-black ${liveDiff === 0 ? 'text-emerald-400' : liveDiff > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
+                                {liveDiff > 0 ? `+${formatCurrency(liveDiff)}` : formatCurrency(liveDiff)}
+                              </span>
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                liveDiff === 0
+                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                  : liveDiff > 0
+                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                                  : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                              }`}>
+                                {liveDiff === 0 ? 'DENK KASA' : liveDiff > 0 ? 'FAZLA' : 'EKSİK'}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1955,14 +2019,16 @@ export default function PosTerminalPage() {
                     {/* SAYIN KASA NAKİT INPUT */}
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <label className="text-xs font-bold text-amber-400 uppercase">Sayın Kasa Nakit Tutarı (₺)</label>
+                        <label htmlFor="closing-cash-count" className="text-xs font-bold text-amber-400 uppercase">Sayın Kasa Nakit Tutarı (₺)</label>
                         <span className="text-[10px] text-slate-400">Klavyeden veya Butonlarla Yazabilirsiniz</span>
                       </div>
 
                       <input
+                        id="closing-cash-count"
                         type="text"
                         inputMode="decimal"
                         autoFocus
+                        aria-invalid={countUnreadable}
                         value={closingCashInput}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) => {
@@ -1970,8 +2036,13 @@ export default function PosTerminalPage() {
                           if (/^[0-9.]*$/.test(val)) setClosingCashInput(val);
                         }}
                         placeholder="Kasada fiziki sayılan tutarı yazın..."
-                        className="w-full bg-slate-950 border-2 border-amber-500/80 rounded-xl px-4 py-3 text-2xl font-black text-amber-300 focus:border-amber-400 focus:outline-none text-center shadow-inner tracking-wider"
+                        className={`w-full bg-slate-950 border-2 ${countUnreadable ? 'border-rose-500' : 'border-amber-500/80 focus:border-amber-400'} rounded-xl px-4 py-3 text-2xl font-black text-amber-300 focus:outline-none text-center shadow-inner tracking-wider`}
                       />
+                      {countUnreadable && (
+                        <p role="alert" className="mt-1 text-sm font-bold text-amber-400">
+                          Sayılan nakit anlaşılmadı. {MONEY_INPUT_HINT}
+                        </p>
+                      )}
 
                       {/* DYNAMIC QUICK PRESET CHIPS */}
                       <div className="grid grid-cols-6 gap-1 mt-2">
@@ -1985,13 +2056,13 @@ export default function PosTerminalPage() {
                           </button>
                         ))}
                         <button
-                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString())}
+                          onClick={() => setClosingCashInput((prev) => addToCount(prev, 500))}
                           className="py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
                         >
                           +500 ₺
                         </button>
                         <button
-                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString())}
+                          onClick={() => setClosingCashInput((prev) => addToCount(prev, 1000))}
                           className="py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
                         >
                           +1.000 ₺
@@ -2004,7 +2075,7 @@ export default function PosTerminalPage() {
                           <button
                             key={btn}
                             onClick={() => {
-                              if (btn === '+500') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString());
+                              if (btn === '+500') setClosingCashInput((prev) => addToCount(prev, 500));
                               else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
                             }}
                             className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
@@ -2017,7 +2088,7 @@ export default function PosTerminalPage() {
                           <button
                             key={btn}
                             onClick={() => {
-                              if (btn === '+1000') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString());
+                              if (btn === '+1000') setClosingCashInput((prev) => addToCount(prev, 1000));
                               else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
                             }}
                             className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"

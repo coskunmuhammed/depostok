@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { parseCurrencyInput } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 import { GIFT_CARD_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 const TRANSACTIONS: Record<string, string> = { ISSUE: 'Kart verildi', REDEEM: 'Harcama', REFUND: 'İade yüklemesi' };
@@ -57,13 +57,18 @@ export default function GiftCardsPage() {
 
   const issue = async (e: React.FormEvent) => {
     e.preventDefault();
+    const amount = parseMoneyInput(form.amount);
+    if (amount === null) {
+      setError(`Tutar anlaşılmadı. ${MONEY_INPUT_HINT}`);
+      return;
+    }
     setIsSaving(true);
     setError('');
     try {
       const { giftCard } = await api<any>('/api/v1/gift-cards', {
         method: 'POST',
         body: JSON.stringify({
-          amount: parseCurrencyInput(form.amount),
+          amount,
           expiresInDays: Number(form.expiresInDays) || undefined,
           customerId: form.customerId || undefined,
         }),
