@@ -235,11 +235,13 @@ describe('Phase 6.2 Retail Sales / POS Terminal & Stock Deduction Integration Te
       await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" DISABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "Sale" DISABLE TRIGGER ALL;`);
       await prisma.tenant.delete({ where: { id: tenantId } });
+    } catch (e) {
+      console.log('Cleanup warning:', e);
+    } finally {
+      // Later files share this database and rely on these triggers, so they come back on even when the delete fails.
       await prisma.$executeRawUnsafe(`ALTER TABLE "StockMovement" ENABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" ENABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "Sale" ENABLE TRIGGER ALL;`);
-    } catch (e) {
-      console.log('Cleanup warning:', e);
     }
   });
 
