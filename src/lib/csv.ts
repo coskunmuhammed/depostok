@@ -14,7 +14,7 @@ const PLAIN_NUMBER = /^[+-]?[\d.,]*$/;
 
 /**
  * One quoted CSV cell. Formula-like text gets a leading apostrophe, which keeps it text; the apostrophe stays
- * visible in the cell. src/lib/import/table.ts strips it again when such a file is uploaded.
+ * visible in the cell. On upload, src/lib/import/table.ts strips it again before =, +, - and @ only.
  */
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '""';
