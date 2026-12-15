@@ -419,3 +419,85 @@ test('purchasing lists stay empty when the API has no records', async ({ page })
     await expect(page.getByText('ZARA')).toHaveCount(0);
   }
 });
+
+// Intent (the ask): every money box saves an amount typed with a decimal comma, such as "152,50", as 152,50 or
+// refuses it, and never saves 15250. A number box in an English-language browser reads those keys as 15250, so
+// these tests run in one and type key by key.
+test.describe('money boxes typed with a decimal comma in an English-language browser', () => {
+  test.use({ locale: 'en-US' });
+
+  test('purchase order wizard saves the unit cost and line discount as typed and refuses a grouped cost', async ({ page }) => {
+    const f = await fixtures(page.request);
+    await page.goto('/purchase-orders');
+    await page.getByRole('button', { name: 'Yeni Sipariş Oluştur' }).click();
+    await page.getByLabel('Tedarikçi Firma').selectOption(f.supplier.id);
+    await next(page, 1);
+    await page.getByLabel('Teslim Edilecek Depo').selectOption(f.warehouse.id);
+    await next(page, 1);
+    await page.getByLabel('Listeden ürün ekle').selectOption(f.variant.id);
+    await next(page, 1);
+    const cost = page.getByLabel(`Birim Maliyet (₺): ${SKU}`);
+    await cost.fill('');
+    await cost.pressSequentially('15,250');
+    await next(page, 2);
+    await page.getByRole('button', { name: 'Siparişi Kaydet' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Birim maliyet anlaşılmadı' })).toBeVisible();
+    expect(await data(await page.request.get(`/api/v1/purchase-orders?supplierId=${f.supplier.id}`))).toEqual([]);
+
+    await page.getByRole('button', { name: '← Geri' }).click();
+    await page.getByRole('button', { name: '← Geri' }).click();
+    await cost.fill('');
+    await cost.pressSequentially('152,50');
+    await next(page, 1);
+    const discount = page.getByLabel(`Satır İskontosu (₺): ${SKU}`);
+    await discount.fill('');
+    await discount.pressSequentially('12,50');
+    await next(page, 1);
+    await page.getByRole('button', { name: 'Siparişi Kaydet' }).click();
+
+    await expect(page.getByRole('row').filter({ hasText: f.supplier.company })).toContainText('Taslak');
+    const [order] = await data(await page.request.get(`/api/v1/purchase-orders?supplierId=${f.supplier.id}`));
+    expect(order.items.map((i: any) => [Number(i.unitCost), Number(i.discountAmount)])).toEqual([[152.5, 12.5]]);
+  });
+
+  test('invoice wizard saves the unit price and line discount as typed', async ({ page }) => {
+    const f = await fixtures(page.request);
+    const order = await approvedOrder(page.request, f);
+    const receipt = await completedReceipt(page.request, f, order);
+
+    const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+    const price = page.getByLabel(/^Birim Fiyat \(₺\):/);
+    await price.fill('');
+    await price.pressSequentially('152,50');
+    await page.getByRole('button', { name: /^İskonto ekle:/ }).click();
+    await lineDiscount(page).fill('');
+    await lineDiscount(page).pressSequentially('12,50');
+    await next(page, 1);
+    await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+    await expect(page.getByRole('row').filter({ hasText: invoiceNumber })).toBeVisible();
+    const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
+    const { items } = stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber);
+    expect(items.map((i: any) => [Number(i.unitPrice), Number(i.discountAmount)])).toEqual([[152.5, 12.5]]);
+  });
+
+  test('supplier return wizard saves the unit cost as typed', async ({ page }) => {
+    const f = await fixtures(page.request);
+    await page.goto('/supplier-returns');
+    await page.getByRole('button', { name: 'Yeni İade Kaydı Oluştur' }).click();
+    await page.getByLabel('Tedarikçi Firma').selectOption(f.supplier.id);
+    await page.getByLabel('Çıkış Deposu').selectOption(f.warehouse.id);
+    await page.getByLabel('İade Gerekçesi').fill('Dikiş hatası');
+    await next(page, 1);
+    await page.getByLabel('Stoktan ürün ekle').selectOption(`${f.variant.id}:${f.location.id}`);
+    const cost = page.getByLabel(/^Birim Maliyet:/);
+    await cost.fill('');
+    await cost.pressSequentially('152,50');
+    await next(page, 1);
+    await page.getByRole('button', { name: 'İade Taslağını Kaydet' }).click();
+
+    await expect(page.getByRole('row').filter({ hasText: f.supplier.company })).toContainText('Taslak');
+    const returns = await data(await page.request.get(`/api/v1/supplier-returns?supplierId=${f.supplier.id}`));
+    expect(returns.map((r: any) => r.items.map((i: any) => Number(i.unitCostSnapshot)))).toEqual([[152.5]]);
+  });
+});
