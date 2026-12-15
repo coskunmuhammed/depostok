@@ -60,5 +60,5 @@ function spreadsheetCell(value: unknown): string {
  */
 export function generateCsvString(headers: string[], rows: unknown[][]): string {
   const lines = [headers, ...rows].map((row) => row.map(spreadsheetCell).join(';'));
-  return '﻿' + lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }

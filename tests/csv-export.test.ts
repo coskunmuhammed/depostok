@@ -51,7 +51,7 @@ describe('escapeCsvCell', () => {
 describe('generateCsvString', () => {
   it('writes ";" separated lines after a BOM, the way Excel on a Turkish computer splits them', () => {
     expect(generateCsvString(['Ürün & Varyant', 'Barkod', 'Fiziksel'], [['Keten Gömlek', '-', 12]])).toBe(
-      '﻿"Ürün & Varyant";"Barkod";"Fiziksel"\r\n"Keten Gömlek";"-";"12"'
+      '\uFEFF"Ürün & Varyant";"Barkod";"Fiziksel"\r\n"Keten Gömlek";"-";"12"'
     );
   });
 
