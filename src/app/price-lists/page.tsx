@@ -238,7 +238,7 @@ export default function PriceListsPage() {
       />
 
       <p className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-        Kasa satışta ürünün kendi satış fiyatını kullanır; liste fiyatları henüz satışa uygulanmaz.
+        Kasada bir müşteri seçilince, müşterinin grubuna bağlı listedeki fiyat satışa uygulanır. «Tüm müşteriler» listeleri kasada henüz uygulanmaz.
       </p>
       {notice && <p role="status" className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">{notice}</p>}
       <FormError message={lists.error} />

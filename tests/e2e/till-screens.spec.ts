@@ -76,6 +76,13 @@ const pay = (page: Page) => page.getByRole('button', { name: /SATIŞI TAMAMLA/ }
 const confirmPayment = (page: Page) => page.getByRole('button', { name: 'Onayla ve Satışı Tamamla' }).click();
 const saleDone = (page: Page) => expect(page.getByRole('heading', { name: /SATIŞ TAMAMLANDI/ })).toBeVisible();
 
+async function chooseCustomer(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Müşteri Seç (F7)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Müşteri seç' });
+  await dialog.getByLabel('Müşteri ara').fill(name.split(' ').slice(1).join(' '));
+  await dialog.getByRole('button', { name: new RegExp(name) }).click();
+}
+
 async function paymentsOf(till: Till) {
   const payments = await prisma.payment.findMany({ where: { sale: { registerSessionId: till.sessionId } } });
   return payments.map((p) => [p.paymentType, Number(p.amount)]).sort();
@@ -339,10 +346,7 @@ test('the customer chosen at the till pays with points and earns on the rest', a
 
   await openTill(page, till);
   await scan(page, till);
-  await page.getByRole('button', { name: 'Müşteri Seç (F7)' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Müşteri seç' });
-  await dialog.getByLabel('Müşteri ara').fill(`Kaya ${run}`);
-  await dialog.getByRole('button', { name: new RegExp(`Emre Kaya ${run}`) }).click();
+  await chooseCustomer(page, `Emre Kaya ${run}`);
   await expect(page.getByText('100 puan')).toBeVisible();
   await pay(page);
   await page.getByLabel(/Kullanılacak puan/).fill('100');
@@ -404,4 +408,51 @@ test('a return shows what goes back where and puts the gift card and points shar
   const after = await prisma.giftCard.findUniqueOrThrow({ where: { id: card.id } });
   const account = await prisma.loyaltyAccount.findUniqueOrThrow({ where: { customerId: customer.id } });
   expect([Number(after.currentBalance), Number(account.pointsBalance)]).toEqual([300, 100]);
+});
+
+// Intent (the task's ask): the price in the price list tied to a customer group is the price the till charges
+// once a customer of that group is selected, and only while that customer is selected.
+test('the price list of the selected customer group prices the sale at the till', async ({ browser, request }) => {
+  const till = await makeTill(request, 'LISTE');
+  const group = await prisma.customerGroup.create({ data: { tenantId: till.tenant, name: `Toptan ${run}`, code: `LST-${run}` } });
+  await prisma.priceList.create({
+    data: {
+      tenantId: till.tenant, name: `Toptancı fiyatı ${run}`, code: `LSTF-${run}`, customerGroupId: group.id,
+      items: { create: [{ variantId: till.variant.id, price: 400 }] },
+    },
+  });
+  await prisma.customer.create({
+    data: { tenantId: till.tenant, customerCode: `LST-${run}`, firstName: 'Selin', lastName: `Liste ${run}`, customerGroupId: group.id },
+  });
+  // A cashier may not change prices: the list price has to be the till's own price, not an override.
+  const password = `Kiyi-${run}-Sifre7!`;
+  const email = await makeUser('CASHIER', 'kasiyer', { password });
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  expect((await page.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+
+  await openTill(page, till);
+  await scan(page, till);
+  const subtotal = page.getByText('Ara Toplam').locator('..');
+  const listName = page.getByText(`Toptancı fiyatı ${run}`);
+  await expect(subtotal).toContainText('500.00');
+
+  await chooseCustomer(page, `Selin Liste ${run}`);
+  await expect(subtotal).toContainText('400.00');
+  await expect(listName).toBeVisible();
+
+  await page.getByRole('button', { name: 'Müşteriyi kaldır' }).click();
+  await expect(subtotal).toContainText('500.00');
+  await expect(listName).toBeHidden();
+
+  await chooseCustomer(page, `Selin Liste ${run}`);
+  await expect(subtotal).toContainText('400.00');
+  await pay(page);
+  await confirmPayment(page);
+  await saleDone(page);
+
+  expect(await paymentsOf(till)).toEqual([['CASH', 400]]);
+  const line = await prisma.saleItem.findFirstOrThrow({ where: { sale: { registerSessionId: till.sessionId } } });
+  expect([Number(line.unitPrice), Number(line.originalUnitPrice)]).toEqual([400, 500]);
+  await context.close();
 });

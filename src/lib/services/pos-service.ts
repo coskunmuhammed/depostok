@@ -7,7 +7,8 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { maskGiftCardCode, redeemGiftCardInTx } from '@/lib/services/gift-card-service';
 import { earnPointsInTx, redeemPointsInTx } from '@/lib/services/loyalty-service';
 import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
-import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
+import { customerGroupPrices, type GroupListPrice } from '@/lib/services/price-service';
+import { Prisma, SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
@@ -57,9 +58,44 @@ export interface HoldSaleInput {
 }
 
 /**
- * Product lookup for POS barcode scanner and fast product search
+ * The price lists of the customer's group, by variant: the till charges these instead of the variant's own
+ * price. Empty without a customer or when the customer is in no group.
  */
-export async function lookupPosProduct(auth: AuthContext, query: string, registerId?: string) {
+async function customerListPrices(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string | undefined,
+  variantIds: string[]
+): Promise<Map<string, GroupListPrice>> {
+  if (!customerId) return new Map();
+  // Checked against the tenant here: row level security does not check a sale's foreign key to its customer.
+  const customer = await tx.customer.findFirst({
+    where: { id: customerId, tenantId },
+    select: { customerGroupId: true },
+  });
+  if (!customer) throw new AppError('Müşteri bulunamadı.', 404);
+  if (!customer.customerGroupId) return new Map();
+  // Sales are in lira: a list kept in another currency prices nothing at the till.
+  return customerGroupPrices(tx, { tenantId, customerGroupId: customer.customerGroupId, variantIds, currency: 'TRY' });
+}
+
+function tillPrice(
+  variant: { id: string; salePrice: Prisma.Decimal | null; product: { salePrice: Prisma.Decimal } },
+  listPrices: Map<string, GroupListPrice>
+) {
+  const regularPrice = Number(variant.salePrice ?? variant.product.salePrice);
+  const listPrice = listPrices.get(variant.id);
+  return {
+    unitPrice: listPrice?.price ?? regularPrice,
+    regularPrice,
+    priceListName: listPrice?.priceListName ?? null,
+  };
+}
+
+/**
+ * Product lookup for POS barcode scanner and fast product search, priced for the customer when one is given
+ */
+export async function lookupPosProduct(auth: AuthContext, query: string, registerId?: string, customerId?: string) {
   return withTenantTransaction(auth.tenantId, async (tx) => {
     const cleanQuery = query.trim();
     if (!cleanQuery) return [];
@@ -128,9 +164,15 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
       }));
     }
 
+    const listPrices = await customerListPrices(
+      tx,
+      auth.tenantId,
+      customerId,
+      variantsToProcess.map(({ variant }) => variant.id)
+    );
+
     return variantsToProcess.map(({ variant, matchedBarcode }) => {
       const product = variant.product;
-      const salePrice = Number(variant.salePrice ?? product.salePrice);
       const purchasePrice = Number(variant.costPrice ?? product.purchasePrice);
       const vatRate = Number(product.vatRate);
 
@@ -164,7 +206,7 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
         size: variant.size,
         color: variant.color,
         barcode: matchedBarcode,
-        unitPrice: salePrice,
+        ...tillPrice(variant, listPrices),
         costPrice: canViewCost ? purchasePrice : null,
         vatRate,
         imageUrl: variant.imageUrl || product.mainImageUrl || product.images[0]?.url || null,
@@ -264,6 +306,13 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     const canDiscountCart =
       auth.roles.includes('ADMIN') || auth.permissions.includes('RETAIL_DISCOUNT_CART');
 
+    const listPrices = await customerListPrices(
+      tx,
+      auth.tenantId,
+      input.customerId,
+      input.items.map((i) => i.variantId)
+    );
+
     for (const item of input.items) {
       if (item.quantity <= 0) {
         throw new AppError('Satış kalem miktarı 1 veya daha büyük olmalıdır.');
@@ -281,14 +330,15 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         throw new AppError(`Varyant (ID: ${item.variantId}) bulunamadı veya pasif.`);
       }
 
-      const dbSalePrice = Number(variant.salePrice ?? variant.product.salePrice);
+      // The customer's list price is their standard price, not a discount: it needs no override or approval.
+      const { unitPrice: standardPrice, regularPrice } = tillPrice(variant, listPrices);
       const dbCostPrice = Number(variant.costPrice ?? variant.product.purchasePrice);
       const dbVatRate = Number(variant.product.vatRate);
 
-      let unitPrice = dbSalePrice;
-      if (item.unitPrice !== undefined && item.unitPrice !== dbSalePrice) {
+      let unitPrice = standardPrice;
+      if (item.unitPrice !== undefined && item.unitPrice !== standardPrice) {
         if (!canOverridePrice) {
-          throw new AppError(`Fiyat değiştirme yetkiniz yok! Standart fiyat: ${dbSalePrice} ₺.`, 403);
+          throw new AppError(`Fiyat değiştirme yetkiniz yok! Standart fiyat: ${standardPrice} ₺.`, 403);
         }
         unitPrice = item.unitPrice;
       }
@@ -322,7 +372,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         colorSnapshot: variant.color,
         quantity: item.quantity,
         unitPrice,
-        originalUnitPrice: dbSalePrice,
+        originalUnitPrice: regularPrice,
         discountAmount: lineDiscount,
         vatRate: dbVatRate,
         vatAmount: lineVatAmount,
@@ -400,15 +450,6 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       throw new AppError(
         `Ödeme toplamı (${totalPaymentsAmount.toFixed(2)} ₺) satış genel toplamı (${calculatedGrandTotal.toFixed(2)} ₺) ile eşleşmiyor.`
       );
-    }
-
-    // Row level security does not check a foreign key, so another tenant's customer would be accepted.
-    if (input.customerId) {
-      const customer = await tx.customer.findFirst({
-        where: { id: input.customerId, tenantId: auth.tenantId },
-        select: { id: true },
-      });
-      if (!customer) throw new AppError('Müşteri bulunamadı.', 404);
     }
 
     const storedValue = input.payments.filter(
@@ -625,6 +666,21 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         customer: { select: { firstName: true, lastName: true } },
       },
     });
+  });
+}
+
+/**
+ * What the till charges for each variant for this customer, or for no customer: the till reprices its cart
+ * with these when the customer changes.
+ */
+export async function getTillPrices(auth: AuthContext, customerId: string | undefined, variantIds: string[]) {
+  return withTenantTransaction(auth.tenantId, async (tx) => {
+    const variants = await tx.productVariant.findMany({
+      where: { tenantId: auth.tenantId, id: { in: variantIds } },
+      include: { product: true },
+    });
+    const listPrices = await customerListPrices(tx, auth.tenantId, customerId, variants.map((v) => v.id));
+    return variants.map((variant) => ({ variantId: variant.id, ...tillPrice(variant, listPrices) }));
   });
 }
 

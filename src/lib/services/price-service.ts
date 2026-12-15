@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { AppError } from '@/lib/errors/app-error';
@@ -87,17 +88,23 @@ export async function resolveRetailPrice(input: ResolvePriceInput): Promise<Reso
 
   // Priority 1: Customer Group Price List
   if (resolvedGroupId) {
-    const groupList = activePriceLists.find((pl) => pl.customerGroupId === resolvedGroupId && pl.items.length > 0);
-    if (groupList && groupList.items[0]) {
-      const item = groupList.items[0];
+    const groupPrice = (
+      await customerGroupPrices(prisma, {
+        tenantId: input.tenantId,
+        customerGroupId: resolvedGroupId,
+        variantIds: [input.variantId],
+        date: targetDate,
+      })
+    ).get(input.variantId);
+    if (groupPrice) {
       return {
         variantId: input.variantId,
-        resolvedPrice: Number(item.price),
-        compareAtPrice: item.compareAtPrice ? Number(item.compareAtPrice) : null,
-        priceListId: groupList.id,
-        priceListName: groupList.name,
+        resolvedPrice: groupPrice.price,
+        compareAtPrice: groupPrice.compareAtPrice,
+        priceListId: groupPrice.priceListId,
+        priceListName: groupPrice.priceListName,
         source: 'CUSTOMER_GROUP',
-        currency: groupList.currency,
+        currency: groupPrice.currency,
       };
     }
   }
@@ -146,6 +153,64 @@ export async function resolveRetailPrice(input: ResolvePriceInput): Promise<Reso
     source: 'VARIANT_DEFAULT',
     currency: 'TRY',
   };
+}
+
+export interface GroupListPrice {
+  price: number;
+  compareAtPrice: number | null;
+  priceListId: string;
+  priceListName: string;
+  currency: string;
+}
+
+/**
+ * The price each variant takes from a customer group's price lists: an ACTIVE list of the group whose dates
+ * cover `date`, holding an item whose own dates cover it. Where several lists price a variant, the highest
+ * priority wins, then the newest list. A variant no list prices is left out of the map.
+ */
+export async function customerGroupPrices(
+  db: Prisma.TransactionClient,
+  input: { tenantId: string; customerGroupId: string; variantIds: string[]; date?: Date; currency?: string }
+): Promise<Map<string, GroupListPrice>> {
+  const date = input.date ?? new Date();
+  const items = await db.priceListItem.findMany({
+    where: {
+      variantId: { in: input.variantIds },
+      AND: [
+        { OR: [{ validFrom: null }, { validFrom: { lte: date } }] },
+        { OR: [{ validTo: null }, { validTo: { gte: date } }] },
+      ],
+      // PriceListItem has no row level security, so the tenant is held through the list.
+      priceList: {
+        tenantId: input.tenantId,
+        customerGroupId: input.customerGroupId,
+        status: 'ACTIVE',
+        currency: input.currency,
+        AND: [
+          { OR: [{ startAt: null }, { startAt: { lte: date } }] },
+          { OR: [{ endAt: null }, { endAt: { gte: date } }] },
+        ],
+      },
+    },
+    include: { priceList: { select: { id: true, name: true, currency: true, priority: true, createdAt: true } } },
+  });
+
+  items.sort(
+    (a, b) =>
+      b.priceList.priority - a.priceList.priority || b.priceList.createdAt.getTime() - a.priceList.createdAt.getTime()
+  );
+  const prices = new Map<string, GroupListPrice>();
+  for (const item of items) {
+    if (prices.has(item.variantId)) continue;
+    prices.set(item.variantId, {
+      price: Number(item.price),
+      compareAtPrice: item.compareAtPrice ? Number(item.compareAtPrice) : null,
+      priceListId: item.priceList.id,
+      priceListName: item.priceList.name,
+      currency: item.priceList.currency,
+    });
+  }
+  return prices;
 }
 
 /**
