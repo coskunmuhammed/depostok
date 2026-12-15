@@ -444,7 +444,7 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
   await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('0');
 });
 
-// Intent: a user without COST_VIEW is not shown the purchase price (DEPO-122), so the order drafted from a
+// Intent: a user without COST_VIEW is not shown the purchase price, so the order drafted from a
 // suggestion carries the unit cost they type; the saved order cannot be edited, so a silent 0 would stay.
 test('replenishment order by a user without cost view asks for the unit cost and saves the typed one', async ({ page, browser }) => {
   const f = await fixtures(page.request);
