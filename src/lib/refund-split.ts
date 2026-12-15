@@ -21,7 +21,9 @@ export interface RefundShare {
  * proportional share. A refund beyond what the sale was paid goes to `overflowKey`.
  */
 export function splitLastRefund(parts: PaidPart[], refunds: number[], overflowKey: string): RefundShare[] {
-  const paid = parts.map((p) => Math.round(p.amount * 100));
+  // A part paid below zero counts as nothing: with every part at zero or above, the parts' room adds up
+  // to what is left to refund, which is what lets the kuruş loops below end.
+  const paid = parts.map((p) => Math.max(0, Math.round(p.amount * 100)));
   const total = paid.reduce((sum, p) => sum + p, 0);
   const overflow = parts.findIndex((p) => p.key === overflowKey);
   const given = paid.map(() => 0);
@@ -42,23 +44,28 @@ export function splitLastRefund(parts: PaidPart[], refunds: number[], overflowKe
 
     const behind = (i: number) => owed[i] - shares[i] * total;
     const order = paid.map((_, i) => i).sort((a, b) => behind(b) - behind(a) || a - b);
-    // The parts' room adds up to at least `within`, so a kuruş short always has a part to go to.
+    // The parts' room adds up to at least `within`, so a kuruş short always has a part to go to. A pass
+    // that moves no kuruş would loop forever inside the return's transaction, so it stops with an error.
     let left = within - shares.reduce((sum, s) => sum + s, 0);
     while (left > 0) {
+      const was = left;
       for (const i of order) {
         if (left > 0 && shares[i] < room[i]) {
           shares[i] += 1;
           left -= 1;
         }
       }
+      if (left === was) throw new Error('Refund split: no part has room for the rest of the refund');
     }
     while (left < 0) {
+      const was = left;
       for (const i of [...order].reverse()) {
         if (left < 0 && shares[i] > 0) {
           shares[i] -= 1;
           left += 1;
         }
       }
+      if (left === was) throw new Error('Refund split: no share to take the extra kuruş back from');
     }
     shares.forEach((s, i) => (given[i] += s));
     if (asked > within && overflow >= 0) shares[overflow] += asked - within;
