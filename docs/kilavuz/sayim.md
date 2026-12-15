@@ -4,7 +4,7 @@ Menü: **Sayım** · Adres: `/counts` · Ekranı açan yetki: `COUNT_SCAN`
 
 ## Ne işe yarar
 
-Bir deponun fiziksel stokunu sayar ve sistemdeki adetle farkı onaylayarak düzeltir. Bir **sayım oturumu** bir depoyu kapsar. Oturum açılınca o depodaki her rafın o anki adedi "beklenen" olarak kaydedilir; sayan kişi gerçek adedi girer; oturum tamamlanınca fark listesi onaya gider. Onay, her farkı bir **Sayım Düzeltmesi** stok hareketine çevirir. Telefondan sayım için [el terminali sayım](mobil-sayim.md) ekranı vardır.
+Bir deponun fiziksel stokunu sayar ve sistemdeki adetle farkı onaylayarak düzeltir. Bir **sayım oturumu** bir depoyu kapsar. Oturum açılınca o depodaki her rafın o anki adedi "beklenen" olarak kaydedilir; sayan kişi gerçek adedi girer; oturum tamamlanınca fark listesi onaya gider. Onay, farkların tümü için tek bir **Sayım Düzeltmesi** stok hareketi yazar. Telefondan sayım için [el terminali sayım](mobil-sayim.md) ekranı vardır.
 
 ![Stok Sayım Oturumları ekranının seed verisiyle görünümü](ekran/sayim.png)
 
@@ -37,7 +37,7 @@ Onayla birlikte sıfırdan farklı farkların tümü için tek bir **Sayım Düz
 - **"… satır henüz sayılmadı. Boş rafa 0 girin."** Sayımı tamamlamak için her satır bir adet almalıdır. Raf boşsa 0 yazın.
 - **Beklenen adetler görünmüyor.** Kör sayım açıksa beklenen adetler ve fark sayım bitene kadar gizlidir. Herkesin beklenen adedi görmesi gerekiyorsa sayımı kör sayım kapalı açın.
 - **Onay düğmesi görünmüyor.** Oturum **Onay Bekliyor** durumunda değilse onay düğmesi çıkmaz; önce **Sayımı Tamamla**'yı yapın.
-- **Sayım sırasında stok değişti.** Oturum açılırken alınan beklenen adetler sabit kalır. Sayım sürerken aynı raftan satış, transfer ya da düzeltme yapılırsa onay bu hareketleri de fark sayar. Sayımı, o raflardan hareket olmayan bir saatte yapın.
+- **Sayım sırasında stok değişti.** Masaüstünde girilen miktarlarda oturum açılırken alınan beklenen adetler sabit kalır. Sayım sürerken aynı raftan satış, transfer ya da düzeltme yapılırsa onay bu hareketleri de fark sayar. Telefondan kaydedilen raflarda bu geçerli değildir; orada beklenen adet kaydetme anındaki raf stoğudur. Sayımı, o raflardan hareket olmayan bir saatte yapın.
 - **Onaylanmış oturum tekrar onaylanmıyor.** Bu bilerek engellenir: düzeltme bir kez yazılır.
 
 ## Bilinen sorunlar

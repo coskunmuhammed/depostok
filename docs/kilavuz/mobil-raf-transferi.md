@@ -18,7 +18,7 @@ Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve
 
 ## Adım adım kullanım
 
-1. **Adım 1: Kaynak raf barkodunu okutun.** Raf kodunu (örneğin `A-02-01`) okutun ya da yazın.
+1. **Adım 1: Kaynak raf barkodunu okutun.** Raf kodunu (örneğin `A-02-01`) okutun ya da yazın. Raf kodu büyük-küçük harf farkı gözetmeden bulunur.
 2. **Adım 2: Ürün barkodu ve miktar.** Ürünün barkodunu ya da varyant SKU'sunu okutun. **Transfer Adedi**'ni girin; en az 1 olmalıdır.
 3. **Adım 3: Hedef raf barkodunu okutun.** Hedef raf kodunu (örneğin `B-01-04`) okutun ya da yazın.
 4. **Transferi Onayla & Bitir**'e basın. Başarılıysa **TRANSFER TAMAMLANDI!** ekranı ve hareket numarası görünür.

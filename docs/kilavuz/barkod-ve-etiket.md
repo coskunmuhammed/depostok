@@ -38,7 +38,7 @@ Menü: **Barkod ve Etiket** · Adres: `/labels` · Ekranı açan yetki: `LABEL_P
 
 ## Bilinen sorunlar
 
-- **Tarayıcı baskısında barkod çizgisi yok (DEPO-184).** Tarayıcı baskısı barkodu çizgisiz, yalnız rakam olarak basar; DPI ve kalibrasyon çizgileri de basılmaz, yalnız önizlemede görünür. Çizgili barkod gereken etiketler için bu yolu kullanmayın; ZPL çıktısı ile yazıcı yazılımına gönderin.
+- **Tarayıcı baskısında barkod çizgisi yok.** Tarayıcı baskısı barkodu çizgisiz, yalnız rakam olarak basar; DPI ve kalibrasyon çizgileri de basılmaz, yalnız önizlemede görünür. Çizgili barkod gereken etiketler için bu yolu kullanmayın; ZPL çıktısı ile yazıcı yazılımına gönderin. Bu sorun ayrı bir iş olarak takip edilir.
 - **ZPL Baskı Adedi'ni yok sayar ve fiyatı basar.** ZPL kodunda adet alanı yoktur; yazıcıya adedi yazıcı yazılımından verin, fiyat etikete yazılır.
 - **Stok ekranındaki «Etiket Bas» düğmesi seçili varyantı açmaz.** Düğme bu ekrana varyant kimliğini taşır, ama sayfa bu kimliği okumaz; her zaman ilk varyant seçilir. Etiketi istediğiniz varyantı seçerek basın.
 - **Barkodu olmayan varyant için yedek barkod basılır.** Sayfa barkodu yoksa sabit bir barkod yazar ve uyarı vermez. Her varyantın barkodu olduğundan emin olun.

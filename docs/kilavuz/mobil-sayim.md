@@ -33,6 +33,8 @@ Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli**, *
 
 **Rafı Değiştir** kaydetmeden çıkarsa okutmalar kaybolmaz: raf açık taslak olarak kalır ve aynı rafı yeniden açtığınızda kaldığınız yerden devam edersiniz. Ekranın yalnızca görünümü sıfırlanır; uyarı kaydedilmemiş okutmaları söyler.
 
+Rafı Kaydet her satırın beklenen adedini kaydetme anındaki raf stoğuyla değiştirir; oturum açılışındaki değeri korumaz. Oturum listesinde olmayan ürün için yeni satır açılır. Bu nedenle telefonda kaydedilen raflarda sayım sırasındaki satış ya da transfer onayda fark olarak sayılmaz.
+
 Kaydedilen okutmalar toplanır: aynı raf iki kez ya da iki kişi tarafından kaydedilirse sayılanlar eklenir. Masaüstü sayım ekranında bir satıra yazılan miktar ise o satırın toplamının yerine geçer.
 
 **Kör sayım** düğmesi bu ekranda yalnızca bu cihazda, toplamları ve beklenen sayıları gizler; oturumun kendi kör sayım ayarını değiştirmez.

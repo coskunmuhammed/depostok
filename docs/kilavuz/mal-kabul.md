@@ -16,7 +16,7 @@ Tedarikçiden gelen irsaliyeyi depoya kaydeder. Sihirbaz, onaylı bir satın alm
 | İrsaliyeyi kaydetmek ve stoğa aktarmak (**Kesinleştir**) | `STOCK_RECEIVE` |
 | Siparişin kalanından fazla teslimat kabul etmek | `PURCHASE_OVER_RECEIVE` |
 
-> **Eksik yetki:** sihirbaz siparişleri `PURCHASE_ORDER_VIEW` ile yükler; bu yetki varsayılan olarak yalnızca **Yönetici** rolündedir. Bu yüzden **Depo personeli** ve **Mağaza müdürü** sihirbazda sipariş göremez ve sipariş bağlı kabulü tamamlayamaz (DEPO-135). Bu roller için kabul yalnızca yönetici yetkisiyle yapılır.
+> **Eksik yetki:** sihirbaz siparişleri `PURCHASE_ORDER_VIEW` ile yükler; bu yetki varsayılan olarak yalnızca **Yönetici** rolündedir. Bu yüzden **Depo personeli** ve **Mağaza müdürü** sihirbazda sipariş göremez ve masaüstünden kabul yapamaz. Bu sorun ayrı bir iş olarak takip edilir.
 
 Varsayılan rollerde `STOCK_RECEIVE` **Yönetici**, **Mağaza müdürü** ve **Depo personeli** rollerindedir. `PURCHASE_OVER_RECEIVE` varsayılan olarak yalnızca **Yönetici** rolündedir; **Mağaza müdürü** ve **Depo personeli** siparişin kalanından fazlasını kabul edemez. Roller ve yetkiler [roller.md](../roller.md) dosyasında listelenir.
 
@@ -25,13 +25,13 @@ Varsayılan rollerde `STOCK_RECEIVE` **Yönetici**, **Mağaza müdürü** ve **D
 Liste ekranında **Yeni Mal Kabul Başlat**'a basın. Sihirbaz altı adımdan oluşur ve üstteki adım çubuğundan geri dönülebilir.
 
 1. **Sipariş Seç**: **Satın Alma Siparişi** listesinden siparişi seçin. Listede yalnızca onaylı ve henüz teslim alınmamış kalemi olan siparişler görünür.
-2. **İrsaliye Bilgisi**: **Teslim Alan Depo** ve **Tedarikçi İrsaliye Numarası** alanlarını doldurun. İrsaliye numarası aynı tedarikçi için daha önce kullanılmışsa kaydedilmez.
+2. **İrsaliye Bilgisi**: **Teslim Alan Depo** (siparişte depo yoksa bu alan ilk adımda sorulur) ve **Tedarikçi İrsaliye Numarası** alanlarını doldurun. İrsaliye numarası aynı tedarikçi için daha önce kullanılmışsa kaydedilmez.
 3. **Barkod Okut**: ürün barkodunu okutun ya da yazıp Enter'a basın. Her okutma sipariş satırının **Sağlam** adedini bir artırır. Ürün siparişte yoksa *'… bu siparişteki bir ürünle eşleşmiyor.'* uyarısı çıkar. **Sipariş kalanının tümünü kabul et** düğmesi her satırı kalan adede çeker.
 4. **Kabul Ayrımı**: her satır için **Sağlam Kabul**, **Hasarlı Kabul** ve **Reddedilen** adetlerini girin. Reddedilen adet stoğa girmez.
 5. **Raf & Karantina**: sağlam ürünlerin yerleşeceği rafı seçin. Hasarlı adet varsa karantina rafını da seçin.
 6. **Önizleme**: irsaliye özetini kontrol edin ve **Kesinleştir ve Stoklara Aktar**'a basın.
 
-Kesinleşince liste yenilenir ve kayıt listeye düşer. Kayıt **Durum** sütununda kısmi ya da tam teslim olarak görünür.
+Kesinleşince liste yenilenir ve kayıt listeye düşer. Kayıt **Durum** sütununda **Tamamlandı** olarak görünür; siparişin teslim durumu (**Teslim Alındı** ya da kısmi) satın alma siparişinde izlenir.
 
 **Kesinleştir** düğmesi listede yalnızca taslak durumundaki kayıtta çıkar; bu kayıt, stoğa aktarılamamış bir irsaliyedir (aşağıya bakın).
 
@@ -58,7 +58,7 @@ Taslak kayıtta stok değişmez.
 
 ## Bilinen sorunlar
 
-- **Karantina rafı gönderilmezse hasarlı adet normal rafa girer.** Sihirbaz hasarlı adet için karantina rafı zorunlu tutar, ama listedeki **Kesinleştir** düğmesi bu rafı göndermez; hasarlı adet sağlam rafa girer (DEPO-22).
+- **Karantina rafı gönderilmezse hasarlı adet normal rafa girer.** Sihirbaz hasarlı adet için karantina rafı zorunlu tutar, ama listedeki **Kesinleştir** düğmesi bu rafı göndermez; hasarlı adet sağlam rafa girer. Bu sorun ayrı bir iş olarak takip edilir.
 - **Stok ekranındaki «Mal Kabul Yap» düğmesi sihirbazı açmaz**; yalnızca bu listeyi açar. Sihirbaz için **Yeni Mal Kabul Başlat**'ı kullanın.
 - **Listedeki göz simgesi** kayıt ayrıntısı açmaz; yalnızca irsaliye numarasını gösteren bir uyarı çıkarır. Ayrıntı için kaydın durumunu ve stok hareketlerini [stok](stok.md) ekranından izleyin.
 

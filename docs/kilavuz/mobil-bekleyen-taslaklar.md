@@ -30,6 +30,8 @@ Varsayılan rollerde `STOCK_VIEW` tüm depo rollerinde vardır. `COUNT_SCAN` **S
 
 Bir taslak işlenemiyorsa satırın altında taslak numarasıyla birlikte hata yazar; taslak listede kalır.
 
+Bir sayım oturumuna bağlı olmayan eski sayım taslağı işlenemez; taslağı silip raftan yeniden okutun.
+
 ## Sık hatalar
 
 - **"Bekleyen Taslak Yok."** Sizin taslağınız yok ya da hepsi işlenmiş. Başka bir kullanıcının taslağı burada görünmez.

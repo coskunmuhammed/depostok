@@ -4,7 +4,7 @@ Menü: **Mobil Terminal** → **Mal Kabul** · Adres: `/mobile/receive` · Kayı
 
 ## Ne işe yarar
 
-Tedarikçinin irsaliyesini telefondan kaydeder. Ürünler barkodla okutulur, her kalem için sağlam, hasarlı ve reddedilen adet girilir ve kayıt tek adımda hem oluşturulur hem stoğa aktarılır. Siparişli kabulde kalemin birim maliyeti siparişten gelir; siparişsiz kabulde irsaliyedeki birim fiyat yazılır.
+Tedarikçinin irsaliyesini telefondan kaydeder. Ürünler barkodla okutulur, her kalem için sağlam, hasarlı ve reddedilen adet girilir ve kayıt iki adımda yazılır: önce taslak oluşturulur, hemen ardından stoğa aktarılır. Siparişli kabulde kalemin birim maliyeti siparişten gelir; siparişsiz kabulde irsaliyedeki birim fiyat yazılır.
 
 ![Mobil mal kabul ekranı](ekran/mobil-mal-kabul.png)
 
@@ -19,8 +19,9 @@ Kayıt iki adımda yazılır: **İrsaliye Mal Kabulünü Kesinleştir**'e basıl
 | Birim maliyeti ürün kartından doldurmak | `COST_VIEW` |
 | Siparişten fazla adet kabul etmek | `PURCHASE_OVER_RECEIVE` |
 | Tedarikçi listesini yüklemek | `SUPPLIER_MANAGE` |
+| Siparişli kabul için onaylı sipariş listesini görmek | `PURCHASE_ORDER_VIEW` |
 
-`COST_VIEW` yoksa birim maliyet kutusu boş gelir ve siz irsaliyedeki birim fiyatı yazarsınız. Varsayılan rollerde `COST_VIEW` yalnızca **Yönetici** rolündedir. Tedarikçi listesi `SUPPLIER_MANAGE` ile yüklenir; bu yetki **Yönetici** ve **Mağaza müdürü** rollerindedir, **Depo personeli** tedarikçi seçemez (DEPO-129). Siparişle gelen kabul de masaüstü sihirbazında sipariş yüklediği için bu rolde tamamlanamaz (DEPO-135).
+`COST_VIEW` yoksa birim maliyet kutusu boş gelir ve siz irsaliyedeki birim fiyatı yazarsınız. Varsayılan rollerde `COST_VIEW` yalnızca **Yönetici** rolündedir. Tedarikçi listesi `SUPPLIER_MANAGE` ile, onaylı sipariş listesi `PURCHASE_ORDER_VIEW` ile yüklenir. `SUPPLIER_MANAGE` **Yönetici** ve **Mağaza müdürü** rollerindedir; `PURCHASE_ORDER_VIEW` yalnız **Yönetici** rolündedir. Sonuçta **Depo personeli** tedarikçi seçemez ve kayıt yapamaz; **Mağaza müdürü** yalnız siparişsiz kabul yapabilir; siparişli kabul yalnız **Yönetici** tarafından yapılır. Bu sorun ayrı bir iş olarak takip edilir.
 
 ## Adım adım kullanım
 

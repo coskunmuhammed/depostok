@@ -27,7 +27,7 @@ Her satırda şu durumlardan biri görünür:
 | Transfer taslağı oluşturmak | `REPLENISHMENT_CREATE` |
 | Satın alma siparişi taslağı oluşturmak (form) | `PURCHASE_ORDER_VIEW` ve `PURCHASE_ORDER_CREATE` |
 
-Varsayılan rollerde `REPLENISHMENT_VIEW` ve `REPLENISHMENT_CREATE` **Yönetici** ve **Mağaza müdürü** rolündedir. Satın alma siparişi formu ek olarak `PURCHASE_ORDER_VIEW` ve `PURCHASE_ORDER_CREATE` ister; bu yetkiler varsayılan olarak yalnızca **Yönetici** rolündedir, bu yüzden **Mağaza müdürü** sipariş taslağını kaydedemez (DEPO-129). **Depo personeli** ve **Sayım personeli** bu ekranı kullanamaz.
+Varsayılan rollerde `REPLENISHMENT_VIEW` ve `REPLENISHMENT_CREATE` **Yönetici** ve **Mağaza müdürü** rolündedir. Satın alma siparişi formu ek olarak `PURCHASE_ORDER_VIEW` ve `PURCHASE_ORDER_CREATE` ister; bu yetkiler varsayılan olarak yalnızca **Yönetici** rolündedir, bu yüzden **Mağaza müdürü** sipariş taslağını kaydedemez. Bu sorun ayrı bir iş olarak takip edilir. **Depo personeli** ve **Sayım personeli** bu ekranı kullanamaz.
 
 ## Adım adım kullanım
 
@@ -51,7 +51,7 @@ Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bi
 ## Bilinen sorunlar
 
 - **Ana depo tanımlı değilse öneri mağaza deposunu kendisi kaynak sayar.** Bu durumda öneri, mağazanın kendi stokuna göre hesaplanır ve yanıltıcı olabilir. Ana depoyu tanımlamadan bu ekranı kullanmayın.
-- **Ana depo birden çok olduğunda kaynak rastgele seçilir.** Birden fazla ana depo tanımlıysa öneri hangisinden gösterileceğini seçmez (DEPO-66).
+- **Ana depo birden çok olduğunda kaynak rastgele seçilir.** Birden fazla ana depo tanımlıysa öneri hangisinden gösterileceğini seçmez. Bu sorun ayrı bir iş olarak takip edilir.
 - **Bekleyen taslak öneriyi azaltır.** `Bekliyor` durumundaki taslak transfer, o mağaza için hesaplanan ikmal miktarından düşülür. Taslağı stoğa geçirecek bir adım olmadığı için bu taslaklar öneriyi uzun süre gölgeleyebilir.
 
 ## İlgili kararlar
