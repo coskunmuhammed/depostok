@@ -1,6 +1,6 @@
 # Roller ve yetkiler
 
-Depostok'ta her kullanıcının bir ya da birden çok rolü vardır; bir rolün yetkileri, o rolü taşıyan herkesin yapabileceklerini belirler. Yetkisi olmayan işlem API isteğinde 403 ile reddedilir; menü bağlantıları da yetkiye göre gizlenir.
+Depostok'ta her kullanıcının bir ya da birden çok rolü vardır; bir rolün yetkileri, o rolü taşıyan herkesin yapabileceklerini belirler. Yetkisi olmayan işlem API isteğinde 403 ile reddedilir.
 
 Yeni kurulan bir mağazada altı varsayılan rol bulunur. Yönetici her yetkiye sahiptir ve bu rolün yetkileri değiştirilemez.
 

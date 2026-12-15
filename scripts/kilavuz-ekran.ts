@@ -8,8 +8,7 @@ import { chromium } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 
 const TABAN_ADRES = process.env.KILAVUZ_TABAN_ADRES ?? 'http://localhost:3000';
-// Uygulama e-postayı küçük harfe çevirerek arar; betik de öyle davranır ki veritabanı satırı bulunsun.
-const E_POSTA = (process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com').trim().toLowerCase();
+const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const SIFRE = process.env.KILAVUZ_SIFRE ?? process.env.ADMIN_SEED_PASSWORD;
 
 // Kılavuz içindekiler sayfasındaki (docs/kilavuz/README.md) her ekran: dosya adı ve adres.
@@ -60,6 +59,8 @@ async function main(): Promise<void> {
   fs.mkdirSync(cikti, { recursive: true });
 
   const veritabani = new PrismaClient();
+  // Bayrak, girişin döndürdüğü kullanıcı kimliğiyle kapatılır; e-posta aynı olan başka mağazalara dokunulmaz.
+  let kullaniciKimligi: string | null = null;
   let bayragiGeriAl = false;
   const tarayici = await chromium.launch();
   try {
@@ -75,13 +76,11 @@ async function main(): Promise<void> {
     }
     // Seed ile açılan hesap ilk girişte şifre değiştirir. Kılavuz görüntüsü için bayrak geçici olarak
     // kapatılır ve iş bitince eski değerine döndürülür; şifre hiç değişmez.
-    const bayrakEski = (await giris.json()).user.mustChangePassword === true;
-    if (bayrakEski) {
-      const guncellenen = await veritabani.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: false } });
-      if (guncellenen.count !== 1) {
-        throw new Error(`${E_POSTA} için tek bir kullanıcı satırı bulunamadı (${guncellenen.count}).`);
-      }
+    const girisKullanicisi = (await giris.json()).user;
+    kullaniciKimligi = girisKullanicisi.id;
+    if (girisKullanicisi.mustChangePassword === true) {
       bayragiGeriAl = true;
+      await veritabani.user.update({ where: { id: girisKullanicisi.id }, data: { mustChangePassword: false } });
       const yeniden = await baglam.request.post('/api/auth/login', { data: { email: E_POSTA, password: SIFRE } });
       if (!yeniden.ok() || (await yeniden.json()).user.mustChangePassword === true) {
         throw new Error('Giriş yenilenemedi; şifre değiştirme bayrağı hâlâ açık.');
@@ -95,7 +94,7 @@ async function main(): Promise<void> {
         throw new Error(`${ekran.adres} açılmadı (HTTP ${yanit?.status() ?? 'yok'}).`);
       }
       const yol = new URL(sayfa.url()).pathname;
-      if (yol === '/login' || yol.startsWith('/change-password')) {
+      if (yol !== ekran.adres) {
         throw new Error(`${ekran.adres} ${yol} adresine yönlendirdi; oturum geçerli değil.`);
       }
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
@@ -105,11 +104,15 @@ async function main(): Promise<void> {
       console.log(`${ekran.adres} -> ${path.relative(process.cwd(), dosya)}`);
     }
   } finally {
-    await tarayici.close();
-    if (bayragiGeriAl) {
-      await veritabani.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: true } });
+    // Bayrak önce geri alınır; tarayıcının kapanması bu adımı atlatamaz.
+    try {
+      if (bayragiGeriAl && kullaniciKimligi) {
+        await veritabani.user.update({ where: { id: kullaniciKimligi }, data: { mustChangePassword: true } });
+      }
+    } finally {
+      await tarayici.close();
+      await veritabani.$disconnect();
     }
-    await veritabani.$disconnect();
   }
 }
 
