@@ -1,6 +1,7 @@
 // Intent (the ask): the sales total, cash and card boxes of a Z report typed from paper on the fiscal register
 // screen, and the cash difference threshold in Settings, given "1.000" or "1,000", save 1000 or are refused
-// with an example; none saves 1.
+// with an example; none saves 1. The same form's Z no box, given "1.000" or "1,000", does not save Z 1: it
+// takes a number typed as digits only, or refuses the entry with an example.
 import { test, expect, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { clickAndAwaitResponse } from '../support/await-response';
@@ -27,12 +28,11 @@ function requestsTo(page: Page, method: string, path: string) {
   return sent;
 }
 
-test('a Z report typed from paper refuses a grouped total, cash or card and records 1000 typed without a separator', async ({ page }) => {
+/** A register of the test's own with a fiscal device, so its Z reports hold only what the test typed, and its manual Z form opened. */
+async function openManualZ(page: Page, code: string) {
   const tenant = await tenantId();
   const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
   const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: tenant }, include: { locations: true } });
-  const code = `ZBIN-${run}`;
-  // A register of the test's own, so its Z reports hold only what this test typed.
   const register = await prisma.cashRegister.create({
     data: { tenantId: tenant, branchId: branch.id, warehouseId: warehouse.id, defaultLocationId: warehouse.locations[0].id, code, name: `Kasa ${code}` },
   });
@@ -41,11 +41,16 @@ test('a Z report typed from paper refuses a grouped total, cash or card and reco
   });
   expect(saved.ok()).toBe(true);
   const deviceId = (await saved.json()).data.id as string;
-  const zSent = requestsTo(page, 'POST', '/api/v1/fiscal/z-report');
 
   await page.goto('/fiscal');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: new RegExp(`Kasa ${code}`) }) });
   await section.getByText('Z çıktısını elle gir').click();
+  return { deviceId, section };
+}
+
+test('a Z report typed from paper refuses a grouped total, cash or card and records 1000 typed without a separator', async ({ page }) => {
+  const zSent = requestsTo(page, 'POST', '/api/v1/fiscal/z-report');
+  const { deviceId, section } = await openManualZ(page, `ZBIN-${run}`);
   const boxes = {
     'Satış toplamı': section.getByLabel('Satış toplamı (e-Arşiv hariç)'),
     Nakit: section.getByLabel('Nakit', { exact: true }),
@@ -71,6 +76,30 @@ test('a Z report typed from paper refuses a grouped total, cash or card and reco
   await expect(page.getByRole('status')).toHaveText('Z raporu kaydedildi ve karşılaştırıldı.');
   const reports = await prisma.fiscalZReport.findMany({ where: { deviceId } });
   expect(reports.map((r) => r.deviceTotals)).toEqual([{ zNo: 41, total: 1152.5, cash: 1000, card: 152.5 }]);
+  expect(zSent).toHaveLength(1);
+});
+
+test('a Z report typed from paper refuses a grouped Z number and records Z 1000 typed as digits', async ({ page }) => {
+  const zSent = requestsTo(page, 'POST', '/api/v1/fiscal/z-report');
+  const { deviceId, section } = await openManualZ(page, `ZNO-${run}`);
+  await section.getByLabel('Satış toplamı (e-Arşiv hariç)').fill('1152,50');
+  await section.getByLabel('Nakit', { exact: true }).fill('1000');
+  await section.getByLabel('Kart', { exact: true }).fill('152,50');
+  const zNo = section.getByLabel('Z no');
+  const save = () => section.getByRole('button', { name: 'Karşılaştır ve kaydet' }).click();
+
+  // Read as a number, each would be recorded as Z 1 and matched against Z 1's receipts.
+  for (const typed of grouped) {
+    await zNo.fill(typed);
+    await save();
+    await expect(page.getByRole('status')).toHaveText('Z no anlaşılmadı. Z numarasını yalnız rakamla yazın (ör. 1000); nokta ya da virgül kullanmayın.');
+  }
+
+  await zNo.fill('1000');
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/fiscal\/z-report$/, save);
+  await expect(page.getByRole('status')).toHaveText('Z raporu kaydedildi ve karşılaştırıldı.');
+  const reports = await prisma.fiscalZReport.findMany({ where: { deviceId } });
+  expect(reports.map((r) => r.zNo)).toEqual([1000]);
   expect(zSent).toHaveLength(1);
 });
 
