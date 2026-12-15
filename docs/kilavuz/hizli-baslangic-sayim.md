@@ -23,7 +23,7 @@ Ayrıntı: [Mobil bekleyen taslaklar](mobil-bekleyen-taslaklar.md).
 
 ## Masaüstü sayım ekranı
 
-Sayım ekranında oturumu ve satırları görebilir, **Kaydet** ve **Sayımı Tamamla** ile miktarları girebilirsiniz; bunlar `COUNT_SCAN` ile açılır. **Sayım Farklarını Onayla & Düzelt** bu rolde yoktur.
+Sayım ekranında oturumu ve satırları görebilir, **Kaydet** ve **Sayımı Tamamla** ile miktarları girebilirsiniz; bunlar `COUNT_SCAN` ile açılır. **Sayım Farklarını Onayla & Düzelt** düğmesi bu rolde de görünür, ama basınca istek sunucuda `403` ile reddedilir.
 
 Ayrıntı: [Sayım](sayim.md).
 

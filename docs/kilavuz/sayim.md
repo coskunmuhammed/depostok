@@ -18,7 +18,7 @@ Seed verisinde açık bir sayım yoktur; liste **Kayıt Bulunamadı** gösterir.
 | **Yeni Sayım Başlat** | `COUNT_CREATE` |
 | **Sayım Farklarını Onayla & Düzelt** | `COUNT_APPROVE` |
 
-Varsayılan rollerde **Yönetici** ve **Mağaza müdürü** üç yetkinin üçünü de taşır. **Depo personeli** ve **Satış personeli** sayım okutabilir ama sayım açamaz ya da onaylayamaz. Bu rollerde **Yeni Sayım Başlat** düğmesi yine görünür; istek sunucuda `403` ile reddedilir. **Sayım personeli** yalnızca okutur.
+Varsayılan rollerde **Yönetici** ve **Mağaza müdürü** üç yetkinin üçünü de taşır. **Depo personeli**, **Satış personeli** ve **Sayım personeli** sayım okutabilir ama sayım açamaz ya da onaylayamaz. Bu rollerde **Yeni Sayım Başlat** düğmesi yine görünür; onay bekleyen bir oturumda **Sayım Farklarını Onayla & Düzelt** düğmesi de görünür. İki düğmeye basılınca istek sunucuda `403` ile reddedilir.
 
 ## Adım adım kullanım
 
