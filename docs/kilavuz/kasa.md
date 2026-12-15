@@ -123,7 +123,7 @@ Pencerede bu oturumdaki hareketler listelenir. Hareket, gün sonu raporunda **Na
 1. Üst çubukta **Kasa Kapat**'a basın.
 2. **KASA OTURUMUNU KAPAT VE MUTABAKAT YAP** penceresi açılır: açılış nakdi, beklenen nakit, sayılan nakit ve canlı kasa farkı görünür.
 3. Çekmecedeki parayı sayın ve **Sayın Kasa Nakit Tutarı (₺)** kutusuna yazın. **Tam Tutar**, +500 ₺ ve +1000 ₺ düğmeleri kutuyu doldurur ya da artırır.
-4. Canlı kasa farkı 250 ₺'yi aşarsa yönetici e-postası, şifresi ve sebep istenir. Sebep zorunludur ([Bilinen sorunlar](#bilinen-sorunlar)'a bakın).
+4. Canlı kasa farkı, Ayarlar'daki **Kasa farkında yönetici onayı eşiği (₺)** tutarını aşarsa yönetici e-postası ve şifresi istenir; ayar girilmemişse eşik 250 ₺'dir. Onay penceresinde **Sebep (Zorunlu)** alanı doldurulmadan işlem tamamlanmaz.
 5. **Oturumu Kapat ve Mutabakat Yap**'a basın. Oturum kapanınca [Gün Sonu Raporu](gun-sonu-raporu.md)'nda görünür.
 
 Sayım kutusunda okunamayan bir tutar varsa kasa kapanmaz ([ekran kuralları](../kurallar.md#ekranda-tutar-girişi)).
@@ -147,7 +147,6 @@ Bu bölüm kılavuz yazılırken kodda doğrulanan ve henüz düzeltilmemiş sor
 
 - **Esc, «Satış İadesi», «Kasa Oturumunu Aç» ve «Kasa Oturumunu Kapat» pencerelerini kapatmaz.** Bu pencereleri × düğmesiyle kapatın. Bu pencereler açıkken sepette ürün varsa Esc, sepeti temizleyip temizlemeyeceğinizi sorar; bu soruda **İptal**'e basın.
 - **Satış fişinde kasa ve kasiyer adı yanlış görünebilir.** Fiş, kasa kodu yerine `KASA-TEST-01 / Test Kasiyer` yazabilir. Fişin doğru kasa ve kasiyer adını taşıdığını kontrol edin.
-- **Kasa kapatma uyarısı eşiği sabit 250 ₺ yazar.** Mağaza ayarındaki eşik farklıysa ekrandaki uyarı ile sunucunun istediği yönetici onayı uyuşmayabilir.
 
 ## İlgili kararlar
 
