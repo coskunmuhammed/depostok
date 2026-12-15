@@ -1,6 +1,6 @@
 # Kampanyalar
 
-**Adres:** `/campaigns` · **Menüde yok:** Kampanyalar sol menüde listelenmez; ekrana adresiyle ya da Kampanya simülatörü bağlantısıyla gidilir. **Yetki:** `RETAIL_CAMPAIGN_VIEW` (görmek), `RETAIL_CAMPAIGN_MANAGE` (oluşturmak)
+**Adres:** `/campaigns` · **Menüde yok:** Kampanyalar sol menüde listelenmez; ekrana yalnız adresiyle gidilir. **Yetki:** `RETAIL_CAMPAIGN_VIEW` (görmek), `RETAIL_CAMPAIGN_MANAGE` (oluşturmak)
 
 Kampanyalar ekranı perakende kampanyalarını tanımlar ve bir sepetin kampanyalarla nasıl fiyatlanacağını simülatörde gösterir.
 
@@ -15,22 +15,21 @@ Kampanya tanımlamak, kasa satışına indirim olarak yansımaz. Kasa ekranı ka
 ## Ekranda ne var
 
 - **Kampanya Listesi:** Tanımlı kampanyalar, tipleri ve durumları.
-- **Kampanya Simülatörü:** Bir varyant kimliği (UUID) ya da barkod ve adet girilir. Sonuç raporu brüt fiyatı (ara toplam), uygulanan kampanya indirimini ve net ödenecek tutarı gösterir.
-- **Yeni Kampanya Oluştur:** Kampanya adı, kampanya kodu, indirim oranı (%), kampanya tipi, öncelik ve çakışma mantığı.
+- **Kampanya Simülatörü:** Bir varyant kimliği (UUID) ve adet girilir. Barkod kabul edilmez. Sonuç raporu brüt fiyatı (ara toplam), uygulanan kampanya indirimini ve net ödenecek tutarı gösterir.
+- **Yeni Kampanya Oluştur:** Pencerede yalnız **Kampanya Adı**, **Kampanya Kodu** ve **İndirim Oranı (%)** alanları vardır. Kampanya tipi, öncelik ve çakışma seçimi bu sürümde yoktur.
 
 ## Adım adım: kampanya oluştur
 
 1. Menü dışı adresi açın: `/campaigns`.
 2. **Yeni Kampanya Oluştur**'a basın.
 3. **Kampanya Adı** ve **Kampanya Kodu** alanlarını doldurun.
-4. **Kampanya Tipi**ni seçin. Tip, indirimin nasıl hesaplanacağını belirler (yüzde indirim, tutar indirimi, X alana Y bedava vb.).
-5. **Öncelik** ve **Çakışma Mantığı** ile birden çok kampanyanın birlikte nasıl uygulanacağını belirleyin.
-6. Kaydedin ve **Kampanya Listesi**nde kontrol edin.
+4. **İndirim Oranı (%)** kutusuna oranı yazın.
+5. **Oluştur ve Kaydet**'e basın ve **Kampanya Listesi**nde kontrol edin.
 
 ## Adım adım: simülatör
 
-1. **Kampanya Simülatörü** sekmesine geçin.
-2. **Varyant ID veya Barkod** kutusuna ürünün barkodunu ya da varyant kimliğini yazın.
+1. Sayfadaki **Kampanya Simülatörü** sekmesine geçin.
+2. **Varyant ID veya Barkod** kutusuna ürün varyantının kimliğini (UUID) yazın. Kutu barkodu kabul etmez.
 3. **Adet**'i girin ve hesaplayın.
 4. Sonuç raporunda brüt, indirim ve net tutarı kontrol edin.
 
@@ -38,7 +37,7 @@ Kampanya tanımlamak, kasa satışına indirim olarak yansımaz. Kasa ekranı ka
 
 - **Kampanya kasada görünmüyor.** Bu sürümde kasa kampanya uygulamaz. Simülatörde doğru görünüyorsa kampanya tanımı doğrudur; kasa uygulaması ayrı bir iştir.
 - **Kampanya ekranı boş.** Kampanya tanımlanmamıştır ya da kullanıcının `RETAIL_CAMPAIGN_VIEW` yetkisi yoktur.
-- **Simülatör barkodu tanımıyor.** Barkodun ürün varyantına bağlı olduğunu ve varyantın aktif olduğunu kontrol edin.
+- **Simülatör barkodu kabul etmiyor.** Simülatör yalnız varyant kimliğini (UUID) kabul eder. Barkoddan varyant kimliğini bulup yazın.
 
 ## İlgili kararlar
 

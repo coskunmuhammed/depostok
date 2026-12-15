@@ -27,7 +27,7 @@ Satış Geçmişi, perakende satışların ve iade hareketlerinin listesidir. He
 4. Yalnız yazar kasasız satışları görmek için **Yazar kasasız** kutusunu işaretleyin.
 5. **Filtrele**'ye basın.
 6. Satırın göz düğmesi **Satış Detayları ve Denetim Kayıtları** penceresini açar. Bu pencerede satılan ürünler, ödeme kayıtları ve o satışla ilgili denetim kayıtları yer alır.
-7. Yazıcı düğmesi fişi yeniden basar.
+7. Yazıcı düğmesi fişi önizleyip yazdırmak için açar. Yazar kasa ve e-Arşiv satışlarında ve **Fiş Bekliyor** durumundaki satışlarda bu düğme çıkmaz.
 
 ## Sık hatalar
 

@@ -1,8 +1,8 @@
 # Kasa Paneli
 
-**Menü:** Kasa Paneli · **Adres:** `/pos/dashboard` · **Yetki:** `RETAIL_REGISTER_VIEW`
+**Menü:** Kasa Paneli · **Adres:** `/pos/dashboard` · **Menüyü açan yetki:** `RETAIL_REGISTER_VIEW` · **Verinin yetkisi:** `RETAIL_REPORT_VIEW`
 
-Kasa Paneli, kasaların satış, ciro, iade ve ödeme türü dökümünü gerçek zamanlı gösterir. Yönetici ve müdür mağazanın gün içi durumunu buradan izler. Kasiyer ekranı değiştirmez; yalnız okur.
+Kasa Paneli, kasaların satış, ciro, iade ve ödeme türü dökümünü gerçek zamanlı gösterir. Panelin verisini yalnız `RETAIL_REPORT_VIEW` yetkisi olan kullanıcı görür: bu yetki yönetici ve mağaza müdüründe açıktır. Menüyü görebilen kasiyer ve satış personeli ekranda «Panel verileri hesaplanıyor...» yazısını görür, veri gelmez.
 
 ![Kasa Paneli](gorseller/kasa-paneli.png)
 
@@ -28,8 +28,9 @@ Kasa Paneli, kasaların satış, ciro, iade ve ödeme türü dökümünü gerçe
 
 ## Sık hatalar
 
+- **«Panel verileri hesaplanıyor...» yazısında kalıyor.** Kullanıcının `RETAIL_REPORT_VIEW` yetkisi yoktur. Yönetici ya da müdür ile bakın.
 - **Ciro yanlış görünüyor.** Panel iadeleri düşmez. Net rakam için [Gün Sonu Raporu](gun-sonu-raporu.md) ya da Satış Geçmişi'ne bakın.
-- **Kasa seçim listesinde yok.** Kasa tanımlı değildir ya da kullanıcının o kasaya erişimi yoktur.
+- **Kasa seçim listesinde yok.** Kasa tanımlı değildir. Kasa listesi kullanıcıya göre süzülmez.
 - **Yazar kasaya göndermeden kaydedilen satışlar.** Bu satışlar «Yazar kasaya gitmeyen» satırında ayrı sayı ve tutarla yazılır ([kurallar](../kurallar.md#yazar-kasaya-göndermeden-kaydetme)).
 
 ## İlgili kararlar

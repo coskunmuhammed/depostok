@@ -26,7 +26,7 @@ Arama kutusuna ad, telefon ya da müşteri kodunu yazıp Enter'a basın. Bir mü
 
 Müşteri grupları aynı fiyat listesini ortak kullanan müşteri kümeleridir.
 
-1. Yeni grup için **Yeni Grup**'u seçin.
+1. **Müşteri Grupları** sekmesine geçin. **Yeni Grup** düğmesi yalnız bu sekmede görünür.
 2. **Grup adı** ve **Grup kodu** alanlarını doldurun.
 3. **Kaydet**'e basın.
 

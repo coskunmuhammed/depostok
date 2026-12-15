@@ -15,8 +15,8 @@ Kasa, yalnız bir müşteri grubuna bağlı ve etkin fiyat listesini uygular. Ta
 ## Adım adım: liste oluştur
 
 1. Menüden **Fiyat Listeleri**'ni açın.
-2. **Yeni Fiyat Listesi**'ne basın.
-3. Listenin adını ve kapsamını seçin: bir müşteri grubu ya da **Tüm müşteriler**.
+2. **Yeni Liste**'ye basın.
+3. **Liste kodu** (zorunlu) ve **Liste adı** alanlarını doldurun. **Müşteri grubu (isteğe bağlı)** listesinden bir grup seçin ya da **Tüm müşteriler** olarak bırakın.
 4. **Varyant seçin** listesinden ürün varyantını seçin ve **Fiyat ₺** kutusuna tutarı yazın. Her satır için bir fiyat girilir; yanlış satırı **Satırı sil** ile kaldırın.
 5. **Listeyi Kaydet**'e basın.
 
@@ -24,18 +24,19 @@ Fiyat kutuları metin kutusudur. `152,50` yazılır; `1.000` gibi binlik ayırı
 
 ## Adım adım: toplu fiyat güncelleme
 
-1. **Toplu Fiyat Güncelleme**'yi açın.
-2. Değişimi girin ve önizlemeyi kontrol edin.
-3. Onaylayın.
+1. **Toplu Güncelle**'ye basın. Açılan **Toplu Fiyat Güncelleme** penceresinde işlemi seçin.
+2. **Değer** kutusunu doldurun ve zorunlu **Gerekçe** alanına sebebi yazın.
+3. **Önizle**'ye basın ve sonucu kontrol edin.
+4. **Fiyatları Güncelle**'ye basın.
 
-Toplu güncelleme ürünlerin kendi satış fiyatını değiştirir; müşteri grubu listesinden bağımsızdır.
+Toplu güncelleme **tüm aktif varyantların** satış fiyatını değiştirir ve yeni fiyatlar kasada hemen geçerli olur. Müşteri grubu listesinden bağımsızdır; yanlış girilen değer ancak yeniden bir güncellemeyle düzeltilir.
 
 ## Sık hatalar
 
 - **Liste kasada uygulanmıyor.** Liste bir müşteri grubuna bağlı değilse, tarihi geçmişse ya da pasifse uygulanmaz.
 - **«Bu listede ürün yok».** Listeye hiç satır eklenmemiştir. Varyant ekleyip kaydedin.
 - **Kutu kırmızı çerçeveli.** Tutarı `1000` biçiminde yazın.
-- **Toplu güncelleme sonrası eski fiyat görünüyor.** Kasada müşteri seçimini yenileyin; sepet yeniden fiyatlanır.
+- **Toplu güncelleme yanlış fiyat yazdı.** Güncelleme tüm aktif varyantları etkiler. Önizlemeyi dikkatle kontrol edin, sonra güncelleyin.
 
 ## İlgili kararlar
 

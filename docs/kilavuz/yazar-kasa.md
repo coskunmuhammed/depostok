@@ -20,6 +20,7 @@ Mağazada yazar kasa **bağlanmadan önce** cihazla deneme yapılmalıdır. Kara
 | `RETAIL_FISCAL_DEVICE_MANAGE` | Sicil numarasını girip cihazı bağlar ya da bağlantıyı kapatır. |
 | `RETAIL_SALE_CREATE` | Satışın cihaza fiş için gönderilmesini sağlar. |
 | `RETAIL_SALE_RETURN` | İadede gider pusulası ya da kart iadesi işlemini başlatır. |
+| `RETAIL_REGISTER_CLOSE` | **Gün sonu** bölümünde cihazdan ya da elle girilen Z raporunu kaydeder ve uygulamayla karşılaştırır. |
 
 Yetkilerin hangi roller için açık olduğu [roller.md](../roller.md) dosyasındadır.
 
@@ -34,10 +35,18 @@ Her sicil numarası ayrı bir cihaz kaydıdır. Cihaz değişince yeni sicil num
 
 ## Bekleyen işlemler ve gün sonu
 
-- **Bekleyen işlemler** bölümü bekleyen fişleri listeler. Bu satışlar Satış Geçmişi'nde **Fiş Bekliyor** durumunda görünür.
-- **Gün sonu** bölümündeki düğme cihazdan Z raporu alır ve uygulamadaki kayıtla karşılaştırır. Başarılı olunca «Z raporu alındı ve karşılaştırıldı» yazar.
+**Bekleyen işlemler** bölümü, fişi henüz sonuçlanmamış satışları ve kart iadelerini listeler. Satışlar Satış Geçmişi'nde **Fiş Bekliyor** durumunda görünür.
 
-Gün sonu uygulama raporuyla birlikte okunmalıdır: [Gün Sonu Raporu](gun-sonu-raporu.md).
+1. Bekleyen satırda **Fişi sonuçlandır**'a basın. Satış fişi cihaza gönderilir.
+2. Kart iadesi satırında **Cihaza gönder**'e basın. İade cihaza iletilince sonucu seçin: **İade yapıldı** ya da **İade yapılmadı**. «İade yapılmadı» seçilirse satır yeniden gönderilebilir.
+
+**Gün sonu** bölümünde:
+
+1. **Yazar kasadan Z raporu al**'a basın. Cihazdan alınan Z raporu uygulamadaki kayıtla karşılaştırılır ve «Z raporu alındı ve karşılaştırıldı» yazar.
+2. Cihazdan alınamıyorsa **Z çıktısını elle gir**'e basın. Z no, toplam, nakit ve kart tutarlarını yazıp **Karşılaştır ve kaydet**'e basın.
+3. Sonuç satırında **tuttu** ya da **tutmuyor** yazar. «Tutmuyor» ise [Gün Sonu Raporu](gun-sonu-raporu.md) ile birlikte inceleyin.
+
+Z raporu, uygulama raporuyla birlikte okunmalıdır: [Gün Sonu Raporu](gun-sonu-raporu.md).
 
 ## Sık hatalar
 

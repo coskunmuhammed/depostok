@@ -41,7 +41,7 @@ Kısayollar ekranın altındaki çubukta da yazılıdır.
 | F8 | Sepeti bekletir. |
 | F9 | Bekleyen satışlar listesini açar. |
 | F10, F12 | Ödeme penceresini açar. |
-| Esc | Açık pencereyi kapatır. Pencere açık değilse ve sepette ürün varsa, sepeti temizlemek isteyip istemediğini sorar. |
+| Esc | Ürün arama, müşteri, bekleyen satışlar, ödeme ve kasa giriş/çıkış pencerelerini kapatır. Satış İadesi, Kasa Aç ve Kasa Kapat pencerelerini kapatmaz ([bilinen sorunlar](#bilinen-sorunlar)). Pencere açık değilse ve sepette ürün varsa, sepeti temizlemek isteyip istemediğinizi sorar. |
 
 F10 ve F12 aynı işi yapar. Kasa oturumu kapalıyken ödeme penceresi açılmaz; ekranda «Satış yapabilmek için önce kasayı açmalısınız» uyarısı çıkar.
 
@@ -57,14 +57,14 @@ Tutar `500` ya da `152,50` biçiminde yazılır. `1.000` gibi binlik ayırıcıl
 
 1. Barkodu okutun. Barkod kutusu okuyucuyu bekler; okutulan kod Enter ile sepete girer. Kodu elle de yazıp Enter'a basabilirsiniz.
 2. Barkodu bilmiyorsanız **Ürün Ara (F2)** düğmesine ya da F2 tuşuna basın. **HIZLI ÜRÜN ARAMA** penceresine ürün adını, SKU'yu ya da bedeni yazın.
-3. Stokta yeterli ürün yoksa ürün sepete eklenmez ve ekranda «Yetersiz stok! Mevcut kullanılabilir: …» uyarısı çıkar.
+3. Barkod ya da F2 ile eklenen ürün stoğa bakılmadan sepete girer. Stok yetmiyorsa uyarı satış tamamlanırken çıkar: **Onayla ve Satışı Tamamla** «Yetersiz stok! Mevcut kullanılabilir: …» mesajıyla satışı reddeder. Ürünü sepetten çıkarın ya da adedini düşürün.
 
 ## Miktar ve indirim
 
 - **Miktar:** Sepette değiştirmek istediğiniz satıra tıklayın; satır vurgulanır. Sonra **F4** yeni miktarı sorar. Satır seçili değilse F4 bir şey yapmaz.
 - **Sepet indirimi:** **F6**'ya basın, indirim tutarını ₺ olarak yazın. Tutar **Toplam İndirim** satırında görünür.
 - **Satır indirimi:** Satırın **İNDİRİM** kutusuna tutarı yazın. Kutu okunamayan bir tutar taşıyorsa kırmızı çerçevelenir ve satış tamamlanmaz.
-- Kasiyerin indirim sınırı aşılırsa yönetici onayı istenir ([yönetici onayı](../kurallar.md#yönetici-onayı)).
+- Satır ve sepet indirimi kasiyerin yetkisinde olmayabilir. Satır indirimi yetkisi yoksa ekranda «Satır indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı çıkar; sepet indirimi yetkisi yoksa F6 indirim uygulamaz. Bu durumda mağaza müdürünü ya da yöneticiyi çağırın; müdür kendi girişiyle indirimi uygular ya da onay verir ([yönetici onayı](../kurallar.md#yönetici-onayı)).
 
 ## Müşteri seç (F7)
 
@@ -98,7 +98,10 @@ Yazar kasa bağlı kasada ödeme ve fiş akışı başkadır ([yazar kasa](yazar
 
 1. Alt çubukta **Satış İadesi**'ne basın.
 2. **SATIŞ İADE MODÜLÜ** penceresinde satış numarasını yazın (örn. `SAL-…`) ve **Satış Bul**'a basın.
-3. İade edilecek her satır için **İade Adedi**'ni yazın.
+3. İade edilecek her satır için **İade Adedi** kutusuna adedi yazın.
+4. Ürün hasarlıysa satırdaki **Hasarlı (Karantinaya)** kutusunu işaretleyin. Hasarlı ürün satılabilir stoğa değil karantinaya girer.
+5. Pencerenin ortasındaki iade dökümünü kontrol edin. Alıcı VKN'li bir işletmeyse çıkan **Alıcının iade faturası numarası** kutusuna fatura numarasını yazın.
+6. **İadeyi Tamamla ve Stok Artır**'a basın. İade kaydedilir ve iade edilen adetler stoğa eklenir.
 
 İade tutarı, satışın ödendiği yollara göre dağıtılır: nakit kasadan, kart ve havale karta ya da hesaba, hediye kartı kartına, puan müşterinin hesabına geri döner ([kurallar](../kurallar.md#kasa-müşteri-ve-gün-sonu)). Yazar kasalı kasada iade fişi yoktur; gider pusulası ya da alıcının iade faturası kullanılır ([yazar kasa kuralları](../kurallar.md#yazar-kasa-ökc)).
 
@@ -118,16 +121,17 @@ Pencerede bu oturumdaki hareketler listelenir. Hareket, gün sonu raporunda **Na
 
 1. Üst çubukta **Kasa Kapat**'a basın.
 2. **KASA OTURUMUNU KAPAT VE MUTABAKAT YAP** penceresi açılır: açılış nakdi, beklenen nakit, sayılan nakit ve canlı kasa farkı görünür.
-3. Çekmecedeki parayı sayın ve **Sayılan nakit** kutusuna yazın. **Tam Tutar**, +500 ₺ ve +1.000 ₺ düğmeleri kutuyu doldurur ya da artırır.
+3. Çekmecedeki parayı sayın ve **Sayın Kasa Nakit Tutarı (₺)** kutusuna yazın. **Tam Tutar**, +500 ₺ ve +1.000 ₺ düğmeleri kutuyu doldurur ya da artırır.
 4. Fark mağaza ayarındaki eşiği aşarsa yönetici e-postası, şifresi ve sebep istenir. Sebep zorunludur.
-5. Kapatmayı onaylayın. Oturum kapanınca [Gün Sonu Raporu](gun-sonu-raporu.md)'nda görünür.
+5. **Oturumu Kapat ve Mutabakat Yap**'a basın. Oturum kapanınca [Gün Sonu Raporu](gun-sonu-raporu.md)'nda görünür.
 
 Sayım kutusunda okunamayan bir tutar varsa kasa kapanmaz ([ekran kuralları](../kurallar.md#ekranda-tutar-girişi)).
 
 ## Sık hatalar
 
 - **«Satış yapabilmek için önce kasayı açmalısınız».** Kasa oturumu açılmadan satış yapılamaz. Önce **Kasa Aç**'a basın.
-- **«Yetersiz stok».** Ürünün kasa deposunda yeterli adedi yok. Adedi düşürün ya da stok girişini yapın.
+- **«Yetersiz stok».** Ürün sepete girmiş olabilir, ama satış onaylanırken reddedilir. Ürünün kasa deposunda yeterli adedi yok. Adedi düşürün ya da stok girişini yapın.
+- **Esc sepeti temizlemek istiyor.** Kasa Aç ya da Kasa Kapat penceresi açıkken sepette ürün varsa Esc bu soruyu sorar. Sepeti korumak için **İptal**'e basın.
 - **Kutu kırmızı çerçeveli.** Tutar binlik ayırıcılı ya da okunamaz yazılmıştır. `1000` yazın, `1.000` yazmayın.
 - **Müşteri seçilmemiş ama puan kullanmak istiyorsunuz.** Puan yalnız müşteri seçiliyken kullanılır.
 - **F4 ya da F6 çalışmıyor.** F4 için satır seçili olmalıdır. Her ikisi de sepet doluyken çalışır.
@@ -138,7 +142,7 @@ Sayım kutusunda okunamayan bir tutar varsa kasa kapanmaz ([ekran kuralları](..
 
 Bu bölüm kılavuz yazılırken kodda doğrulanan ve henüz düzeltilmemiş sorunları listeler. Düzeltilince ilgili madde kaldırılır.
 
-- **Esc, «Satış İadesi» ve «Kasa Oturumunu Kapat» pencerelerini kapatmaz.** Bu pencereleri × düğmesiyle kapatın.
+- **Esc, «Satış İadesi», «Kasa Oturumunu Aç» ve «Kasa Oturumunu Kapat» pencerelerini kapatmaz.** Bu pencereleri × düğmesiyle kapatın. Bu pencereler açıkken sepette ürün varsa Esc, sepeti temizleyip temizlemeyeceğinizi sorar; bu soruda **İptal**'e basın.
 - **Satış fişinde kasa ve kasiyer adı yanlış görünebilir.** Fiş, kasa kodu yerine `KASA-TEST-01 / Test Kasiyer` yazabilir. Fişin doğru kasa ve kasiyer adını taşıdığını kontrol edin.
 - **Kasa kapatma uyarısı eşiği sabit 250 ₺ yazar.** Mağaza ayarındaki eşik farklıysa ekrandaki uyarı ile sunucunun istediği yönetici onayı uyuşmayabilir.
 

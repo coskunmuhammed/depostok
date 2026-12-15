@@ -2,7 +2,7 @@
 
 Bu sayfa kasiyerin ilk vardiyasında yanında tutacağı kısa rehberdir. Ayrıntı için [Kasa (POS terminali)](kasa.md) sayfasına bakın.
 
-**Giriş:** Yönetici ya da mağaza müdürünün verdiği kullanıcı adı ve şifreyle girin. İlk girişte şifreyi değiştirmeniz istenir.
+**Giriş:** Yöneticinin ya da mağaza müdürünün verdiği e-posta adresi ve şifreyle girin; giriş ekranında kutunun adı **E-posta Adresi**'dir. İlk girişte şifreyi değiştirmeniz istenir.
 
 ## Vardiya başında
 
@@ -28,22 +28,23 @@ Bu sayfa kasiyerin ilk vardiyasında yanında tutacağı kısa rehberdir. Ayrın
 
 ## İade
 
-Alt çubukta **Satış İadesi**'ne basın, satış numarasını yazın, **Satış Bul**'a basın, **İade Adedi**'ni girin. Pencereyi kapatmak için sağ üstteki × düğmesini kullanın; Esc bu pencereyi kapatmaz.
+İade kasiyerin yetkisinde değildir: kasiyer iade alamaz. Müdürü çağırın; müdür alt çubuktaki **Satış İadesi** ile iadeyi kendi girişiyle yapar. Pencereyi kapatmak için sağ üstteki × düğmesini kullanın; Esc bu pencereyi kapatmaz.
 
 ## Nakit giriş ve çıkışı
 
-Oturum açıkken **Kasa Giriş / Çıkış**'a basın, nakit girişi ya da çıkışını seçin, tutarı ve sebebi yazıp **Hareketi Kaydet**'e basın.
+Nakit girişi ve çıkışı kasiyerin yetkisinde değildir. Para hareketi gerekiyorsa müdürü çağırın; müdür oturum açıkken **Kasa Giriş / Çıkış**'tan kaydeder.
 
 ## Vardiya sonunda
 
 1. **Kasa Kapat**'a basın.
-2. Çekmecedeki parayı sayın ve **Sayılan nakit** kutusuna yazın.
+2. Çekmecedeki parayı sayın ve **Sayın Kasa Nakit Tutarı (₺)** kutusuna yazın.
 3. Fark eşiği aşarsa yöneticinin e-postasını, şifresini ve sebebi girin.
-4. Kapatmayı onaylayın.
+4. **Oturumu Kapat ve Mutabakat Yap**'a basın.
 
 ## Dikkat
 
 - Kutu kırmızı çerçeveliyse tutarı düzeltin: binlik ayırıcı (`1.000`) yerine `1000` yazın.
-- «Yetersiz stok» uyarısı çıkarsa satışı tamamlamadan müdüre haber verin.
+- «Yetersiz stok» uyarısı çıkarsa, satış onaylanırken reddedilir. Ürünü sepetten çıkarın ya da adedini düşürün; kalan stok için müdüre haber verin.
+- Satır indirimi ya da sepet indirimi kasiyerin yetkisinde değilse ekranda «Satır indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı çıkar. Müdürü çağırın.
 - Kasa oturumu kapalıyken satış yapılamaz.
 - Yönetici onayı istenirse yöneticiye sebebi söyleyin; onay yöneticinin PIN'iyle ya da kendi girişiyle verilir.

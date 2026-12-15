@@ -2,7 +2,7 @@
 
 Bu belge depostok ekranlarının davranış kurallarını tutar: ne zaman kayıt yazılır, hangi tutar kabul edilir, hangi yetki neyi açar. Kurulum ve işletim ayrıntıları [isletim.md](isletim.md), geliştirici ayrıntıları [gelistirici.md](gelistirici.md) ve rol yetkileri [roller.md](roller.md) dosyalarındadır.
 
-Bu metin, kullanım kılavuzu sayfaları yazıldıkça ilgili sayfalara bölünecek. Kararların tarihleri ve gerekçeleri [KARARLAR.md](KARARLAR.md) dosyasındadır.
+Bu metin tek kaynaktır: kullanım kılavuzu sayfaları bu kuralları kopyalamaz, ilgili başlığa bağlantı verir. Kararların tarihleri ve gerekçeleri [KARARLAR.md](KARARLAR.md) dosyasındadır.
 
 ## Fatura eşleştirme
 
