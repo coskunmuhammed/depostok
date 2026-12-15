@@ -25,20 +25,27 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 | Ekran | Adres | Menü |
 | --- | --- | --- |
-| Ürünler | `/products` | Evet |
-| İçe Aktarma | `/import` | Evet |
-| Barkod ve Etiket | `/labels` | Evet |
-| Stok | `/stock-control` | Evet |
-| Mal Kabul | `/goods-receipts` | Evet |
-| Transferler | `/transfers` | Evet |
-| Sayım | `/counts` | Evet |
-| İkmal | `/replenishment` | Menüde yok |
-| Mobil Terminal (giriş) | `/mobile` | Evet |
-| El terminali: mal kabul | `/mobile/receive` | Mobil Terminal'den |
-| El terminali: raf transferi | `/mobile/transfer` | Mobil Terminal'den |
-| El terminali: sayım | `/mobile/count` | Mobil Terminal'den |
-| El terminali: bekleyen taslaklar | `/mobile/drafts` | Mobil Terminal'den |
-| El terminali: ürün sorgu | `/mobile/lookup` | Mobil Terminal'den |
+| [Ürünler](urunler.md) | `/products` | Evet |
+| [İçe Aktarma](ice-aktarma.md) | `/import` | Evet |
+| [Barkod ve Etiket](barkod-ve-etiket.md) | `/labels` | Evet |
+| [Stok](stok.md) | `/stock-control` | Evet |
+| [Mal Kabul](mal-kabul.md) | `/goods-receipts` | Evet |
+| [Transferler](transferler.md) | `/transfers` | Evet |
+| [Sayım](sayim.md) | `/counts` | Evet |
+| [İkmal](ikmal.md) | `/replenishment` | Menüde yok |
+| [Mobil Terminal](mobil-terminal.md) | `/mobile` | Evet |
+| [Mobil mal kabul](mobil-mal-kabul.md) | `/mobile/receive` | Mobil Terminal'den |
+| [Mobil raf transferi](mobil-raf-transferi.md) | `/mobile/transfer` | Mobil Terminal'den |
+| [Mobil sayım](mobil-sayim.md) | `/mobile/count` | Mobil Terminal'den |
+| [Mobil bekleyen taslaklar](mobil-bekleyen-taslaklar.md) | `/mobile/drafts` | Mobil Terminal'den |
+| [Mobil ürün sorgu](mobil-urun-sorgu.md) | `/mobile/lookup` | Mobil Terminal'den |
+
+## Hızlı başlangıç
+
+| Kişi | Sayfa |
+| --- | --- |
+| Depo personeli | [Hızlı başlangıç: depo personeli](hizli-baslangic-depo.md) |
+| Sayım personeli | [Hızlı başlangıç: sayım personeli](hizli-baslangic-sayim.md) |
 
 ## Satın alma ve yönetim
 

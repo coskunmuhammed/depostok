@@ -21,50 +21,23 @@ Fatura eşleştirme kuralları [Faturalar](kilavuz/faturalar.md) sayfasına taş
 
 ## Dosyadan içe aktarma
 
-**İçe Aktarma** ekranı (`/import`) Excel (`.xlsx`) ve CSV (UTF-8 ya da Windows-1254; `;`, `,` veya sekme ayraçlı) okur. Dosya önce önizlenir; hatalı satır varsa hiçbir kayıt yazılmaz.
+Ayrıntısı [İçe Aktarma](kilavuz/ice-aktarma.md) sayfasındadır.
 
-- **Ürünler:** bir satır bir çeşittir (ürün kodu, beden, renk). Aynı dosyayı yeniden yüklemek çift kayıt açmaz; değişen ad, marka, kategori, KDV ve fiyatlar güncellenir. Boş barkoda mağaza içi bir EAN-13 verilir. Ürün oluşturma, ürün güncelleme ve fiyat güncelleme yetkileri gerekir.
-- **Açılış stoğu:** indirilen sayım listesine adetler yazılıp yüklenir. Yalnızca hareketi ve stoğu olmayan raf-ürün çiftine yazılır; sonrası sayım veya stok düzeltmeyle yapılır. Stok düzeltme yetkisi gerekir.
 ## Tablolardan CSV dışa aktarma
 
-Tabloların **CSV Dışa Aktar** düğmesi tabloda o an listelenen satırları, **Stok Değerleme CSV İndir** ise stok değerlemesini, Türkçe ayarlı bir bilgisayardaki Excel'in çift tıklayınca sütunlara ayırdığı biçimde yazar (`src/lib/csv.ts`):
-
-- Hücreler noktalı virgülle (`;`) ayrılır; dosya UTF-8 (BOM'lu) olduğu için Türkçe harfler doğru görünür.
-- Ondalıklar virgülle yazılır (`499,9`), Excel bunları sayı olarak okur.
-- Sıfırla başlayan ya da 12 ve daha çok haneli rakam dizileri (barkod, telefon) `="0012345678905"` olarak yazılır. Excel bunları yazıldığı gibi metin gösterir; `8,69732E+12` yapmaz, baştaki sıfırı silmez. LibreOffice'te açarken **Formülleri değerlendir** (Evaluate formulas) işaretlenmezse bu hücreler `="…"` olarak görünür.
-- `=`, `+`, `-`, `@`, sekme ya da satır sonu ile başlayan metnin başına kesme işareti (`'`) eklenir; Excel bu metni formül olarak çalıştırmaz, kesme işareti hücrede görünür. Metnin içinde virgül, noktalı virgül ya da satır sonundan hemen sonra gelen `=`, `+`, `-` ve `@` önüne de kesme işareti konur: dosyayı başka bir ayraçla okuyan bir program metni orada bölse bile yeni hücre formül olmaz.
-- Sayılar ve tek başına `-` kesme işareti almaz. Tırnak işaretleri ikilenir, metin kendi hücresinde kalır.
-
-Ayracı virgül olan (ör. İngilizce ayarlı) bir Excel dosyayı tek sütunda açar; orada dosya **Veri** sekmesinden metin/CSV olarak alınır ve ayraç olarak `;` seçilir.
-
-İçe aktarma şablonlarının CSV'si de `;` ayraçlıdır ve aynı kaçışla yazılır, ama barkodları `="…"` ile sarmaz. Barkodların metin kalması için şablonun Excel (`.xlsx`) sürümü vardır. İçe aktarma, metnin başında `=`, `+`, `-` ve `@` önündeki kesme işaretini yeniden siler.
+Ayrıntısı [İçe Aktarma](kilavuz/ice-aktarma.md#dosya-biçimleri-ve-kurallar) sayfasındadır.
 
 ## Akıllı stok uyarıları
 
-Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında (stok ekranı açıldığında) hesaplanır. Aynı çağrı bildirimleri de yazar; arka planda çalışan bir zamanlayıcı yoktur.
-
-- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde veya altındaysa.
-- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama açık satın alma siparişiyle toplamı yeniden sipariş noktasında veya altındaysa. Nokta, günlük ortalama çıkış × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
-- **Çıkış hızı:** son 30 günün satış, tedarikçi iadesi ve imha hareketleri. Depodan mağazaya taşıma sayılmaz.
-- **Bildirim:** uyarı sürdüğü sürece varyant ve uyarı türü başına bir kez yazılır. Stok düzeldikten sonraki ilk hesaplamada anahtar boşaltılır ve yeni düşüş yeniden bildirilir.
-
-Bu davranışlardaki seçimlerin tarihi ve gerekçesi [KARARLAR.md](KARARLAR.md) dosyasındadır.
+Ayrıntısı [Stok](kilavuz/stok.md) sayfasındadır.
 
 ## Mobil mal kabul
 
-**Mobil Mal Kabul** ekranı (`/mobile/receive`) irsaliyeyi telefondan kaydeder. Siparişsiz kabulde tedarikçi, depo ve irsaliye numarası seçilir, ürünler barkodla okutulur; aynı barkod yeniden okutulunca o kalemin adedi artar.
-
-- Okutulan kalem ürünün adını, çeşidin SKU'sunu ve birim maliyetini gösterir. Maliyet görme yetkisi (`COST_VIEW`) olan kullanıcıda birim maliyet çeşidin maliyet fiyatıyla, o yoksa ürünün alış fiyatıyla dolar ve değiştirilebilir.
-- Bu yetkisi olmayan kullanıcıda ve kayıtlı maliyeti olmayan üründe kutu boş gelir; birim maliyet irsaliyeden yazılır. Birim maliyeti boş kalem varken kabul kesinleşmez; boş maliyetin yerine 0 yazılmaz.
-- Birim maliyet virgülle ya da noktayla, en çok iki ondalıkla yazılır (`152,50`). Binlik ayraçlı (`1.234,50`) ya da başka biçimde yazılan değer kabul edilmez ve kalem hatalı sayılır.
-- Siparişten gelen kalemin birim maliyeti siparişteki fiyattır ve ekranda değiştirilmez.
+Ayrıntısı [Mobil mal kabul](kilavuz/mobil-mal-kabul.md) sayfasındadır.
 
 ## Mobil el terminali
 
-- **Raf transferi (`/mobile/transfer`):** kaynak raf, ürün ve adet, sonra hedef raf okutulur; onayda stok hareketi yazılır ve ekran hareket numarasını gösterir. Raf barkoduyla ya da koduyla bulunur (büyük-küçük harf fark etmez); aynı raf kodu birden çok depoda varsa rafın barkodu okutulmalıdır. Ürün barkoduyla ya da varyant stok koduyla bulunur. Hareket türü depoların türünden gelir (depodan mağazaya, mağazadan depoya ya da raflar arası); masaüstü transfer sihirbazı da aynı kuralı kullanır. Aynı onay yeniden gönderilirse stok bir kez taşınır. `STOCK_TRANSFER` yetkisi gerekir.
-- **Sayım (`/mobile/count`):** devam eden bir sayım oturumu ve o oturumun deposundan bir raf seçilir, sonra ürünler okutulur. Her okutma sunucudaki raf taslağına yazılır; tanınmayan barkod reddedilir. **Geri Al** sunucudaki son okutmayı geri alır. **Rafı Kaydet** okutmaları oturumun o raftaki satırlarına ekler: sayılan miktar okutma kadar artar, satırın beklenen miktarı kaydetme anındaki raf stoğu olur, oturum listesinde olmayan ürün için yeni satır açılır. Stok, sayım masaüstünde tamamlanıp onaylandığında düzelir. Kaydedilmemiş raf, aynı kişi aynı rafı yeniden açtığında kaldığı yerden sürer. Okutma ve kaydetme `COUNT_SCAN` yetkisi ister.
-- Kaydedilen okutmalar toplanır: aynı raf iki kez ya da iki kişi tarafından kaydedilirse sayılanlar eklenir. Masaüstü sayım ekranında bir satıra yazılan miktar ise o satırın toplamının yerine geçer.
-- **Bekleyen taslaklar (`/mobile/drafts`):** kaydedilmemiş sayım taslağı buradan da sayıma işlenir. Bir sayım oturumuna bağlı olmayan eski sayım taslakları işlenemez; silinip Mobil Sayım ekranında yeniden okutulur. Oturumu artık devam etmeyen taslak işlenmez ve listede kalır.
+Ayrıntısı [Mobil Terminal](kilavuz/mobil-terminal.md) sayfasındadır.
 
 ## Yönetici onayı
 
