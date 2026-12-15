@@ -156,6 +156,17 @@ export async function completeCountSession(input: CompleteCountInput) {
 
 export async function approveCountSession(input: ApproveCountInput): Promise<StockMovement | null> {
   return withTenantTransaction(input.tenantId, async (tx) => {
+    // Claimed before anything is written: a second approval of the same count blocks on this row until the first
+    // commits, then matches no row, so only one of them writes the correction.
+    const claimed = await tx.countSession.updateMany({
+      where: { id: input.sessionId, tenantId: input.tenantId, status: CountStatus.WAITING_APPROVAL },
+      data: {
+        status: CountStatus.APPROVED,
+        approvedById: input.userId,
+        approvedAt: new Date(),
+      },
+    });
+
     const session = await tx.countSession.findFirst({
       where: { id: input.sessionId, tenantId: input.tenantId },
       include: {
@@ -171,15 +182,13 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu bulunamadı.');
     }
 
-    if (session.status === CountStatus.APPROVED) {
-      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Bu sayım oturumu zaten onaylanmış.', 409);
-    }
-
-    if (session.status === CountStatus.IN_PROGRESS) {
-      throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım tamamlanmadan onaylanamaz.');
-    }
-
-    if (session.status !== CountStatus.WAITING_APPROVAL) {
+    if (claimed.count === 0) {
+      if (session.status === CountStatus.APPROVED) {
+        throw new LedgerError('COUNT_ALREADY_APPROVED', 'Bu sayım oturumu zaten onaylanmış.', 409);
+      }
+      if (session.status === CountStatus.IN_PROGRESS) {
+        throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım tamamlanmadan onaylanamaz.');
+      }
       throw new LedgerError('COUNT_ALREADY_APPROVED', 'Sayım oturumu onaya uygun durumda değil.');
     }
 
@@ -210,8 +219,8 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
     let movement: StockMovement | null = null;
 
     if (adjustmentItems.length > 0) {
-      const idempotencyKey = `COUNT-APPROVE-${session.id}-${Date.now()}`;
-      movement = await executeStockMovement({
+      // In the approval's own transaction, so the correction and the approved state are written together or not at all.
+      movement = await executeStockMovement(tx, {
         tenantId: input.tenantId,
         userId: input.userId,
         type: MovementType.SAYIM_DUZELTME,
@@ -219,22 +228,13 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
         targetWarehouseId: session.warehouseId,
         documentNo: session.sessionNumber,
         notes: `SAYIM ONAY DUZELTMESI: ${session.sessionNumber}`,
-        idempotencyKey,
+        // Fixed per count, so the ledger never books a second correction for the same count.
+        idempotencyKey: `COUNT-APPROVE-${session.id}`,
         referenceType: 'CountSession',
         referenceId: session.id,
         items: adjustmentItems,
       });
     }
-
-    // Update Session status to APPROVED
-    await tx.countSession.update({
-      where: { id: session.id },
-      data: {
-        status: CountStatus.APPROVED,
-        approvedById: input.userId,
-        approvedAt: new Date(),
-      },
-    });
 
     await createAuditLog({
       tenantId: input.tenantId,
@@ -246,7 +246,7 @@ export async function approveCountSession(input: ApproveCountInput): Promise<Sto
         sessionNumber: session.sessionNumber,
         movementNumber: movement?.movementNumber || 'DEGISIKLIK_YOK',
       },
-    });
+    }, tx);
 
     return movement;
   });

@@ -7,6 +7,7 @@ import {
   startCountSession,
   completeCountSession,
   approveCountSession,
+  recordCountedQuantities,
 } from '../src/lib/services/count-session-service';
 import { createProduct, generateProductVariants } from '../src/lib/services/product-service';
 import { createWarehouse, createShelfLocation } from '../src/lib/services/location-service';
@@ -155,6 +156,82 @@ describe('Phase 4 Count Session & Approval Integration Test Suite', () => {
         sessionId: session.id,
       })
     ).rejects.toThrow(/zaten/);
+  });
+
+  /** A completed count of a warehouse of its own whose one shelf held `onShelf` and was counted at `counted`. */
+  async function completedCountOf(onShelf: number, counted: number) {
+    const { branchId } = await superuserPrisma.warehouse.findUniqueOrThrow({ where: { id: warehouseId } });
+    const wh = await createWarehouse({ tenantId, userId, branchId, name: 'P4 Approval WH', code: 'P4-WH-APR-' + crypto.randomUUID() });
+    const shelf = await createShelfLocation({ tenantId, userId, warehouseId: wh.id, zone: 'A', aisle: '01', rack: '01', shelf: '01' });
+    await executeStockMovement({
+      tenantId,
+      userId,
+      type: MovementType.MAL_KABUL,
+      targetWarehouseId: wh.id,
+      idempotencyKey: 'IDEM-CNT-APR-' + crypto.randomUUID(),
+      items: [{ variantId, targetLocationId: shelf.id, quantity: onShelf }],
+    });
+    const count = async () => {
+      const session = await startCountSession({ tenantId, userId, warehouseId: wh.id });
+      const line = await superuserPrisma.countItem.findFirstOrThrow({ where: { sessionId: session.id } });
+      await recordCountedQuantities({ tenantId, userId, sessionId: session.id, items: [{ id: line.id, countedQuantity: counted }] });
+      await completeCountSession({ tenantId, userId, sessionId: session.id });
+      return session;
+    };
+    return { shelfId: shelf.id, count };
+  }
+
+  const stockOnShelf = async (shelfId: string) =>
+    (await superuserPrisma.stockBalance.findFirstOrThrow({ where: { tenantId, locationId: shelfId, variantId } })).quantity;
+
+  const correctionsOf = (sessionNumber: string) =>
+    superuserPrisma.stockMovement.findMany({
+      where: { tenantId, type: MovementType.SAYIM_DUZELTME, documentNo: sessionNumber },
+      include: { items: true },
+    });
+
+  // Intent (bug fix): two managers, or two tabs, approving the same count at once must correct the stock once;
+  // the later approval is told the count is already approved.
+  it('Should apply the correction once when the same count is approved twice at the same time', async () => {
+    const { shelfId, count } = await completedCountOf(10, 7);
+    const session = await count();
+
+    const results = await Promise.allSettled([
+      approveCountSession({ tenantId, userId, sessionId: session.id }),
+      approveCountSession({ tenantId, userId, sessionId: session.id }),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(refused).toHaveLength(1);
+    expect(refused[0].reason).toMatchObject({ statusCode: 409, message: 'Bu sayım oturumu zaten onaylanmış.' });
+
+    expect(await stockOnShelf(shelfId)).toBe(7);
+    const corrections = await correctionsOf(session.sessionNumber);
+    expect(corrections.map((m) => m.items.map((i) => ({ quantity: i.quantity, from: i.sourceLocationId })))).toEqual([
+      [{ quantity: 3, from: shelfId }],
+    ]);
+  });
+
+  // Intent (bug fix): approval writes the stock correction and the approved state together or not at all, so a
+  // correction that cannot be written leaves the count waiting for approval.
+  it('Should leave the count waiting for approval when its correction cannot be written', async () => {
+    // Two counts of the same shelf of 3 both find it empty; once the first is approved nothing is left to take off.
+    const { shelfId, count } = await completedCountOf(3, 0);
+    const first = await count();
+    const second = await count();
+    await approveCountSession({ tenantId, userId, sessionId: first.id });
+    expect(await stockOnShelf(shelfId)).toBe(0);
+
+    await expect(approveCountSession({ tenantId, userId, sessionId: second.id })).rejects.toThrow(/Yetersiz stok/);
+
+    const after = await superuserPrisma.countSession.findUniqueOrThrow({ where: { id: second.id } });
+    expect({ status: after.status, approvedById: after.approvedById }).toEqual({
+      status: CountStatus.WAITING_APPROVAL,
+      approvedById: null,
+    });
+    expect(await correctionsOf(second.sessionNumber)).toEqual([]);
+    expect(await stockOnShelf(shelfId)).toBe(0);
   });
 
   // Intent: a line nobody counted still holds 0, so neither completing nor approving may write it to stock.
