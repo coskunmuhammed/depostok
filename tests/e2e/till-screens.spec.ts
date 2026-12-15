@@ -504,7 +504,7 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
 // Intent (the ask): the drawer cash amount, a gift card's amount when it is issued and when it pays at the till, a
 // price list price, the bulk price change value and the till's mixed payment parts, given "1.000" or "1,000", save 1000
 // or are refused with an example; none saves 1. Points to spend at the till read through the same rule, and so does
-// the cash counted at day close, which the ask was widened to in review.
+// the cash counted at day close.
 test.describe('money boxes given an amount with a thousands separator', () => {
   const grouped = ['1.000', '1,000'];
   const refusal = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -677,6 +677,9 @@ test.describe('money boxes given an amount with a thousands separator', () => {
       await counted.fill(typed);
       await expect(counted).toHaveAttribute('aria-invalid', 'true');
       await expect(refusal(page, 'Sayılan nakit anlaşılmadı.')).toContainText('ör. 152,50');
+      // Nothing readable is counted, so there is no difference for a manager to approve.
+      await expect(page.getByText('Sayılan Nakit:').locator('..')).toContainText('—');
+      await expect(page.getByPlaceholder('Yönetici hesabının şifresi...')).toBeHidden();
       await close.click();
     }
 
