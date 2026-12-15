@@ -33,7 +33,7 @@ test('a changed cart after a lost answer does not sell the first items again', a
   const scanBox = page.getByPlaceholder('Barkod Okutun', { exact: false });
   const scan = async () => {
     await scanBox.fill(barcode.code);
-    await scanBox.press('Enter');
+    await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, () => scanBox.press('Enter'));
   };
   const payCash = async () => {
     await page.getByRole('button', { name: 'SATIŞI TAMAMLA' }).click();
@@ -43,8 +43,7 @@ test('a changed cart after a lost answer does not sell the first items again', a
 
   await page.goto('/pos');
   await expect(page.getByText('OTURUM AÇIK')).toBeVisible();
-  // In the suite's order this is the first scan, so its lookup also waits for next dev to compile the route.
-  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, scan);
+  await scan();
   await expect(page.getByText(`Barkod: ${barcode.code}`)).toBeVisible();
 
   // The server records the sale, the till never hears of it.
