@@ -24,8 +24,8 @@ Varsayılan rollerde `STOCK_RECEIVE` **Yönetici**, **Mağaza müdürü** ve **D
 
 Liste ekranında **Yeni Mal Kabul Başlat**'a basın. Sihirbaz altı adımdan oluşur ve üstteki adım çubuğundan geri dönülebilir.
 
-1. **Sipariş Seç**: **Satın Alma Siparişi** listesinden siparişi seçin. Listede yalnızca onaylı ve henüz teslim alınmamış kalemi olan siparişler görünür.
-2. **İrsaliye Bilgisi**: **Teslim Alan Depo** (siparişte depo yoksa bu alan ilk adımda sorulur) ve **Tedarikçi İrsaliye Numarası** alanlarını doldurun. İrsaliye numarası aynı tedarikçi için daha önce kullanılmışsa kaydedilmez.
+1. **Sipariş Seç**: **Satın Alma Siparişi** listesinden siparişi seçin. Listede yalnızca onaylı ve henüz teslim alınmamış kalemi olan siparişler görünür. Siparişte depo yoksa **Teslim Alan Depo** alanı bu adımda çıkar; onu da seçin.
+2. **İrsaliye Bilgisi**: **Tedarikçi İrsaliye Numarası** alanını doldurun. İrsaliye numarası aynı tedarikçi için daha önce kullanılmışsa kaydedilmez.
 3. **Barkod Okut**: ürün barkodunu okutun ya da yazıp Enter'a basın. Her okutma sipariş satırının **Sağlam** adedini bir artırır. Ürün siparişte yoksa *'… bu siparişteki bir ürünle eşleşmiyor.'* uyarısı çıkar. **Sipariş kalanının tümünü kabul et** düğmesi her satırı kalan adede çeker.
 4. **Kabul Ayrımı**: her satır için **Sağlam Kabul**, **Hasarlı Kabul** ve **Reddedilen** adetlerini girin. Reddedilen adet stoğa girmez.
 5. **Raf & Karantina**: sağlam ürünlerin yerleşeceği rafı seçin. Hasarlı adet varsa karantina rafını da seçin.

@@ -8,7 +8,7 @@ Tedarikçinin irsaliyesini telefondan kaydeder. Ürünler barkodla okutulur, her
 
 ![Mobil mal kabul ekranı](ekran/mobil-mal-kabul.png)
 
-Kayıt iki adımda yazılır: **İrsaliye Mal Kabulünü Kesinleştir**'e basılınca önce taslak oluşturulur, hemen ardından stoğa aktarılır. Masaüstündeki Taslak kaydıyla aynı mantıktır. Ayrıntılı masaüstü akışı için [mal kabul](mal-kabul.md) sayfasına bakın.
+Ayrıntılı masaüstü akışı için [mal kabul](mal-kabul.md) sayfasına bakın.
 
 ## Hangi yetki neyi açar
 
