@@ -14,7 +14,7 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
 import type { FiscalState } from '@/lib/services/fiscal-service';
 import type { ReturnRefund } from '@/lib/services/sales-return-service';
-import { parseCurrencyInput, parseMoneyInput, MONEY_INPUT_HINT, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { formatNumber } from '@/lib/formatters';
 import {
   ShoppingCart,
@@ -80,8 +80,15 @@ interface TillPrice {
 const unreadableDiscount = (item: CartItem) =>
   item.discountText !== undefined && item.discountText.trim() !== '' && parseMoneyInput(item.discountText) === null;
 
-/** Text in a tender box that is not an amount; an empty tender box is no tender at all. */
+/** Text in a tender or count box that is not an amount; an empty box is no tender, or nothing counted. */
 const unreadableAmount = (text: string) => text.trim() !== '' && parseMoneyInput(text) === null;
+
+/** The counted cash after a quick-add button; text that is not an amount stays as typed, under its warning. */
+const addToCount = (counted: string, amount: number) => {
+  if (unreadableAmount(counted)) return counted;
+  // Rounded to kuruş: a float sum can print more decimals than parseMoneyInput reads back.
+  return String(Math.round(((parseMoneyInput(counted) ?? 0) + amount) * 100) / 100);
+};
 
 const POINTS_INPUT_HINT = 'Puanı rakamla, ondalığı virgülle yazın (ör. 150 ya da 12,50); binlik ayırıcı kullanmayın.';
 
@@ -809,8 +816,12 @@ export default function PosTerminalPage() {
   // Close Register Session
   const handleCloseSession = async () => {
     if (!activeSession) return;
+    if (unreadableAmount(closingCashInput)) {
+      showToast(`Sayılan nakit anlaşılmadı. ${MONEY_INPUT_HINT}`, 'error');
+      return;
+    }
     try {
-      const parsedClosingCash = parseCurrencyInput(closingCashInput);
+      const parsedClosingCash = parseMoneyInput(closingCashInput) ?? 0;
       const res = await fetch(`/api/v1/registers/${selectedRegisterId}/close`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1948,7 +1959,8 @@ export default function PosTerminalPage() {
             ) : (
               (() => {
                 const liveExpectedCash = Number(activeSession.expectedCash ?? activeSession.openingCash ?? 0);
-                const liveCountedCash = parseCurrencyInput(closingCashInput);
+                const countUnreadable = unreadableAmount(closingCashInput);
+                const liveCountedCash = parseMoneyInput(closingCashInput) ?? 0;
                 const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
                 const absLiveDiff = Math.abs(liveDiff);
                 const requiresManagerOverride = absLiveDiff > 250;
@@ -2000,14 +2012,16 @@ export default function PosTerminalPage() {
                     {/* SAYIN KASA NAKİT INPUT */}
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <label className="text-xs font-bold text-amber-400 uppercase">Sayın Kasa Nakit Tutarı (₺)</label>
+                        <label htmlFor="closing-cash-count" className="text-xs font-bold text-amber-400 uppercase">Sayın Kasa Nakit Tutarı (₺)</label>
                         <span className="text-[10px] text-slate-400">Klavyeden veya Butonlarla Yazabilirsiniz</span>
                       </div>
 
                       <input
+                        id="closing-cash-count"
                         type="text"
                         inputMode="decimal"
                         autoFocus
+                        aria-invalid={countUnreadable}
                         value={closingCashInput}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) => {
@@ -2015,8 +2029,13 @@ export default function PosTerminalPage() {
                           if (/^[0-9.]*$/.test(val)) setClosingCashInput(val);
                         }}
                         placeholder="Kasada fiziki sayılan tutarı yazın..."
-                        className="w-full bg-slate-950 border-2 border-amber-500/80 rounded-xl px-4 py-3 text-2xl font-black text-amber-300 focus:border-amber-400 focus:outline-none text-center shadow-inner tracking-wider"
+                        className={`w-full bg-slate-950 border-2 ${countUnreadable ? 'border-rose-500' : 'border-amber-500/80 focus:border-amber-400'} rounded-xl px-4 py-3 text-2xl font-black text-amber-300 focus:outline-none text-center shadow-inner tracking-wider`}
                       />
+                      {countUnreadable && (
+                        <p role="alert" className="mt-1 text-sm font-bold text-amber-400">
+                          Sayılan nakit anlaşılmadı. {MONEY_INPUT_HINT}
+                        </p>
+                      )}
 
                       {/* DYNAMIC QUICK PRESET CHIPS */}
                       <div className="grid grid-cols-6 gap-1 mt-2">
@@ -2030,13 +2049,13 @@ export default function PosTerminalPage() {
                           </button>
                         ))}
                         <button
-                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString())}
+                          onClick={() => setClosingCashInput((prev) => addToCount(prev, 500))}
                           className="py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
                         >
                           +500 ₺
                         </button>
                         <button
-                          onClick={() => setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString())}
+                          onClick={() => setClosingCashInput((prev) => addToCount(prev, 1000))}
                           className="py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer"
                         >
                           +1.000 ₺
@@ -2049,7 +2068,7 @@ export default function PosTerminalPage() {
                           <button
                             key={btn}
                             onClick={() => {
-                              if (btn === '+500') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 500).toString());
+                              if (btn === '+500') setClosingCashInput((prev) => addToCount(prev, 500));
                               else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
                             }}
                             className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
@@ -2062,7 +2081,7 @@ export default function PosTerminalPage() {
                           <button
                             key={btn}
                             onClick={() => {
-                              if (btn === '+1000') setClosingCashInput((prev) => (parseCurrencyInput(prev) + 1000).toString());
+                              if (btn === '+1000') setClosingCashInput((prev) => addToCount(prev, 1000));
                               else setClosingCashInput((prev) => sanitizeTypingInput(prev, btn));
                             }}
                             className="py-2 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm rounded-xl border border-slate-800 active:scale-95 transition-all cursor-pointer"
