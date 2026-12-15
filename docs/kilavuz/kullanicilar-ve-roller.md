@@ -33,9 +33,11 @@ Mağaza müdürü kullanıcı listesini görür ama rol yetkilerini değiştirem
 
 ### Rol yetkilerini değiştirmek
 
+![Rol yetkileri ekranı](ekran/rol-yetkileri.png)
+
 1. Sayfanın sağ üstündeki **Rol yetkileri** düğmesine basın ya da adresi `/users/roles` yapın.
 2. Üstteki sekmelerden rolü seçin: **Mağaza müdürü**, **Kasiyer**, **Satış personeli**, **Depo personeli**, **Sayım personeli**. Yönetici rolü her yetkiye sahiptir ve değiştirilemez.
-3. Yetki kutusunu işaretleyin ya da kaldırın. Listede yalnızca sunucunun denetlediği yetkiler bulunur.
+3. Yetki kutusunu işaretleyin ya da kaldırın. Listede yalnızca sunucunun denetlediği yetkiler bulunur; `USER_CREATE` bu istisnadır, bkz. Bilinen durum.
 4. **Yetkileri Kaydet**'e basın. Rol yetkilerini mağaza yöneticisi belirler.
 
 ### Yönetici PIN'i atamak
@@ -53,12 +55,11 @@ PIN mağazada tekildir: iki kullanıcı aynı PIN'i taşıyamaz. PIN'i kaldırma
 - **«PIN 4-8 rakamdan oluşmalıdır.»** Harf, boşluk ya da 4'ten kısa, 8'den uzun PIN girildi.
 - **«PIN yalnızca aktif bir yöneticiye atanabilir.»** Kullanıcı pasif ya da yönetici yetkisi olmayan bir roldedir. Önce rolünü kontrol edin.
 - **«Bu PIN kullanılamaz. Başka bir PIN seçin.»** Aynı PIN mağazada başka bir kullanıcıda var.
-- **Rol yetkileri değişmiyor.** Mağaza müdürü bu sayfayı menüden açabilir ama değişiklik yapamaz; kaydetme isteği «Bu işlem için 'USER_MANAGE' yetkisi gereklidir.» iletisiyle reddedilir. Değişikliği yönetici yapar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; ürün eksiği DEPO-189'da izlenir.
+- **Rol yetkileri değişmiyor.** Rol yetkileri, Kullanıcılar sayfasındaki **Rol yetkileri** düğmesiyle açılır. Mağaza müdüründe rol listesi yüklenmez ve «Bu işlem için 'USER_MANAGE' yetkisi gereklidir.» iletisi açılışta çıkar. Değişikliği yönetici yapar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür.
 - **Kasiyer kasaya nakit giriş-çıkışı yapamıyor.** Nakit giriş-çıkış yetkisi yeni kurulan mağazada yöneticide ve müdürde açık gelir; kasiyerde kendiliğinden yoktur. Yönetici bu yetkiyi Rol yetkileri ekranından verebilir.
 
-**Bilinen durum:** Yeni kullanıcı ekleme, sunucuda `USER_MANAGE` ister; `USER_CREATE` yetkisi hiçbir isteği denetlemez. Bu yüzden Rol yetkileri ekranındaki `USER_CREATE` kutusunu kapatmak ekleme işlemini kapatmaz. Ürün eksiği DEPO-188'de izlenir.
+**Bilinen durum:** Yeni kullanıcı ekleme, sunucuda `USER_MANAGE` ister; `USER_CREATE` yetkisi hiçbir isteği denetlemez. Bu yüzden Rol yetkileri ekranındaki `USER_CREATE` kutusunu kapatmak ekleme işlemini kapatmaz.
 
-![Rol yetkileri ekranı](ekran/rol-yetkileri.png)
 
 ## Roller ve varsayılan yetkiler
 

@@ -14,7 +14,7 @@ Hasarlı, kusurlu ya da yanlış gelen ürünleri tedarikçiye geri göndermeyi 
 | --- | --- | --- |
 | Listeyi görmek, yeni iade taslağı açmak, iadeyi tamamlamak | Tedarikçiye iade (`SUPPLIER_RETURN_MANAGE`) | Yönetici |
 
-Mağaza müdürü de menüde **Tedarikçi İadeleri** bağlantısını görebilir; ancak bu ekranda işlem yapamaz ve ekran «Bu işlem için 'SUPPLIER_RETURN_MANAGE' yetkisi gereklidir.» iletisini gösterir. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda tüm menü görünür. Ürün eksiği DEPO-189'da izlenir.
+Mağaza müdürü de menüde **Tedarikçi İadeleri** bağlantısını görebilir; ancak bu ekranda işlem yapamaz ve ekran «Bu işlem için 'SUPPLIER_RETURN_MANAGE' yetkisi gereklidir.» iletisini gösterir. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda tüm menü görünür.
 
 ## Adım adım kullanım
 
@@ -22,7 +22,7 @@ Mağaza müdürü de menüde **Tedarikçi İadeleri** bağlantısını görebili
 
 1. **Yeni İade Kaydı Oluştur** düğmesine basın. Sihirbaz üç adımdır: **Tedarikçi & Depo**, **Ürünler**, **Özet**.
 2. **Tedarikçi & Depo** adımında **Tedarikçi Firma**, **Çıkış Deposu** ve **İade Gerekçesi** alanlarını doldurun. Üçü de zorunludur.
-3. **Ürünler** adımında **Stoktan ürün ekle** listesinden kalemi seçin. Liste yalnız çıkış deposunda stoğu olan satırları getirir; her satır bir raf ve o raftaki stok adedini gösterir. Her kalem için **İade Miktarı** (üst sınır, rafın stok adedi) ve **Birim Maliyet (₺)** girin. Kalemi kaldırmak için **Kalemi sil** kullanılır. Gerekçe satır başına değil, iadenin tamamı için tek alanda yazılır.
+3. **Ürünler** adımında **Stoktan ürün ekle** listesinden kalemi seçin. Liste yalnız çıkış deposunda stoğu olan satırları getirir; her satır bir raf ve o raftaki stok adedini gösterir. Her kalem için **İade Miktarı** (üst sınır, rafın stok adedi) ve **Birim Maliyet (₺)** girin. Kalemi kaldırmak için kalemin yanındaki çöp kutusu simgesi kullanılır. Gerekçe satır başına değil, iadenin tamamı için tek alanda yazılır.
 4. **Özet**'te **İade Taslağını Kaydet**'e basın. İade **Taslak** olarak listeye düşer ve henüz stok değişmez.
 
 ### İadeyi tamamlamak

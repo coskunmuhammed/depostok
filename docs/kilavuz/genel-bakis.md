@@ -6,7 +6,7 @@
 
 ## Ne işe yarar
 
-Genel Bakış, mağazanın gün içindeki durumunu tek ekranda gösterir: fiziksel stok, stok maliyeti, satılabilir ve karantina stoku, kritik stok, stoksuz ürünler, bugün gelen ve çıkan mallar, onay bekleyen siparişler ve fatura uyuşmazlıkları. Her uyarı kartındaki bağlantı, ilgili ekrana götürür. Sayfanın altında **Operasyon Aktivite Akışı** canlı stok hareketlerini listeler.
+Genel Bakış, mağazanın gün içindeki durumunu tek ekranda gösterir: fiziksel stok, stok maliyeti, satılabilir ve karantina stoku, kritik stok, stoksuz ürünler, bugün gelen ve çıkan mallar, Taslak ve Onaylandı durumundaki satın alma siparişleri ve fatura uyuşmazlıkları. Her uyarı kartındaki bağlantı, ilgili ekrana götürür. Sayfanın altında **Operasyon Aktivite Akışı** canlı stok hareketlerini listeler.
 
 Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her kullanıcıya açıktır; kartların hiçbiri ayrı bir yetki istemez. Kartın bağlantısı gittiği ekranın yetkisini ister: örneğin **Onayla** bağlantısı Satın Alma ekranına gider; orada yetki yoksa ekran yetki iletisi gösterir.
 
@@ -30,7 +30,7 @@ Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her ku
 | Stoksuz varyant | Stoğu sıfır olan varyant sayısı | **Görüntüle** → Ürünler, stoksuz süzgeci |
 | Bugün gelen | Bugün gelen mal | **Mal Kabul** → Mal Kabul |
 | Bugün çıkan | Bugün çıkan mal | **Hareketler** → Raporlar |
-| Bekleyen sipariş | Taslak, Onaylandı ve Gönderildi durumundaki satın alma siparişlerinin sayısı | **Onayla** → Satın Alma |
+| Bekleyen sipariş | Taslak ve Onaylandı durumundaki satın alma siparişlerinin sayısı | **Onayla** → Satın Alma |
 | Fatura hatası | Fatura hatası sayısı | **Eşleştir** → Faturalar |
 
 **Alt bölüm:** **Operasyon Aktivite Akışı** ve sağ üstündeki **Tümü** bağlantısı, denetim kayıtlarını açar.

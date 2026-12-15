@@ -18,7 +18,7 @@ Mağaza müdürü rolünün varsayılan yetkileriyle açılan başlıca ekranlar
 | Bildirimler | Sistem bildirimleri | [Bildirimler](bildirimler.md) |
 | Kullanıcılar | Kullanıcı listesi (değiştirme yok) | [Kullanıcılar ve Rol yetkileri](kullanicilar-ve-roller.md) |
 
-Müdürün yetkisi olmayan ekranlar **Satın Alma**, **Tedarikçi İadeleri** ve **Ayarlar**dır. Bunlar yöneticinin yetkisindedir; menüde bağlantıları görünebilir, ama açılınca yetki iletisi çıkar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ürün eksiği DEPO-189'da izlenir.
+Müdürün yetkisi olmayan ekranlar **Satın Alma**, **Tedarikçi İadeleri** ve **Ayarlar**dır. Bunlar yöneticinin yetkisindedir; menüde bağlantıları görünebilir, ama açılınca yetki iletisi çıkar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür.
 
 Menüde olmayan **Perakende paneli** (`/retail-dashboard`) müdüre açıktır; adresi doğrudan yazın. Ayrıntı için [Perakende paneli](perakende-paneli.md) sayfasına bakın.
 

@@ -20,7 +20,7 @@ Ekranda bir **gönderim** adımı yoktur. Uygulamada siparişi tedarikçiye ilet
 | Siparişi iptal etmek | Sipariş iptali (`PURCHASE_ORDER_CANCEL`) | Yönetici |
 | Siparişten fazla mal kabul etmek | Siparişten fazla mal kabul (`PURCHASE_OVER_RECEIVE`) | Yönetici |
 
-Mağaza müdürü menüde **Satın Alma** bağlantısını görebilir, ama ekran işlem yapmasına izin vermez. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ürün eksiği DEPO-189'da izlenir. Ayrıntı için [Rol yetkileri](kullanicilar-ve-roller.md) sayfasına bakın.
+Mağaza müdürü menüde **Satın Alma** bağlantısını görebilir, ama ekran işlem yapmasına izin vermez. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ayrıntı için [Rol yetkileri](kullanicilar-ve-roller.md) sayfasına bakın.
 
 ## Adım adım kullanım
 

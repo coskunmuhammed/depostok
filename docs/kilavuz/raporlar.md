@@ -57,7 +57,7 @@ Biçim ayrıntısı (noktalı virgül, Türkçe karakter, sayı ve barkod biçim
 
 ### Bilinen durum: alış maliyeti
 
-**Alış Maliyeti** ve **Toplam Stok Maliyeti** sütunları, altı varsayılan rolün tamamında bulunan `STOCK_VIEW` yetkisiyle açılan sekmelerde görünür. Maliyet görme yetkisi (`COST_VIEW`) yalnız Yönetici'de açıktır, ama bu sütunlara uygulanmaz; mağaza müdürü ve diğer roller maliyeti görür. Tablonun **CSV Dışa Aktar** dosyası tarayıcıda üretilir ve yetki denetlenmez; yalnız **Stok Değerleme CSV İndir** sunucudan `REPORT_EXPORT` ile istenir. Ürün eksiği DEPO-182'de izlenir.
+**Alış Maliyeti** ve **Toplam Stok Maliyeti** sütunları, altı varsayılan rolün tamamında bulunan `STOCK_VIEW` yetkisiyle açılan sekmelerde görünür. Maliyet görme yetkisi (`COST_VIEW`) yalnız Yönetici'de açıktır, ama bu sütunlara uygulanmaz; mağaza müdürü ve diğer roller maliyeti görür. Tablonun **CSV Dışa Aktar** dosyası tarayıcıda üretilir ve yetki denetlenmez; yalnız **Stok Değerleme CSV İndir** sunucudan `REPORT_EXPORT` ile istenir.
 
 ## İlgili kararlar
 
