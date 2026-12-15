@@ -2,6 +2,35 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { formatCurrency } from '@/lib/utils/currency-parser';
+
+interface ReceiptLine {
+  variantId: string;
+  productName: string;
+  variantSku: string;
+  purchaseOrderItemId?: string;
+  deliveredQuantity: number;
+  acceptedQuantity: number;
+  damagedAcceptedQuantity: number;
+  rejectedQuantity: number;
+  /** As the cost box holds it: '' until the order, the product's recorded cost or the user gives one. */
+  unitCost: string;
+  /** Why the cost box started empty, shown until the user fills it. */
+  costNote?: string;
+}
+
+/** The first recorded cost above zero: a cost of 0 means none was recorded and must not reach the receipt. */
+function recordedCost(...costs: Array<number | null | undefined>): string {
+  const cost = costs.find((c) => typeof c === 'number' && c > 0);
+  return cost === undefined ? '' : String(cost);
+}
+
+/** The typed unit cost, or null while the box is empty or holds something that is not a cost. */
+function parseUnitCost(value: string): number | null {
+  if (!value.trim()) return null;
+  const cost = Number(value.trim().replace(',', '.'));
+  return Number.isFinite(cost) && cost >= 0 ? cost : null;
+}
 
 export default function MobileReceivePage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
@@ -13,7 +42,7 @@ export default function MobileReceivePage() {
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [deliveryNoteNumber, setDeliveryNoteNumber] = useState('');
 
-  const [scannedItems, setScannedItems] = useState<any[]>([]);
+  const [scannedItems, setScannedItems] = useState<ReceiptLine[]>([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -28,11 +57,12 @@ export default function MobileReceivePage() {
       const [supRes, poRes, whRes] = await Promise.all([
         fetch('/api/supplier').then((r) => r.json()),
         fetch('/api/v1/purchase-orders?status=APPROVED').then((r) => r.json()),
-        fetch('/api/location').then((r) => r.json()), // or warehouses
+        fetch('/api/v1/warehouses').then((r) => r.json()),
       ]);
 
       if (supRes.success) setSuppliers(supRes.data || []);
       if (poRes.success) setOrders(poRes.data || []);
+      if (whRes.success) setWarehouses(whRes.data || []);
     } catch (err: any) {
       setError('Veriler yüklenirken hata oluştu: ' + err.message);
     }
@@ -46,19 +76,16 @@ export default function MobileReceivePage() {
       if (po.warehouseId) setSelectedWarehouseId(po.warehouseId);
 
       // Pre-fill scanned items from PO items
-      const items = po.items.map((i: any) => ({
+      const items: ReceiptLine[] = po.items.map((i: any) => ({
         variantId: i.variantId,
         productName: i.variant?.product?.name || 'Ürün',
         variantSku: i.variant?.variantSku || '',
         purchaseOrderItemId: i.id,
-        orderedQuantity: i.orderedQuantity,
-        receivedQuantity: i.receivedQuantity,
-        remainingQuantity: i.orderedQuantity - i.receivedQuantity,
         deliveredQuantity: i.orderedQuantity - i.receivedQuantity,
         acceptedQuantity: i.orderedQuantity - i.receivedQuantity,
         damagedAcceptedQuantity: 0,
         rejectedQuantity: 0,
-        unitCostSnapshot: Number(i.unitCost),
+        unitCost: String(Number(i.unitCost)),
       }));
       setScannedItems(items);
     }
@@ -66,38 +93,49 @@ export default function MobileReceivePage() {
 
   const handleScanBarcode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!barcodeInput.trim()) return;
+    const code = barcodeInput.trim();
+    if (!code) return;
 
     try {
       setError('');
-      const res = await fetch(`/api/v1/mobile/lookup?query=${encodeURIComponent(barcodeInput)}`);
+      const res = await fetch(`/api/v1/mobile/lookup?barcode=${encodeURIComponent(code)}`);
       const data = await res.json();
 
       if (!data.success || !data.data) {
-        setError('Barkod bulunamadı: ' + barcodeInput);
+        setError(data.error || 'Barkod bulunamadı: ' + code);
         return;
       }
 
-      const variant = data.data.variant;
-      const existingIdx = scannedItems.findIndex((i) => i.variantId === variant.id);
+      const { product, variant, permissions } = data.data;
+      const existing = scannedItems.find((i) => i.variantId === variant.id);
 
-      if (existingIdx >= 0) {
-        const updated = [...scannedItems];
-        updated[existingIdx].acceptedQuantity += 1;
-        updated[existingIdx].deliveredQuantity += 1;
-        setScannedItems(updated);
+      if (existing) {
+        setScannedItems((prev) =>
+          prev.map((i) =>
+            i.variantId === variant.id
+              ? { ...i, acceptedQuantity: i.acceptedQuantity + 1, deliveredQuantity: i.deliveredQuantity + 1 }
+              : i
+          )
+        );
       } else {
+        // The lookup leaves both costs out for a user without COST_VIEW: they type the cost from the delivery note.
+        const unitCost = recordedCost(variant.costPrice, product.purchasePrice);
         setScannedItems((prev) => [
           ...prev,
           {
             variantId: variant.id,
-            productName: variant.product?.name || 'Ürün',
-            variantSku: variant.variantSku,
+            productName: product.name,
+            variantSku: variant.sku,
             deliveredQuantity: 1,
             acceptedQuantity: 1,
             damagedAcceptedQuantity: 0,
             rejectedQuantity: 0,
-            unitCostSnapshot: Number(variant.costPrice || variant.product?.purchasePrice || 0),
+            unitCost,
+            costNote: unitCost
+              ? undefined
+              : permissions?.canViewCost
+                ? 'Ürünün kayıtlı alış fiyatı yok. İrsaliyedeki birim fiyatı yazın.'
+                : 'Maliyeti görme yetkiniz yok. İrsaliyedeki birim fiyatı yazın.',
           },
         ]);
       }
@@ -108,8 +146,16 @@ export default function MobileReceivePage() {
   };
 
   const handleFinalize = async () => {
-    if (!selectedSupplierId || !deliveryNoteNumber.trim() || scannedItems.length === 0) {
-      setError('Lütfen tedarikçi, irsaliye numarası ve en az 1 mal kabul kalemi giriniz.');
+    if (!selectedSupplierId || !selectedWarehouseId || !deliveryNoteNumber.trim() || scannedItems.length === 0) {
+      setError('Lütfen tedarikçi, depo, irsaliye numarası ve en az 1 mal kabul kalemi giriniz.');
+      return;
+    }
+
+    const withoutCost = scannedItems.filter((i) => parseUnitCost(i.unitCost) === null);
+    if (withoutCost.length > 0) {
+      setError(
+        `Birim maliyeti girilmemiş kalem var: ${withoutCost.map((i) => i.productName).join(', ')}. İrsaliyedeki birim fiyatı yazın.`
+      );
       return;
     }
 
@@ -124,9 +170,17 @@ export default function MobileReceivePage() {
         body: JSON.stringify({
           supplierId: selectedSupplierId,
           purchaseOrderId: selectedPOId || undefined,
-          warehouseId: selectedWarehouseId || undefined,
+          warehouseId: selectedWarehouseId,
           deliveryNoteNumber,
-          items: scannedItems,
+          items: scannedItems.map((i) => ({
+            variantId: i.variantId,
+            purchaseOrderItemId: i.purchaseOrderItemId,
+            deliveredQuantity: i.deliveredQuantity,
+            acceptedQuantity: i.acceptedQuantity,
+            damagedAcceptedQuantity: i.damagedAcceptedQuantity,
+            rejectedQuantity: i.rejectedQuantity,
+            unitCostSnapshot: parseUnitCost(i.unitCost),
+          })),
         }),
       });
 
@@ -192,8 +246,9 @@ export default function MobileReceivePage() {
       {/* Inputs Form */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 mb-4 shadow-xl text-xs">
         <div>
-          <label className="block text-slate-400 mb-1 font-medium">Satın Alma Siparişi (Opsiyonel)</label>
+          <label htmlFor="receive-order" className="block text-slate-400 mb-1 font-medium">Satın Alma Siparişi (Opsiyonel)</label>
           <select
+            id="receive-order"
             value={selectedPOId}
             onChange={(e) => handlePOChange(e.target.value)}
             className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-teal-500"
@@ -208,8 +263,9 @@ export default function MobileReceivePage() {
         </div>
 
         <div>
-          <label className="block text-slate-400 mb-1 font-medium">Tedarikçi Firma *</label>
+          <label htmlFor="receive-supplier" className="block text-slate-400 mb-1 font-medium">Tedarikçi Firma *</label>
           <select
+            id="receive-supplier"
             value={selectedSupplierId}
             onChange={(e) => setSelectedSupplierId(e.target.value)}
             className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-teal-500"
@@ -224,8 +280,26 @@ export default function MobileReceivePage() {
         </div>
 
         <div>
-          <label className="block text-slate-400 mb-1 font-medium">İrsaliye Belge Numarası *</label>
+          <label htmlFor="receive-warehouse" className="block text-slate-400 mb-1 font-medium">Depo *</label>
+          <select
+            id="receive-warehouse"
+            value={selectedWarehouseId}
+            onChange={(e) => setSelectedWarehouseId(e.target.value)}
+            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-teal-500"
+          >
+            <option value="">-- Depo Seçiniz --</option>
+            {warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="receive-delivery-note" className="block text-slate-400 mb-1 font-medium">İrsaliye Belge Numarası *</label>
           <input
+            id="receive-delivery-note"
             type="text"
             placeholder="Örn: IRS-2026-99421"
             value={deliveryNoteNumber}
@@ -264,7 +338,12 @@ export default function MobileReceivePage() {
           <p className="text-slate-500 text-center py-4">Henüz ürün eklenmedi veya okutulmadı.</p>
         ) : (
           scannedItems.map((item, idx) => (
-            <div key={idx} className="bg-slate-800/60 border border-slate-700/50 p-3 rounded-xl space-y-2">
+            <div
+              key={idx}
+              role="group"
+              aria-label={`${item.productName} ${item.variantSku}`}
+              className="bg-slate-800/60 border border-slate-700/50 p-3 rounded-xl space-y-2"
+            >
               <div className="flex justify-between items-start">
                 <div>
                   <p className="font-semibold text-slate-100">{item.productName}</p>
@@ -320,6 +399,36 @@ export default function MobileReceivePage() {
                   />
                 </div>
               </div>
+
+              {item.purchaseOrderItemId ? (
+                <div className="flex justify-between items-center pt-1 border-t border-slate-700/40 text-[11px]">
+                  <span className="text-slate-400">Birim Maliyet (siparişten):</span>
+                  <span className="font-mono text-slate-200">{formatCurrency(Number(item.unitCost))}</span>
+                </div>
+              ) : (
+                <div className="pt-1 border-t border-slate-700/40 text-[11px] space-y-1">
+                  <label htmlFor={`receive-cost-${idx}`} className="text-slate-400 block">
+                    Birim Maliyet (₺) *
+                  </label>
+                  <input
+                    id={`receive-cost-${idx}`}
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    placeholder="İrsaliyedeki birim fiyat"
+                    value={item.unitCost}
+                    onChange={(e) => {
+                      const unitCost = e.target.value;
+                      setScannedItems((prev) => prev.map((line, i) => (i === idx ? { ...line, unitCost } : line)));
+                    }}
+                    className={`w-full bg-slate-900 border rounded px-1.5 py-1 text-slate-100 font-mono ${
+                      parseUnitCost(item.unitCost) === null ? 'border-amber-500' : 'border-slate-700'
+                    }`}
+                  />
+                  {item.costNote && !item.unitCost && <p className="text-amber-400">{item.costNote}</p>}
+                </div>
+              )}
             </div>
           ))
         )}

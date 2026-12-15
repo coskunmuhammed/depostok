@@ -136,6 +136,14 @@ Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında (stok ekranı a�
 
 Bu davranışlardaki seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KARARLAR.md) dosyasındadır.
 
+## Mobil mal kabul
+
+**Mobil Mal Kabul** ekranı (`/mobile/receive`) irsaliyeyi telefondan kaydeder. Siparişsiz kabulde tedarikçi, depo ve irsaliye numarası seçilir, ürünler barkodla okutulur; aynı barkod yeniden okutulunca o kalemin adedi artar.
+
+- Okutulan kalem ürünün adını, çeşidin SKU'sunu ve birim maliyetini gösterir. Maliyet görme yetkisi (`COST_VIEW`) olan kullanıcıda birim maliyet çeşidin maliyet fiyatıyla, o yoksa ürünün alış fiyatıyla dolar ve değiştirilebilir.
+- Bu yetkisi olmayan kullanıcıda ve kayıtlı maliyeti olmayan üründe kutu boş gelir; birim maliyet irsaliyeden yazılır. Birim maliyeti boş kalem varken kabul kesinleşmez; boş maliyetin yerine 0 yazılmaz.
+- Siparişten gelen kalemin birim maliyeti siparişteki fiyattır ve ekranda değiştirilmez.
+
 ## Yetki ve satır düzeyi güvenlik
 
 - Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
