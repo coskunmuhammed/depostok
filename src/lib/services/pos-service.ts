@@ -13,12 +13,9 @@ import { AppError } from '@/lib/errors/app-error';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
 import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
+import { NAMED_PERSON } from '@/lib/person-fields';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
-
-// The sales list and the completed sale are read by everyone who may view or ring up sales, cashiers included.
-// A user's e-mail is also their sign-in name, so the cashier goes out by id and name only.
-const SALE_CASHIER = { select: { id: true, name: true } } as const;
 
 export interface PosItemInput {
   variantId: string;
@@ -218,7 +215,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         items: true,
         payments: true,
         register: true,
-        user: SALE_CASHIER,
+        user: NAMED_PERSON,
         customer: { select: { firstName: true, lastName: true } },
       },
     });
@@ -623,7 +620,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         items: true,
         payments: true,
         register: true,
-        user: SALE_CASHIER,
+        user: NAMED_PERSON,
         customer: { select: { firstName: true, lastName: true } },
       },
     });
@@ -823,7 +820,7 @@ export async function getSalesHistory(
         where,
         include: {
           register: { select: { id: true, code: true, name: true } },
-          user: SALE_CASHIER,
+          user: NAMED_PERSON,
           items: true,
           payments: true,
           returns: { include: { items: true } },
