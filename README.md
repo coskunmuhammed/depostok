@@ -226,7 +226,7 @@ Bu kasada:
 - Cevap gelmeyen bir istek yeniden gönderilmez. Kasiyer önce cihazı sorgular, gerekirse basılı fişin numarasını girer. "Fiş basılmadı" onayını yalnız yönetici verir.
 - Yazar kasada iade fişi yoktur: iade için gider pusulası basılır (VKN'li işletme alıcıda bunun yerine alıcının iade faturası numarası girilir), kart parası cihazdan geri gönderilir.
 - Aynı gün kartın tamamı iade ediliyorsa banka iptali yapılır. Kısmi kart iadesi bekler ve o günün ya da sonraki bir günün Z raporu uygulamaya kaydedilince gönderilir.
-- Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
+- Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır. Elle girişte Z no yalnız rakamla yazılır (`1000`); `1.000` ya da `1,000` kaydedilmez, ekran örnekli bir uyarı gösterir.
 - Yazar kasa değişecekse önce eski cihazdan Z raporu alın ve bekleyen kart iadelerini sonuçlandırın, sonra **Yazar Kasa** ekranına yeni sicil numarasını girin. Eski cihazın fişleri ve Z raporları eski kayıtta kalır; alınmamış günü ekrandan elle girilebilir.
 
 ### e-Arşiv faturası
