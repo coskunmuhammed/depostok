@@ -4,6 +4,7 @@ import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { GOODS_RECEIPT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreateGoodsReceiptItemInput {
@@ -52,9 +53,11 @@ export async function createGoodsReceipt(
     }
 
     // 2. Verify PurchaseOrder if specified
+    const orderLineIds = new Set<string>();
     if (input.purchaseOrderId) {
       const po = await tx.purchaseOrder.findFirst({
         where: { id: input.purchaseOrderId, tenantId },
+        include: { items: { select: { id: true } } },
       });
       if (!po) {
         throw new AppError('İlişkilendirilen satın alma siparişi bulunamadı.');
@@ -62,7 +65,16 @@ export async function createGoodsReceipt(
       if (po.status === PurchaseOrderStatus.CANCELLED) {
         throw new AppError('İptal edilmiş satın alma siparişinden mal kabul yapılamaz.');
       }
+      po.items.forEach((line) => orderLineIds.add(line.id));
     }
+    // Completion adds the received quantity to the order line, so a line must be one of this receipt's own order.
+    if (input.items.some((i) => i.purchaseOrderItemId && !orderLineIds.has(i.purchaseOrderItemId))) {
+      throw new AppError('Sipariş kalemi bulunamadı.', 404);
+    }
+    await requireTenantRows(tx, tenantId, 'supplier', input.supplierId);
+    await requireTenantRows(tx, tenantId, 'warehouse', input.warehouseId);
+    await requireTenantRows(tx, tenantId, 'productVariant', input.items.map((i) => i.variantId));
+    await requireTenantRows(tx, tenantId, 'location', input.items.map((i) => i.targetLocationId));
 
     // 3. Generate receipt number GRN-YYYYMMDD-000001
     const receiptNumber = await getNextDocumentNumber(tx, tenantId, 'GRN');

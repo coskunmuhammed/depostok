@@ -29,6 +29,15 @@ import * as saleReturn from '@/app/api/v1/sales/[id]/return/route';
 import * as saleReceipt from '@/app/api/v1/sales/[id]/receipt/route';
 import * as stockMovements from '@/app/api/v1/stock/movements/route';
 import * as testLabSeed from '@/app/api/v1/pos-test-lab/seed/route';
+import * as mobileDrafts from '@/app/api/v1/mobile/drafts/route';
+import * as replenishment from '@/app/api/v1/replenishment/route';
+import * as stockRequests from '@/app/api/v1/stock-requests/route';
+import * as purchaseOrders from '@/app/api/v1/purchase-orders/route';
+import * as goodsReceipts from '@/app/api/v1/goods-receipts/route';
+import * as supplierReturns from '@/app/api/v1/supplier-returns/route';
+import * as invoices from '@/app/api/v1/invoices/route';
+import * as products from '@/app/api/product/route';
+import * as categories from '@/app/api/category/route';
 
 // Fixtures and checks go through the table owner; the application code under test never does.
 const owner = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
@@ -386,5 +395,299 @@ describe('an internal failure', () => {
     const again = await call(customerGroups.POST, { cookie: manager.cookie, body });
     expect(again.status).toBe(409);
     expect(again.body.error).toBe('Bu kayıt zaten mevcut.');
+  });
+});
+
+// PostgreSQL checks a foreign key past row level security, so an id another tenant owns used to be
+// written as given. Each id below comes from the request body.
+describe("a write takes only its own tenant's ids", () => {
+  type Refs = {
+    customer: string; branch: string; warehouse: string; location: string; variant: string; product: string;
+    supplier: string; category: string; customerGroup: string; priceList: string; register: string;
+    registerSession: string; purchaseOrder: string; purchaseOrderItem: string; goodsReceipt: string;
+    goodsReceiptItem: string; draft: string; stockRequest: string; stockRequestItem: string;
+  };
+  let mine: Refs;
+  let theirs: Refs;
+  let numbered = 0;
+  const unique = () => `${run}-${++numbered}`;
+
+  async function createReferences(store: Store, userId: string): Promise<Refs> {
+    const { tenantId, branch, warehouse, location, variant, register, customer } = store;
+    const supplier = await owner.supplier.create({ data: { tenantId, company: `Ege Tekstil ${unique()}` } });
+    const category = await owner.category.create({ data: { tenantId, name: 'Gömlek', code: `GOM-${unique()}` } });
+    const customerGroup = await owner.customerGroup.create({ data: { tenantId, name: 'Sadık', code: `SDK-${unique()}` } });
+    const priceList = await owner.priceList.findFirstOrThrow({ where: { tenantId } });
+    const order = await owner.purchaseOrder.create({
+      data: {
+        tenantId, orderNumber: `PO-${unique()}`, supplierId: supplier.id, warehouseId: warehouse.id,
+        subtotal: 50, vatAmount: 10, totalAmount: 60,
+        items: {
+          create: {
+            tenantId, productId: variant.productId, variantId: variant.id, orderedQuantity: 5,
+            unitCost: 10, vatAmount: 10, lineTotal: 60,
+          },
+        },
+      },
+      include: { items: true },
+    });
+    const receipt = await owner.goodsReceipt.create({
+      data: {
+        tenantId, receiptNumber: `GRN-${unique()}`, supplierId: supplier.id, purchaseOrderId: order.id,
+        warehouseId: warehouse.id, deliveryNoteNumber: `IRS-${unique()}`, receivedById: userId,
+        items: {
+          create: {
+            tenantId, variantId: variant.id, purchaseOrderItemId: order.items[0].id, targetLocationId: location.id,
+            deliveredQuantity: 1, acceptedQuantity: 1, unitCostSnapshot: 10,
+          },
+        },
+      },
+      include: { items: true },
+    });
+    const session = await owner.registerSession.create({
+      data: { tenantId, registerId: register.id, userId, openingCash: 0 },
+    });
+    const draft = await owner.operationDraft.create({
+      data: { tenantId, userId, type: 'COUNT', draftNumber: `DRF-${unique()}` },
+    });
+    const request = await owner.stockRequest.create({
+      data: {
+        tenantId, requestNumber: `TRN-${unique()}`, sourceBranchId: branch.id, requestedFromWarehouseId: warehouse.id,
+        destinationBranchId: branch.id, requestedById: userId, status: 'REQUESTED',
+        items: { create: { variantId: variant.id, requestedQty: 2 } },
+      },
+      include: { items: true },
+    });
+    return {
+      customer: customer.id, branch: branch.id, warehouse: warehouse.id, location: location.id,
+      variant: variant.id, product: variant.productId, supplier: supplier.id, category: category.id,
+      customerGroup: customerGroup.id, priceList: priceList.id, register: register.id, registerSession: session.id,
+      purchaseOrder: order.id, purchaseOrderItem: order.items[0].id, goodsReceipt: receipt.id,
+      goodsReceiptItem: receipt.items[0].id, draft: draft.id, stockRequest: request.id,
+      stockRequestItem: request.items[0].id,
+    };
+  }
+
+  beforeAll(async () => {
+    const theirAdmin = await createUser(other, 'ADMIN');
+    mine = await createReferences(own, admin.id);
+    theirs = await createReferences(other, theirAdmin.id);
+  });
+
+  type Write = {
+    handler: Handler;
+    method?: string;
+    succeeds: number;
+    body: (r: Refs) => unknown;
+    refuses: Array<[keyof Refs, string]>;
+    rows: (tenantId: string) => Promise<number>;
+  };
+
+  const writes: Record<string, Write> = {
+    'issue a gift card': {
+      handler: giftCards.POST, succeeds: 200,
+      body: (r) => ({ amount: 50, customerId: r.customer }),
+      refuses: [['customer', 'Müşteri bulunamadı.']],
+      rows: (tenantId) => owner.giftCard.count({ where: { tenantId } }),
+    },
+    'hold a sale': {
+      handler: sales.POST, succeeds: 200,
+      body: (r) => ({
+        registerId: r.register, registerSessionId: r.registerSession,
+        items: [{ variantId: r.variant, quantity: 1, sourceLocationId: r.location }],
+      }),
+      refuses: [['registerSession', 'Kasa oturumu bulunamadı.'], ['location', 'Raf bulunamadı.']],
+      rows: (tenantId) => owner.sale.count({ where: { tenantId } }),
+    },
+    'create a price list': {
+      handler: priceLists.POST, succeeds: 200,
+      body: (r) => ({
+        name: 'Yaz', code: `YAZ-${unique()}`, branchId: r.branch, customerGroupId: r.customerGroup,
+        items: [{ variantId: r.variant, price: 99 }],
+      }),
+      refuses: [
+        ['branch', 'Şube bulunamadı.'], ['customerGroup', 'Müşteri grubu bulunamadı.'], ['variant', 'Varyant bulunamadı.'],
+      ],
+      rows: (tenantId) => owner.priceList.count({ where: { tenantId } }),
+    },
+    'create a customer group': {
+      handler: customerGroups.POST, succeeds: 200,
+      body: (r) => ({ name: 'Toptan', code: `TOP-${unique()}`, priceListId: r.priceList }),
+      refuses: [['priceList', 'Fiyat listesi bulunamadı.']],
+      rows: (tenantId) => owner.customerGroup.count({ where: { tenantId } }),
+    },
+    'receive stock': {
+      handler: stockMovements.POST, succeeds: 200,
+      body: (r) => ({
+        type: 'MAL_KABUL', targetWarehouseId: r.warehouse, idempotencyKey: `ref-${unique()}`,
+        items: [{ variantId: r.variant, targetLocationId: r.location, quantity: 1 }],
+      }),
+      refuses: [['warehouse', 'Depo bulunamadı.']],
+      rows: (tenantId) => owner.stockMovement.count({ where: { tenantId } }),
+    },
+    'start a mobile draft': {
+      handler: mobileDrafts.POST, succeeds: 200,
+      body: (r) => ({ action: 'CREATE_DRAFT', type: 'COUNT', branchId: r.branch, warehouseId: r.warehouse }),
+      refuses: [['branch', 'Şube bulunamadı.'], ['warehouse', 'Depo bulunamadı.']],
+      rows: (tenantId) => owner.operationDraft.count({ where: { tenantId } }),
+    },
+    'scan into a mobile draft': {
+      handler: mobileDrafts.POST, succeeds: 200,
+      body: (r) => ({ action: 'ADD_SCAN', draftId: r.draft, barcode: '8690000000001', locationId: r.location }),
+      refuses: [['location', 'Raf bulunamadı.']],
+      rows: (tenantId) => owner.draftScanEvent.count({ where: { tenantId } }),
+    },
+    'draft a replenishment transfer': {
+      handler: replenishment.POST, succeeds: 200,
+      body: (r) => ({
+        sourceWarehouseId: r.warehouse, targetWarehouseId: r.warehouse, items: [{ variantId: r.variant, quantity: 1 }],
+      }),
+      refuses: [['warehouse', 'Depo bulunamadı.'], ['variant', 'Varyant bulunamadı.']],
+      rows: (tenantId) => owner.stockMovement.count({ where: { tenantId } }),
+    },
+    'request stock from another branch': {
+      handler: stockRequests.POST, succeeds: 200,
+      body: (r) => ({
+        sourceBranchId: r.branch, requestedFromWarehouseId: r.warehouse, destinationBranchId: r.branch,
+        items: [{ variantId: r.variant, requestedQty: 1 }],
+      }),
+      refuses: [['branch', 'Şube bulunamadı.'], ['warehouse', 'Depo bulunamadı.'], ['variant', 'Varyant bulunamadı.']],
+      rows: (tenantId) => owner.stockRequest.count({ where: { tenantId } }),
+    },
+    'order from a supplier': {
+      handler: purchaseOrders.POST, succeeds: 201,
+      body: (r) => ({
+        supplierId: r.supplier, warehouseId: r.warehouse,
+        items: [{ productId: r.product, variantId: r.variant, orderedQuantity: 1, unitCost: 10 }],
+      }),
+      refuses: [['variant', 'Varyant bulunamadı.'], ['product', 'Ürün bulunamadı.']],
+      rows: (tenantId) => owner.purchaseOrder.count({ where: { tenantId } }),
+    },
+    'receive a delivery': {
+      handler: goodsReceipts.POST, succeeds: 201,
+      body: (r) => ({
+        supplierId: r.supplier, purchaseOrderId: r.purchaseOrder, warehouseId: r.warehouse,
+        deliveryNoteNumber: `IRS-${unique()}`,
+        items: [{
+          variantId: r.variant, purchaseOrderItemId: r.purchaseOrderItem, targetLocationId: r.location,
+          deliveredQuantity: 1, acceptedQuantity: 1, unitCostSnapshot: 10,
+        }],
+      }),
+      refuses: [
+        ['supplier', 'Tedarikçi bulunamadı.'], ['warehouse', 'Depo bulunamadı.'], ['variant', 'Varyant bulunamadı.'],
+        ['location', 'Raf bulunamadı.'], ['purchaseOrderItem', 'Sipariş kalemi bulunamadı.'],
+      ],
+      rows: (tenantId) => owner.goodsReceipt.count({ where: { tenantId } }),
+    },
+    'return goods to a supplier': {
+      handler: supplierReturns.POST, succeeds: 201,
+      body: (r) => ({
+        supplierId: r.supplier, goodsReceiptId: r.goodsReceipt, purchaseOrderId: r.purchaseOrder,
+        warehouseId: r.warehouse, reason: 'Dikiş hatası',
+        items: [{ variantId: r.variant, sourceLocationId: r.location, quantity: 1, unitCostSnapshot: 10 }],
+      }),
+      refuses: [
+        ['goodsReceipt', 'Mal kabul kaydı bulunamadı.'], ['purchaseOrder', 'Satın alma siparişi bulunamadı.'],
+        ['warehouse', 'Depo bulunamadı.'], ['variant', 'Varyant bulunamadı.'], ['location', 'Raf bulunamadı.'],
+      ],
+      rows: (tenantId) => owner.supplierReturn.count({ where: { tenantId } }),
+    },
+    'enter a supplier invoice': {
+      handler: invoices.POST, succeeds: 201,
+      body: (r) => ({
+        supplierInvoiceNumber: `FT-${unique()}`, supplierId: r.supplier, purchaseOrderId: r.purchaseOrder,
+        goodsReceiptId: r.goodsReceipt, invoiceDate: '2026-12-01',
+        items: [{
+          purchaseOrderItemId: r.purchaseOrderItem, goodsReceiptItemId: r.goodsReceiptItem, variantId: r.variant,
+          invoicedQuantity: 1, unitPrice: 10,
+        }],
+      }),
+      refuses: [
+        ['supplier', 'Tedarikçi bulunamadı.'], ['purchaseOrder', 'Satın alma siparişi bulunamadı.'],
+        ['goodsReceipt', 'Mal kabul kaydı bulunamadı.'], ['variant', 'Varyant bulunamadı.'],
+        ['purchaseOrderItem', 'Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.'],
+        ['goodsReceiptItem', 'Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.'],
+      ],
+      rows: (tenantId) => owner.invoiceRecord.count({ where: { tenantId } }),
+    },
+    'create a product': {
+      handler: products.POST, succeeds: 200,
+      body: (r) => ({
+        name: 'Keten Pantolon', mainSku: `KP-${unique()}`, supplierId: r.supplier,
+        purchasePrice: 300, salePrice: 650, vatRate: 20,
+      }),
+      refuses: [['supplier', 'Tedarikçi bulunamadı.']],
+      rows: (tenantId) => owner.product.count({ where: { tenantId } }),
+    },
+    'create a subcategory': {
+      handler: categories.POST, succeeds: 200,
+      body: (r) => ({ name: 'Kısa Kollu', code: `KK-${unique()}`, parentId: r.category }),
+      refuses: [['category', 'Kategori bulunamadı.']],
+      rows: (tenantId) => owner.category.count({ where: { tenantId } }),
+    },
+  };
+
+  const refusals = Object.entries(writes).flatMap(([name, write]) =>
+    write.refuses.map(([ref, message]) => [name, ref, message] as const)
+  );
+
+  it.each(refusals)("%s: refuses another tenant's %s and writes nothing", async (name, ref, message) => {
+    const write = writes[name];
+    const before = await write.rows(own.tenantId);
+    const res = await call(write.handler, { cookie: admin.cookie, body: write.body({ ...mine, [ref]: theirs[ref] }) });
+    expect([res.status, res.body.error]).toEqual([404, message]);
+    expect(await write.rows(own.tenantId)).toBe(before);
+  });
+
+  it.each(Object.keys(writes))("%s: still works with the tenant's own ids", async (name) => {
+    const write = writes[name];
+    const before = await write.rows(own.tenantId);
+    const res = await call(write.handler, { cookie: admin.cookie, body: write.body(mine) });
+    expect(res.status).toBe(write.succeeds);
+    expect(await write.rows(own.tenantId)).toBe(before + 1);
+  });
+
+  it("approves only the request's own items, and changes no other request's", async () => {
+    const approve = (itemId: string) =>
+      call(stockRequests.PATCH, {
+        cookie: admin.cookie, method: 'PATCH',
+        body: { requestId: mine.stockRequest, approvedItems: [{ itemId, approvedQty: 0 }] },
+      });
+    const mySecond = await owner.stockRequest.create({
+      data: {
+        tenantId: own.tenantId, requestNumber: `TRN-${unique()}`, sourceBranchId: mine.branch,
+        requestedFromWarehouseId: mine.warehouse, destinationBranchId: mine.branch, requestedById: admin.id,
+        status: 'REQUESTED', items: { create: { variantId: mine.variant, requestedQty: 4 } },
+      },
+      include: { items: true },
+    });
+
+    for (const stranger of [theirs.stockRequestItem, mySecond.items[0].id]) {
+      const res = await approve(stranger);
+      expect([res.status, res.body.error]).toEqual([404, 'Talep kalemi bulunamadı.']);
+      expect((await owner.stockRequestItem.findUniqueOrThrow({ where: { id: stranger } })).approvedQty).toBeNull();
+    }
+    expect((await owner.stockRequest.findUniqueOrThrow({ where: { id: mine.stockRequest } })).status).toBe('REQUESTED');
+
+    expect((await approve(mine.stockRequestItem)).status).toBe(200);
+    expect((await owner.stockRequestItem.findUniqueOrThrow({ where: { id: mine.stockRequestItem } })).approvedQty).toBe(0);
+  });
+
+  it("takes an order line only through the delivery's or invoice's own order", async () => {
+    const spare = await owner.purchaseOrder.create({
+      data: {
+        tenantId: own.tenantId, orderNumber: `PO-${unique()}`, supplierId: mine.supplier, warehouseId: mine.warehouse,
+        subtotal: 10, vatAmount: 2, totalAmount: 12,
+        items: { create: { tenantId: own.tenantId, variantId: mine.variant, orderedQuantity: 1, unitCost: 10, vatAmount: 2, lineTotal: 12 } },
+      },
+      include: { items: true },
+    });
+    const otherOrdersLine = { ...mine, purchaseOrderItem: spare.items[0].id };
+
+    const receipt = await call(goodsReceipts.POST, { cookie: admin.cookie, body: writes['receive a delivery'].body(otherOrdersLine) });
+    expect([receipt.status, receipt.body.error]).toEqual([404, 'Sipariş kalemi bulunamadı.']);
+    const invoice = await call(invoices.POST, { cookie: admin.cookie, body: writes['enter a supplier invoice'].body(otherOrdersLine) });
+    expect([invoice.status, invoice.body.error]).toEqual([404, 'Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.']);
+    expect((await owner.purchaseOrderItem.findUniqueOrThrow({ where: { id: spare.items[0].id } })).receivedQuantity).toBe(0);
   });
 });

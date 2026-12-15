@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { INVOICE_STATUS_LABELS } from '@/lib/status-labels';
 
 export interface CreateInvoiceItemInput {
@@ -139,6 +140,30 @@ async function assertReplaceable(tx: Prisma.TransactionClient, tenantId: string,
   }
 }
 
+/** Every id the new invoice stores is this tenant's, and each line names a line of the invoice's own order and receipt. */
+async function assertOwnReferences(tx: Prisma.TransactionClient, tenantId: string, input: CreateInvoiceInput) {
+  await requireTenantRows(tx, tenantId, 'supplier', input.supplierId);
+  await requireTenantRows(tx, tenantId, 'productVariant', input.items.map((i) => i.variantId));
+
+  const order = input.purchaseOrderId
+    ? await tx.purchaseOrder.findFirst({ where: { id: input.purchaseOrderId, tenantId }, select: { items: { select: { id: true } } } })
+    : null;
+  if (input.purchaseOrderId && !order) throw new AppError('Satın alma siparişi bulunamadı.', 404);
+  const receipt = input.goodsReceiptId
+    ? await tx.goodsReceipt.findFirst({ where: { id: input.goodsReceiptId, tenantId }, select: { items: { select: { id: true } } } })
+    : null;
+  if (input.goodsReceiptId && !receipt) throw new AppError('Mal kabul kaydı bulunamadı.', 404);
+
+  const orderLines = new Set(order?.items.map((line) => line.id));
+  const receiptLines = new Set(receipt?.items.map((line) => line.id));
+  const stray = input.items.some(
+    (i) =>
+      (i.purchaseOrderItemId && !orderLines.has(i.purchaseOrderItemId)) ||
+      (i.goodsReceiptItemId && !receiptLines.has(i.goodsReceiptItemId))
+  );
+  if (stray) throw new AppError('Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.', 404);
+}
+
 export async function createInvoiceRecord(
   tenantId: string,
   userId: string,
@@ -151,6 +176,7 @@ export async function createInvoiceRecord(
   return await prisma.$transaction(async (tx) => {
     await assertNumberFree(tx, tenantId, input.supplierId, input.supplierInvoiceNumber);
     if (input.replacesInvoiceId) await assertReplaceable(tx, tenantId, input);
+    await assertOwnReferences(tx, tenantId, input);
 
     const preparedItems = input.items.map((item) => ({
       tenantId,

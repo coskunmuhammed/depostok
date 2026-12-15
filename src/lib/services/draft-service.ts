@@ -2,6 +2,7 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { DraftType, DraftStatus } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface CreateDraftInput {
   tenantId: string;
@@ -23,6 +24,10 @@ export interface AddScanInput {
 
 export async function createOperationDraft(input: CreateDraftInput) {
   return withTenantTransaction(input.tenantId, async (tx) => {
+    // Neither column has a foreign key, but finalizing moves stock in the draft's warehouse.
+    await requireTenantRows(tx, input.tenantId, 'branch', input.branchId);
+    await requireTenantRows(tx, input.tenantId, 'warehouse', input.warehouseId);
+
     // Generate sequential draft number: DRAFT-RECEIPT-0001
     const count = await tx.operationDraft.count({
       where: { tenantId: input.tenantId, type: input.type },
@@ -67,6 +72,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
     if (!draft) {
       throw new AppError('Taslak bulunamadı veya yetkisiz tenant erişimi.');
     }
+    await requireTenantRows(tx, input.tenantId, 'location', input.locationId);
 
     // Find Barcode and ProductVariant
     const barcodeRecord = await tx.barcode.findFirst({

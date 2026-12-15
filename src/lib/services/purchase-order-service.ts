@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getNextDocumentNumber } from './sequence-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { PURCHASE_ORDER_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreatePOItemInput {
@@ -50,6 +51,9 @@ export async function createPurchaseOrder(
         throw new AppError('Geçersiz depo veya depo farklı tenanta ait.');
       }
     }
+
+    await requireTenantRows(tx, tenantId, 'productVariant', input.items.map((i) => i.variantId));
+    await requireTenantRows(tx, tenantId, 'product', input.items.map((i) => i.productId));
 
     // 2. Generate PO order number
     const orderNumber = await getNextDocumentNumber(tx, tenantId, 'PO');
