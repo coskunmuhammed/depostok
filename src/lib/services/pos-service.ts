@@ -12,6 +12,7 @@ import { Prisma, SaleStatus, MovementType, RegisterSessionStatus, PaymentType } 
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
+import { canViewCost } from '@/lib/cost-visibility';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
 import { assertInvoiceable, assertNoWaitingSale, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
@@ -209,8 +210,6 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
         return sum;
       }, 0);
 
-      const canViewCost = auth.permissions.includes('COST_VIEW') || auth.roles.includes('ADMIN');
-
       return {
         variantId: variant.id,
         productId: product.id,
@@ -223,7 +222,7 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
         color: variant.color,
         barcode: matchedBarcode,
         ...tillPrice(variant, listPrices),
-        costPrice: canViewCost ? purchasePrice : null,
+        costPrice: canViewCost(auth) ? purchasePrice : null,
         vatRate,
         imageUrl: variant.imageUrl || product.mainImageUrl || product.images[0]?.url || null,
         activeLocationStock,

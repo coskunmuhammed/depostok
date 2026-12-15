@@ -1,6 +1,10 @@
 // Intent: the purchasing screens create real records through the existing APIs and never show sample rows.
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { clickAndAwaitResponse } from '../support/await-response';
+import { requireEnv } from '../support/env';
+import type { PermissionCode } from '../../src/lib/permissions';
 
 const SKU = 'TSH-2026-001-BLK-S'; // seeded variant: cost 180, VAT 20, stock on shelf A-01-01-01
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -105,6 +109,48 @@ async function freshVariant(api: APIRequestContext, f: Awaited<ReturnType<typeof
     await api.post(`/api/v1/goods-receipts/${receipt.id}/complete`, { headers: { 'x-idempotency-key': `E2E-${receipt.id}` } })
   );
   return variant;
+}
+
+// What the replenishment screen and its order form read and write, without COST_VIEW.
+const BUYER: PermissionCode[] = [
+  'REPLENISHMENT_VIEW', 'RETAIL_REGISTER_VIEW', 'STOCK_VIEW', 'PRODUCT_VIEW',
+  'SUPPLIER_MANAGE', 'PURCHASE_ORDER_VIEW', 'PURCHASE_ORDER_CREATE',
+];
+
+/** A new user of the seeded store holding BUYER only, signed in on a page of their own. */
+async function signedInWithoutCostView(browser: Browser) {
+  const db = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
+  const email = `satinalma-${unique()}@didimkiyi.com`;
+  const password = 'Kiyi-Sifresi-7!';
+  try {
+    const { id: tenantId } = await db.tenant.findUniqueOrThrow({ where: { code: 'DIDIM-001' } });
+    const permissions = await db.permission.findMany({ where: { code: { in: BUYER } } });
+    await db.user.create({
+      data: {
+        tenantId,
+        name: 'Selin Aydın',
+        email,
+        passwordHash: await bcrypt.hash(password, 10),
+        mustChangePassword: false,
+        userRoles: {
+          create: {
+            role: {
+              create: {
+                tenantId,
+                name: `SATINALMA-${unique()}`,
+                rolePermissions: { create: permissions.map((p) => ({ permissionId: p.id })) },
+              },
+            },
+          },
+        },
+      },
+    });
+  } finally {
+    await db.$disconnect();
+  }
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBe(true);
+  return context.newPage();
 }
 
 const next = async (page: Page, times: number) => {
@@ -396,6 +442,43 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
   // The field reads 0 while orders load, so wait for the loaded open-order count first.
   await expect(row).toContainText('açık sipariş 20');
   await expect(page.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`)).toHaveValue('0');
+});
+
+// Intent: a user without COST_VIEW is not shown the purchase price (DEPO-122), so the order drafted from a
+// suggestion carries the unit cost they type; the saved order cannot be edited, so a silent 0 would stay.
+test('replenishment order by a user without cost view asks for the unit cost and saves the typed one', async ({ page, browser }) => {
+  const f = await fixtures(page.request);
+  const variant = await freshVariant(page.request, f, 10);
+  const buyer = await signedInWithoutCostView(browser);
+  try {
+    await buyer.goto('/replenishment');
+    await buyer.getByLabel(`Seç: ${variant.variantSku}`).check();
+    await buyer.getByRole('button', { name: 'Satın Alma Siparişi Oluştur' }).click();
+    await buyer.getByLabel('Tedarikçi Firma').selectOption(f.supplier.id);
+    const quantity = buyer.getByLabel(`Sipariş Miktarı: ${variant.variantSku}`);
+    await expect(buyer.locator('label').filter({ has: quantity })).toContainText('açık sipariş 0');
+    // Other suggestions are selected too; only this product is ordered.
+    for (const other of await buyer.getByLabel(/^Sipariş Miktarı: /).all()) {
+      if ((await other.getAttribute('aria-label')) !== `Sipariş Miktarı: ${variant.variantSku}`) await other.fill('0');
+    }
+    const cost = buyer.getByLabel(`Birim Maliyet (₺): ${variant.variantSku}`);
+    await expect(cost).toHaveValue('');
+    await buyer.getByRole('button', { name: 'Sipariş Taslağını Kaydet' }).click();
+    await expect(buyer.getByText(`Birim maliyet girin: ${variant.variantSku}`)).toBeVisible();
+
+    await cost.fill('162.5');
+    await buyer.getByRole('button', { name: 'Sipariş Taslağını Kaydet' }).click();
+    await expect(buyer.getByRole('status')).toContainText('satın alma siparişi taslağı oluşturuldu');
+  } finally {
+    await buyer.context().close();
+  }
+
+  const orders = await data(await page.request.get(`/api/v1/purchase-orders?supplierId=${f.supplier.id}`));
+  expect(orders).toHaveLength(1);
+  expect(orders[0].items).toHaveLength(1);
+  expect(orders[0].items[0].variantId).toBe(variant.id);
+  expect(orders[0].items[0].orderedQuantity).toBe(20);
+  expect(Number(orders[0].items[0].unitCost)).toBe(162.5);
 });
 
 test('replenishment suggestion becomes a draft transfer between real warehouses', async ({ page }) => {

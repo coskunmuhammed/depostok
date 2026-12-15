@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
 import { AuthContext, requireAuthContext } from '@/lib/auth-context';
+import { canViewCost, withoutCost } from '@/lib/cost-visibility';
 import { AppError } from '@/lib/errors/app-error';
 import { LedgerError } from '@/lib/errors/ledger-errors';
 import type { PermissionCode } from '@/lib/permissions';
@@ -30,9 +31,19 @@ export function errorResponse(error: unknown, request: NextRequest): NextRespons
 
 type RouteContext = { params: Promise<Record<string, string>> };
 
+/** The same JSON answer without cost fields; an answer that is not JSON is returned as it is. */
+async function hideCost(response: Response): Promise<Response> {
+  if (response.body === null || !response.headers.get('content-type')?.includes('application/json')) return response;
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  return NextResponse.json(withoutCost(await response.json()), { status: response.status, statusText: response.statusText, headers });
+}
+
 /**
  * A route handler that runs only for a signed-in, active user holding `permission`
  * (null: any signed-in user; a list: any one of them), with every query limited to that user's tenant.
+ * A user without COST_VIEW gets its JSON answer without purchase or cost prices, whatever the handler read;
+ * an answer in another format must leave them out itself.
  */
 export function apiRoute<C = RouteContext>(
   permission: PermissionCode | PermissionCode[] | null,
@@ -42,7 +53,8 @@ export function apiRoute<C = RouteContext>(
   return async (request: NextRequest, context: C): Promise<Response> => {
     try {
       const auth = await requireAuthContext(request, permission ?? undefined, options);
-      return await runAsTenant(auth.tenantId, () => handler(request, auth, context));
+      const response = await runAsTenant(auth.tenantId, () => handler(request, auth, context));
+      return canViewCost(auth) ? response : await hideCost(response);
     } catch (error) {
       return errorResponse(error, request);
     }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import type { PermissionCode } from '@/lib/permissions';
+import { canViewCost } from '@/lib/cost-visibility';
 
 export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
@@ -30,7 +31,7 @@ export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { p
       data: {
         product: {
           ...product,
-          purchasePrice: canViewPrices ? product.purchasePrice : null,
+          purchasePrice: canViewCost(authCtx) ? product.purchasePrice : null,
           salePrice: canViewPrices ? product.salePrice : null,
         },
       },

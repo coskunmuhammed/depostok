@@ -59,7 +59,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
     setLines((prev) =>
       prev.some((l) => l.variant.id === variant.id)
         ? prev.map((l) => (l.variant.id === variant.id ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...prev, { variant, quantity: 1, unitCost: String(variant.cost), vatRate: variant.vatRate, discount: '0' }]
+        : [...prev, { variant, quantity: 1, unitCost: String(variant.cost ?? 0), vatRate: variant.vatRate, discount: '0' }]
     );
   };
 

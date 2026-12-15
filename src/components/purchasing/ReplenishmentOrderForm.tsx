@@ -34,6 +34,8 @@ export function ReplenishmentOrderForm({
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  // Typed unit costs, for the products whose purchase price the server left out.
+  const [costs, setCosts] = useState<Record<string, string>>({});
   const [onOrder, setOnOrder] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -74,10 +76,23 @@ export function ReplenishmentOrderForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const costUnknown = (variantId: string) => variants.find((v) => v.id === variantId)?.cost === null;
+  const typedCost = (variantId: string) => {
+    const typed = (costs[variantId] ?? '').trim();
+    const cost = Number(typed);
+    return typed === '' || !Number.isFinite(cost) || cost < 0 ? null : cost;
+  };
+
   const submit = async () => {
     const ordered = suggestions.filter((s) => quantities[s.variantId] > 0);
     if (!supplierId || !warehouseId || ordered.length === 0) {
       setError('Tedarikçi, depo ve en az bir üründe sipariş miktarı gereklidir.');
+      return;
+    }
+    // The order cannot be edited once saved, so an unknown cost is asked for rather than sent as 0.
+    const unpriced = ordered.find((s) => costUnknown(s.variantId) && typedCost(s.variantId) === null);
+    if (unpriced) {
+      setError(`Birim maliyet girin: ${unpriced.variantSku}`);
       return;
     }
     setSubmitting(true);
@@ -94,7 +109,7 @@ export function ReplenishmentOrderForm({
             productId: variant.productId,
             variantId: s.variantId,
             orderedQuantity: quantities[s.variantId],
-            unitCost: variant.cost,
+            unitCost: variant.cost ?? typedCost(s.variantId),
             vatRate: variant.vatRate,
           };
         }),
@@ -129,6 +144,11 @@ export function ReplenishmentOrderForm({
       <p className="text-slate-500">
         Miktar, mağaza hedefinden mağazadaki, yoldaki, ana depodaki ve açık siparişteki adetler düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
       </p>
+      {suggestions.some((s) => costUnknown(s.variantId)) && (
+        <p className="text-amber-700">
+          Alış fiyatını görme yetkiniz olmadığı için birim maliyeti siz girin; sipariş bu fiyatla kaydedilir.
+        </p>
+      )}
       {suggestions.map((s) => (
         <label key={s.variantId} className="flex items-center justify-between gap-3">
           <span>
@@ -146,6 +166,18 @@ export function ReplenishmentOrderForm({
             onChange={(e) => setQuantities({ ...quantities, [s.variantId]: Math.max(0, parseInt(e.target.value) || 0) })}
             className="w-24 border border-slate-300 rounded-lg p-2 font-bold text-slate-900"
           />
+          {costUnknown(s.variantId) && (
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Birim maliyet ₺"
+              aria-label={`Birim Maliyet (₺): ${s.variantSku}`}
+              value={costs[s.variantId] ?? ''}
+              onChange={(e) => setCosts({ ...costs, [s.variantId]: e.target.value })}
+              className="w-28 border border-slate-300 rounded-lg p-2 font-bold text-slate-900"
+            />
+          )}
         </label>
       ))}
       <div className="flex justify-end pt-3 border-t border-slate-200">

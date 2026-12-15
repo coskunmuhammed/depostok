@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
@@ -69,6 +69,23 @@ const VALUATION_COLUMNS: Column<any>[] = [
   { ...amount('Tahmini Brüt Marj (%)', 'grossMarginPct') },
 ];
 
+// Without COST_VIEW the server leaves the cost fields out, so these would read 0 ₺ and a 100% margin.
+const COST_COLUMN_KEYS = ['unitCost', 'totalCostValue', 'grossMarginPct'];
+const SALE_VALUE_COLUMNS = VALUATION_COLUMNS.filter((column) => !COST_COLUMN_KEYS.includes(column.key));
+
+/** Whether the signed-in user may see purchase and cost prices; undefined until the server has answered. */
+function useCanViewCost() {
+  const [canViewCost, setCanViewCost] = useState<boolean>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((res) => res.json())
+      .then(({ user }) => setCanViewCost(user.roles.includes('ADMIN') || user.permissions.includes('COST_VIEW')))
+      .catch(() => setError('Yetkileriniz okunamadı. Sayfayı yenileyin.'));
+  }, []);
+  return { canViewCost, error };
+}
+
 const MOVEMENT_COLUMNS: Column<any>[] = [
   text('Tarih', 'date'),
   text('Hareket No', 'movementNumber'),
@@ -121,10 +138,14 @@ function RemoteReportTable({ url, ...props }: Omit<React.ComponentProps<typeof R
 
 function ValuationReport() {
   const report = useApi<any[]>('/api/v1/stock/balances');
+  const access = useCanViewCost();
   const rows = valuationRows(report.data || []);
   const totalCost = rows.reduce((sum, r) => sum + r.totalCostValue, 0);
   const totalSale = rows.reduce((sum, r) => sum + r.potentialSaleValue, 0);
   const margin = totalSale > 0 ? ((totalSale - totalCost) / totalSale) * 100 : 0;
+
+  if (access.error) return <FormError message={access.error} />;
+  if (access.canViewCost === undefined) return <div className="p-8 text-center text-xs text-slate-400">Yükleniyor...</div>;
 
   return (
     <div className="space-y-6">
@@ -133,15 +154,24 @@ function ValuationReport() {
           <div className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
             <DollarSign className="w-4 h-4" /> Stok Değerleme Özeti
           </div>
-          <div className="text-2xl font-black">{formatCurrency(totalCost)} (Maliyet)</div>
-          <div className="text-xs text-slate-300">
-            Potansiyel Perakende Satış Değeri: <strong className="text-white">{formatCurrency(totalSale)}</strong> • Tahmini Ort. Marj: <strong className="text-emerald-400">%{margin.toFixed(1)}</strong>
-          </div>
+          {access.canViewCost ? (
+            <>
+              <div className="text-2xl font-black">{formatCurrency(totalCost)} (Maliyet)</div>
+              <div className="text-xs text-slate-300">
+                Potansiyel Perakende Satış Değeri: <strong className="text-white">{formatCurrency(totalSale)}</strong> • Tahmini Ort. Marj: <strong className="text-emerald-400">%{margin.toFixed(1)}</strong>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-black">{formatCurrency(totalSale)} (Potansiyel Satış Değeri)</div>
+              <div className="text-xs text-slate-300">Alış maliyeti, stok maliyeti ve marj yalnızca &quot;Maliyet görme&quot; yetkisi olan kullanıcıya görünür.</div>
+            </>
+          )}
         </div>
       )}
       <ReportTable
         report={report}
-        columns={VALUATION_COLUMNS}
+        columns={access.canViewCost ? VALUATION_COLUMNS : SALE_VALUE_COLUMNS}
         toRows={valuationRows}
         fileName="didim-stok-degerleme-raporu"
         empty="Henüz stok yok"

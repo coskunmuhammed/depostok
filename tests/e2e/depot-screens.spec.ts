@@ -215,6 +215,64 @@ test('reports: valuation shows database stock and the CSV carries it', async ({ 
   await expect(page.getByRole('row', { name: /Manuel Artış/ }).first()).toBeVisible();
 });
 
+// Intent: a user without COST_VIEW is shown no product purchase price or variant cost price (DEPO-122).
+test('reports: a user without cost view sees no purchase or cost price on the valuation screen or in its CSV', async ({
+  browser,
+  baseURL,
+  request,
+}) => {
+  const warehouse = await makeWarehouse('MALIYET', ['C-01-01-01']);
+  const stock = await makeStock(request, 'MLY', warehouse.locations[0].id, 6);
+  const tenant = await tenantId();
+  const email = `rapor-${run.toLowerCase()}@example.com`;
+  const password = requireEnv('ADMIN_SEED_PASSWORD');
+  const role = await prisma.role.create({
+    data: {
+      tenantId: tenant,
+      name: `RAPOR-${run}`,
+      rolePermissions: {
+        create: (
+          await prisma.permission.findMany({ where: { code: { in: ['REPORT_VIEW', 'REPORT_EXPORT', 'STOCK_VIEW'] } } })
+        ).map((p) => ({ permissionId: p.id })),
+      },
+    },
+  });
+  const user = await prisma.user.create({
+    data: {
+      tenantId: tenant,
+      name: 'Ece Rapor',
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: false,
+      userRoles: { create: { roleId: role.id } },
+    },
+  });
+
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+    const page = await context.newPage();
+    await page.goto('/reports');
+    await expect(page.getByText(/yalnızca "Maliyet görme" yetkisi olan kullanıcıya görünür/)).toBeVisible();
+    await search(page, stock.variant.variantSku);
+    // 6 pieces sold at 500; the 200 they were bought at, and its 1.200 total, stay hidden.
+    const row = page.getByRole('row', { name: new RegExp(stock.variant.variantSku) });
+    await expect(row).toContainText('3.000,00');
+    await expect(row).not.toContainText('200,00');
+    await expect(page.getByRole('columnheader', { name: /Alış Maliyeti|Toplam Stok Maliyeti|Marj/ })).toHaveCount(0);
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Stok Değerleme CSV İndir' }).click();
+    const csv = fs.readFileSync(await (await download).path(), 'utf8');
+    expect(csv).toContain(`"${stock.variant.variantSku}"`);
+    expect(csv).not.toContain('Maliyet');
+    expect(csv).not.toContain('"200.00"');
+  } finally {
+    await context.close();
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
+  }
+});
+
 test('notifications: database notifications are listed and stay read', async ({ page }) => {
   const title = `Kritik stok: Keten Gömlek ${run}`;
   const notification = await prisma.notification.create({
