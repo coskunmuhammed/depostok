@@ -231,7 +231,8 @@ async function splitReturnRefund(tx: Tx, tenantId: string, sale: PricedSale, ref
       line: { paymentType: 'GIFT_CARD', amount: 0, cardCode: maskGiftCardCode(card.code), cardUsable: usable },
     });
   }
-  // A sale taken before cards were spent with it has a gift card payment and no card to put it back on.
+  // A sale taken before the sale itself charged the gift card has a gift card payment and no card spend
+  // to put it back on.
   const unrecorded = Math.round((paidBy('GIFT_CARD') + cardSpends.reduce((sum, t) => sum + Number(t.amount), 0)) * 100) / 100;
   if (unrecorded > 0) {
     parts.push({ key: 'GIFT_CARD', amount: unrecorded, line: { paymentType: 'GIFT_CARD', amount: 0, cardCode: null } });
