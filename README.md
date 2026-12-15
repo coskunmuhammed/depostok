@@ -90,9 +90,17 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 
 ## Tablolardan CSV dışa aktarma
 
-Tabloların **CSV Dışa Aktar** düğmesi, tabloda o an listelenen satırları virgülle ayrılmış UTF-8 (BOM'lu) bir dosyaya yazar. `=`, `+`, `-`, `@`, sekme ya da satır sonu ile başlayan metnin başına kesme işareti (`'`) eklenir; Excel dosyayı açınca bu metni formül olarak çalıştırmaz, kesme işareti hücrede görünür. Sayılar ve tek başına `-` olduğu gibi kalır. Tırnak işaretleri ikilenir, metin kendi hücresinde kalır.
+Tabloların **CSV Dışa Aktar** düğmesi tabloda o an listelenen satırları, **Stok Değerleme CSV İndir** ise stok değerlemesini, Türkçe ayarlı bir bilgisayardaki Excel'in çift tıklayınca sütunlara ayırdığı biçimde yazar (`src/lib/csv.ts`):
 
-**Stok Değerleme CSV İndir** ve içe aktarma şablonları da aynı kuralla yazılır (`src/lib/csv.ts`). İçe aktarma, `=`, `+`, `-` ve `@` önündeki kesme işaretini yeniden siler.
+- Hücreler noktalı virgülle (`;`) ayrılır; dosya UTF-8 (BOM'lu) olduğu için Türkçe harfler doğru görünür.
+- Ondalıklar virgülle yazılır (`499,9`), Excel bunları sayı olarak okur.
+- Sıfırla başlayan ya da 12 ve daha çok haneli rakam dizileri (barkod, telefon) `="0012345678905"` olarak yazılır. Excel bunları yazıldığı gibi metin gösterir; `8,69732E+12` yapmaz, baştaki sıfırı silmez. LibreOffice'te açarken **Formülleri değerlendir** (Evaluate formulas) işaretlenmezse bu hücreler `="…"` olarak görünür.
+- `=`, `+`, `-`, `@`, sekme ya da satır sonu ile başlayan metnin başına kesme işareti (`'`) eklenir; Excel bu metni formül olarak çalıştırmaz, kesme işareti hücrede görünür. Metnin içinde virgül, noktalı virgül ya da satır sonundan hemen sonra gelen `=`, `+`, `-` ve `@` önüne de kesme işareti konur: dosyayı başka bir ayraçla okuyan bir program metni orada bölse bile yeni hücre formül olmaz.
+- Sayılar ve tek başına `-` kesme işareti almaz. Tırnak işaretleri ikilenir, metin kendi hücresinde kalır.
+
+Ayracı virgül olan (ör. İngilizce ayarlı) bir Excel dosyayı tek sütunda açar; orada dosya **Veri** sekmesinden metin/CSV olarak alınır ve ayraç olarak `;` seçilir.
+
+İçe aktarma şablonlarının CSV'si de `;` ayraçlıdır ve aynı kaçışla yazılır, ama barkodları `="…"` ile sarmaz. Barkodların metin kalması için şablonun Excel (`.xlsx`) sürümü vardır. İçe aktarma, metnin başında `=`, `+`, `-` ve `@` önündeki kesme işaretini yeniden siler.
 
 ## Ortam değişkenleri
 
