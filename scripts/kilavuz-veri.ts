@@ -1,0 +1,210 @@
+// Kullanım kılavuzu için örnek satın alma verisi yükler: tedarikçi, sipariş, mal kabul, fatura ve iade.
+// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
+// ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Aynı kayıtlar
+// zaten varsa hiçbir şey yazmaz.
+// Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
+//   node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts
+import { PrismaClient } from '@prisma/client';
+import { prisma, runAsTenant } from '@/lib/prisma';
+import { seedPosTestData } from '@/lib/services/pos-test-seed-service';
+import { createSupplier } from '@/lib/services/supplier-service';
+import {
+  createPurchaseOrder,
+  approvePurchaseOrder,
+} from '@/lib/services/purchase-order-service';
+import { createGoodsReceipt, completeGoodsReceipt } from '@/lib/services/goods-receipt-service';
+import {
+  createInvoiceRecord,
+  matchSupplierInvoice,
+} from '@/lib/services/invoice-matching-service';
+import { createSupplierReturn } from '@/lib/services/supplier-return-service';
+
+const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
+const TEDARIKCI_ADI = 'Ege Tekstil A.Ş.';
+const DEPO_KODU_ADAYI = 'DIDIM-MERKEZ';
+const SEED_KIRACI_KODU = 'DIDIM-001';
+
+function gun(sayi: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + sayi);
+  return d;
+}
+
+// Hesabı yönetici bağlantısıyla bulur; uygulamanın kendi bağlantısı kiracı bağlamı olmadan hiçbir satırı görmez.
+async function main(): Promise<void> {
+  const yonetim = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+  try {
+    // Test verisi yazan yol üretimde ve seed kiracısı dışında çalışmamalı; uygulama da test verisini üretimde reddeder.
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Bu betik üretim ortamında çalışmaz (NODE_ENV=production).');
+    }
+    const yonetici = await yonetim.user.findFirst({ where: { email: E_POSTA } });
+    if (!yonetici) throw new Error(`${E_POSTA} hesabı bulunamadı. Önce seed çalıştırın.`);
+    const kiraci = await yonetim.tenant.findUnique({ where: { id: yonetici.tenantId } });
+    if (kiraci?.code !== SEED_KIRACI_KODU) {
+      throw new Error(`Bu betik yalnız ${SEED_KIRACI_KODU} kiracısında çalışır; ${E_POSTA} başka bir kiracıya ait.`);
+    }
+    await runAsTenant(yonetici.tenantId, () => veriYaz(yonetici.tenantId, yonetici.id));
+  } finally {
+    await yonetim.$disconnect();
+  }
+}
+
+async function veriYaz(tenantId: string, userId: string): Promise<void> {
+  const mevcut = await prisma.supplier.findFirst({ where: { tenantId, company: TEDARIKCI_ADI } });
+  if (mevcut) {
+    console.log('Örnek satın alma verisi zaten var; bir şey yazılmadı.');
+    return;
+  }
+
+  // Ürün, depo ve raf kayıtları kasa test laboratuvarının tohum verisinden gelir.
+  await seedPosTestData(tenantId);
+
+  const varyantlar = await prisma.productVariant.findMany({
+    where: { tenantId, product: { isDeleted: false } },
+    include: { product: true },
+    orderBy: { variantSku: 'asc' },
+    take: 3,
+  });
+  if (varyantlar.length < 3) throw new Error('Örnek ürün bulunamadı; ürün tohum verisi yüklenemedi.');
+
+  const depo =
+    (await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU_ADAYI } })) ??
+    (await prisma.warehouse.findFirst({ where: { tenantId } }));
+  if (!depo) throw new Error('Depo bulunamadı.');
+  const raf = await prisma.location.findFirst({ where: { tenantId, warehouseId: depo.id } });
+  if (!raf) throw new Error('Depoda raf bulunamadı.');
+
+  const tedarikci = await createSupplier({
+    tenantId,
+    userId,
+    company: TEDARIKCI_ADI,
+    contact: 'Satış Müdürü',
+    phone: '0232 000 00 00',
+    email: 'satis@ornek-tedarikci.test',
+    taxOffice: 'Kuşadası',
+    taxNo: '1234567890',
+    address: 'Örnek mahalle, İzmir',
+    iban: 'TR000000000000000000000000',
+  });
+
+  const maliyet = (v: (typeof varyantlar)[number]) =>
+    Number(v.costPrice || v.product.purchasePrice || 0) || 100;
+  const kalemler = varyantlar.map((v) => ({
+    variantId: v.id,
+    orderedQuantity: 12,
+    unitCost: Math.round(maliyet(v) * 100) / 100,
+    vatRate: 20,
+  }));
+
+  // Taslak sipariş: onay bekliyor, yalnız yönetici onaylayabilir.
+  await createPurchaseOrder(tenantId, userId, {
+    supplierId: tedarikci.id,
+    warehouseId: depo.id,
+    expectedDeliveryDate: gun(7),
+    notes: 'Yaz sezonu hazırlığı',
+    items: kalemler.map((k) => ({ ...k, orderedQuantity: 8 })),
+  });
+
+  // Onaylı sipariş: mal kabul ve fatura için hazır.
+  const siparis = await createPurchaseOrder(tenantId, userId, {
+    supplierId: tedarikci.id,
+    warehouseId: depo.id,
+    expectedDeliveryDate: gun(-2),
+    notes: 'Geçen hafta onaylanan sipariş',
+    items: kalemler,
+  });
+  await approvePurchaseOrder(tenantId, userId, siparis.id);
+
+  const siparisKalemleri = await prisma.purchaseOrderItem.findMany({
+    where: { purchaseOrderId: siparis.id },
+    orderBy: { id: 'asc' },
+  });
+
+  // Mal kabul: sipariş kalemlerinin yalnız bir kısmı teslim alınır (kısmi teslimat).
+  const kabul = await createGoodsReceipt(tenantId, userId, {
+    supplierId: tedarikci.id,
+    purchaseOrderId: siparis.id,
+    warehouseId: depo.id,
+    deliveryNoteNumber: 'IRS-2026-0412',
+    deliveryDate: gun(-1),
+    items: siparisKalemleri.map((k) => ({
+      variantId: k.variantId,
+      purchaseOrderItemId: k.id,
+      targetLocationId: raf.id,
+      deliveredQuantity: 10,
+      acceptedQuantity: 10,
+      rejectedQuantity: 0,
+      unitCostSnapshot: Number(k.unitCost),
+    })),
+  });
+  await completeGoodsReceipt(tenantId, userId, { receiptId: kabul.id });
+
+  const kabulKalemleri = await prisma.goodsReceiptItem.findMany({
+    where: { receiptId: kabul.id },
+    orderBy: { id: 'asc' },
+  });
+
+  // Fatura 1: birim fiyat siparişten yüksek; fiyat farkı çıkar ve karar bekler.
+  const farkli = await createInvoiceRecord(tenantId, userId, {
+    supplierInvoiceNumber: 'FT-2026-0412',
+    supplierId: tedarikci.id,
+    purchaseOrderId: siparis.id,
+    goodsReceiptId: kabul.id,
+    invoiceDate: gun(-1),
+    items: siparisKalemleri.map((k) => ({
+      purchaseOrderItemId: k.id,
+      goodsReceiptItemId: kabulKalemleri.find((x) => x.variantId === k.variantId)!.id,
+      variantId: k.variantId,
+      invoicedQuantity: 10,
+      unitPrice: Math.round(Number(k.unitCost) * 1.15 * 100) / 100,
+      vatRate: 20,
+    })),
+  });
+  await matchSupplierInvoice(tenantId, userId, farkli.id);
+
+  // Fatura 2: sipariş ve mal kabulle birebir uyuşur; eşleşti olarak kalır.
+  const uyumlu = await createInvoiceRecord(tenantId, userId, {
+    supplierInvoiceNumber: 'FT-2026-0398',
+    supplierId: tedarikci.id,
+    purchaseOrderId: siparis.id,
+    goodsReceiptId: kabul.id,
+    invoiceDate: gun(-3),
+    items: siparisKalemleri.map((k) => ({
+      purchaseOrderItemId: k.id,
+      goodsReceiptItemId: kabulKalemleri.find((x) => x.variantId === k.variantId)!.id,
+      variantId: k.variantId,
+      invoicedQuantity: 10,
+      unitPrice: Number(k.unitCost),
+      vatRate: 20,
+    })),
+  });
+  await matchSupplierInvoice(tenantId, userId, uyumlu.id);
+
+  // Tedarikçi iadesi: hasarlı bir kalem için taslak iade.
+  await createSupplierReturn(tenantId, userId, {
+    supplierId: tedarikci.id,
+    goodsReceiptId: kabul.id,
+    purchaseOrderId: siparis.id,
+    warehouseId: depo.id,
+    reason: 'Kutu ezik, kalemler hasarlı geldi',
+    items: [
+      {
+        variantId: kabulKalemleri[0].variantId,
+        sourceLocationId: raf.id,
+        quantity: 2,
+        unitCostSnapshot: Number(kabulKalemleri[0].unitCostSnapshot),
+        reason: 'Hasarlı',
+      },
+    ],
+  });
+
+  console.log('Örnek satın alma verisi yüklendi: 1 tedarikçi, 2 sipariş, 1 mal kabul, 2 fatura, 1 iade.');
+}
+
+main()
+  .catch((hata: unknown) => {
+    console.error(hata);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
