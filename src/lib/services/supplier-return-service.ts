@@ -4,6 +4,7 @@ import { getNextDocumentNumber } from './sequence-service';
 import { executeStockMovement } from './ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { SUPPLIER_RETURN_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 
 export interface CreateSupplierReturnItemInput {
@@ -40,6 +41,11 @@ export async function createSupplierReturn(
     if (!supplier) {
       throw new AppError('Geçersiz tedarikçi.');
     }
+    await requireTenantRows(tx, tenantId, 'goodsReceipt', input.goodsReceiptId);
+    await requireTenantRows(tx, tenantId, 'purchaseOrder', input.purchaseOrderId);
+    await requireTenantRows(tx, tenantId, 'warehouse', input.warehouseId);
+    await requireTenantRows(tx, tenantId, 'productVariant', input.items.map((i) => i.variantId));
+    await requireTenantRows(tx, tenantId, 'location', input.items.map((i) => i.sourceLocationId));
 
     // 2. Generate SRT-YYYYMMDD-000001
     const returnNumber = await getNextDocumentNumber(tx, tenantId, 'SRT');

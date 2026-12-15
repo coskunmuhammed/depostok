@@ -4,6 +4,7 @@ import { AuthContext } from '@/lib/auth-context';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
 import { GIFT_CARD_STATUS_LABELS, labelFor } from '@/lib/status-labels';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 /**
  * Generate Secure Non-Predictable Gift Card Code
@@ -42,6 +43,8 @@ export async function issueGiftCard(
     : null;
 
   return await prisma.$transaction(async (tx) => {
+    await requireTenantRows(tx, auth.tenantId, 'customer', input.customerId);
+
     const giftCard = await tx.giftCard.create({
       data: {
         tenantId: auth.tenantId,

@@ -2,6 +2,7 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { Gender, ProductStatus, BarcodeType } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface CreateProductInput {
   tenantId: string;
@@ -62,6 +63,8 @@ export async function createProduct(input: CreateProductInput) {
         throw new AppError('Geçersiz kategori veya başka tenant kategorisi bağlanamaz.');
       }
     }
+
+    await requireTenantRows(tx, input.tenantId, 'supplier', input.supplierId);
 
     // 3. Duplicate Main SKU Check
     const existing = await tx.product.findUnique({

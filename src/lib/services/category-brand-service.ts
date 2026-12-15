@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface CreateCategoryInput {
   tenantId: string;
@@ -24,6 +25,7 @@ export async function createCategory(input: CreateCategoryInput) {
     if (existing) {
       throw new AppError(`'${input.code}' kodlu kategori zaten mevcut.`);
     }
+    await requireTenantRows(tx, input.tenantId, 'category', input.parentId);
 
     const category = await tx.category.create({
       data: {

@@ -10,6 +10,7 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { SaleStatus, MovementType, RegisterSessionStatus, PaymentType } from '@prisma/client';
 import crypto from 'crypto';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
 import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
@@ -638,6 +639,14 @@ export async function holdSale(auth: AuthContext, input: HoldSaleInput) {
       where: { id: input.registerId, tenantId: auth.tenantId },
     });
     if (!reg) throw new AppError('Kasa bulunamadı.');
+    if (input.registerSessionId) {
+      const session = await tx.registerSession.findFirst({
+        where: { id: input.registerSessionId, tenantId: auth.tenantId, registerId: reg.id },
+        select: { id: true },
+      });
+      if (!session) throw new AppError('Kasa oturumu bulunamadı.', 404);
+    }
+    await requireTenantRows(tx, auth.tenantId, 'location', input.items.map((i) => i.sourceLocationId));
 
     let subtotal = 0;
     const validatedItems: any[] = [];

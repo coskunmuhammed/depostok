@@ -3,6 +3,7 @@ import { AuthContext } from '@/lib/auth-context';
 import { MovementType } from '@prisma/client';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface ReplenishmentSuggestion {
   variantId: string;
@@ -221,6 +222,9 @@ export async function createDraftTransferFromReplenishment(
   }
 
   return await prisma.$transaction(async (tx) => {
+    await requireTenantRows(tx, auth.tenantId, 'warehouse', [input.sourceWarehouseId, input.targetWarehouseId]);
+    await requireTenantRows(tx, auth.tenantId, 'productVariant', input.items.map((i) => i.variantId));
+
     const documentNo = await getNextDocumentNumber(tx, auth.tenantId, 'TRN' as any);
 
     const movement = await tx.stockMovement.create({

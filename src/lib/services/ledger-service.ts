@@ -3,6 +3,7 @@ import { createAuditLog } from '@/lib/audit';
 import { LedgerError } from '@/lib/errors/ledger-errors';
 import { MOVEMENT_LABELS } from '@/lib/movement-labels';
 import { labelFor } from '@/lib/status-labels';
+import { requireTenantRows } from '@/lib/tenant-references';
 import { MovementType, MovementStatus, StockMovement } from '@prisma/client';
 import crypto from 'crypto';
 
@@ -142,6 +143,7 @@ async function executeStockMovementInternal(
         throw new LedgerError('INVALID_TARGET_LOCATION', 'Hedef raf lokasyonu bulunamadı.');
       }
     }
+    await requireTenantRows(tx, command.tenantId, 'warehouse', [command.sourceWarehouseId, command.targetWarehouseId]);
 
     // 3. Deterministic Row Locking: Sort keys by locationId ASC, variantId ASC to prevent deadlock
     const lockKeys: Array<{ locationId: string; variantId: string }> = [];

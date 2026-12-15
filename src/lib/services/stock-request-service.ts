@@ -4,6 +4,7 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { MovementType } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
 import { STOCK_REQUEST_STATUS_LABELS, labelFor } from '@/lib/status-labels';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface CreateStockRequestInput {
   sourceBranchId: string;
@@ -24,6 +25,10 @@ export async function createStockRequest(auth: AuthContext, input: CreateStockRe
   }
 
   return await prisma.$transaction(async (tx) => {
+    await requireTenantRows(tx, auth.tenantId, 'branch', [input.sourceBranchId, input.destinationBranchId]);
+    await requireTenantRows(tx, auth.tenantId, 'warehouse', input.requestedFromWarehouseId);
+    await requireTenantRows(tx, auth.tenantId, 'productVariant', input.items.map((i) => i.variantId));
+
     const requestNumber = await getNextDocumentNumber(tx, auth.tenantId, 'TRN' as any);
 
     const stockRequest = await tx.stockRequest.create({
@@ -88,10 +93,14 @@ export async function approveStockRequest(
       throw new AppError(`Talep onaylanabilir durumda değil (${labelFor(STOCK_REQUEST_STATUS_LABELS, stockRequest.status)}).`);
     }
 
-    // Update item approved quantities
+    // StockRequestItem has no tenantId and no row level security: only this request's own items may change.
+    const ownItemIds = new Set(stockRequest.items.map((it) => it.id));
+    if (approvedItems.some((i) => !ownItemIds.has(i.itemId))) {
+      throw new AppError('Talep kalemi bulunamadı.', 404);
+    }
     for (const appItem of approvedItems) {
-      await tx.stockRequestItem.update({
-        where: { id: appItem.itemId },
+      await tx.stockRequestItem.updateMany({
+        where: { id: appItem.itemId, stockRequestId: stockRequest.id },
         data: { approvedQty: appItem.approvedQty },
       });
     }

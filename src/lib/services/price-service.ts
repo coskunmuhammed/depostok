@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { AppError } from '@/lib/errors/app-error';
+import { requireTenantRows } from '@/lib/tenant-references';
 
 export interface ResolvePriceInput {
   tenantId: string;
@@ -172,6 +173,9 @@ export async function createPriceList(auth: AuthContext, data: {
   if (data.items?.some((i) => !Number.isFinite(i.price) || i.price < 0)) {
     throw new AppError('Liste fiyatları 0 veya daha büyük olmalıdır.');
   }
+  await requireTenantRows(prisma, auth.tenantId, 'branch', data.branchId);
+  await requireTenantRows(prisma, auth.tenantId, 'customerGroup', data.customerGroupId);
+  await requireTenantRows(prisma, auth.tenantId, 'productVariant', data.items?.map((i) => i.variantId));
 
   return await prisma.priceList.create({
     data: {
