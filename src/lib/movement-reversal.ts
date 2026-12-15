@@ -14,7 +14,7 @@ export interface ReversalCandidate {
 
 /**
  * Why this movement may not be reversed, or null when it may. The stock screen's Geri Al button and the
- * reverse endpoint both follow this, so the screen never offers what the server refuses.
+ * reverse endpoint both follow this, so the screen and the server agree on which movements may be reversed.
  * Whether it was already reversed is checked apart from this, under a lock on the movement.
  */
 export function reversalRefusal(movement: ReversalCandidate): string | null {

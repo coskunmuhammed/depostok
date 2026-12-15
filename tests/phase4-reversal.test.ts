@@ -201,7 +201,7 @@ describe('Phase 4 Reversal & Immutability Integration Test Suite', () => {
       (error: LedgerError) => ({ code: error.code, status: error.statusCode, message: error.message })
     );
 
-  // Intent (DEPO-59): a stock movement a sale, return, goods receipt, supplier return or count booked is
+  // Intent: a stock movement a sale, return, goods receipt, supplier return or count booked is
   // undone on that document; the server refuses to reverse it on its own.
   it('3. Should refuse to reverse a movement of a document type and write nothing', async () => {
     const book = (type: MovementType, line: { sourceLocationId?: string; targetLocationId?: string }) =>
