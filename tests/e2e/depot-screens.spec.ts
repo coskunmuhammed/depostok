@@ -209,7 +209,7 @@ test('reports: valuation shows database stock and the CSV carries it', async ({ 
   await page.getByRole('button', { name: 'Stok Değerleme CSV İndir' }).click();
   const csv = fs.readFileSync(await (await download).path(), 'utf8');
   expect(csv).toContain(`"${stock.variant.variantSku}"`);
-  expect(csv).toContain('"1200.00"');
+  expect(csv).toContain('"1200,00"');
 
   await page.getByRole('button', { name: 'Stok Hareket Raporları' }).click();
   await expect(page.getByRole('row', { name: /Manuel Artış/ }).first()).toBeVisible();
