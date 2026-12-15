@@ -192,13 +192,13 @@ describe('Purchase and cost prices in answers', () => {
     };
 
     const without = await csv(tokens.clerk);
-    expect(without.header).toBe('"Ürün Adı","Ana SKU","Varyant SKU","Beden","Renk","Depo","Raf Kodu","Miktar","Rezerve Miktar"');
-    expect(without.row).toBe(`"Kanvas Pantolon","${sku}","${sku}-L-BEJ","L","Bej","Mağaza Deposu","M-01-01-01","4","0"`);
+    expect(without.header).toBe('"Ürün Adı";"Ana SKU";"Varyant SKU";"Beden";"Renk";"Depo";"Raf Kodu";"Miktar";"Rezerve Miktar"');
+    expect(without.row).toBe(`"Kanvas Pantolon";"${sku}";"${sku}-L-BEJ";"L";"Bej";"Mağaza Deposu";"M-01-01-01";"4";"0"`);
 
     const withCost = await csv(tokens.costClerk);
-    expect(withCost.header).toBe(`${without.header},"Birim Maliyet (TL)","Toplam Stok Maliyeti (TL)"`);
+    expect(withCost.header).toBe(`${without.header};"Birim Maliyet (TL)";"Toplam Stok Maliyeti (TL)"`);
     // The variant has no cost of its own, so 4 pieces at the product's purchase price of 200.
-    expect(withCost.row).toBe(`${without.row},"200.00","800.00"`);
+    expect(withCost.row).toBe(`${without.row};"200,00";"800,00"`);
   });
 
   it('names the stored purchase price in the import preview only to COST_VIEW', async () => {

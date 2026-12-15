@@ -266,7 +266,8 @@ test('reports: a user without cost view sees no purchase or cost price on the va
     const csv = fs.readFileSync(await (await download).path(), 'utf8');
     expect(csv).toContain(`"${stock.variant.variantSku}"`);
     expect(csv).not.toContain('Maliyet');
-    expect(csv).not.toContain('"200.00"');
+    expect(csv).not.toContain('"200,00"');
+    expect(csv).not.toContain('"1200,00"');
   } finally {
     await context.close();
     await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
