@@ -9,6 +9,7 @@ import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 const BUTTON = 'px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50';
 const INPUT = 'bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100';
 const PANEL = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3';
+const Z_NO_HINT = 'Z numarasını yalnız rakamla yazın (ör. 1000); nokta ya da virgül kullanmayın.';
 
 export default function FiscalPage() {
   const [registers, setRegisters] = useState<any[]>([]);
@@ -54,6 +55,13 @@ export default function FiscalPage() {
 
   const saveManualZ = (deviceId: string) => {
     const typed = manual[deviceId] ?? {};
+    // A Z number is typed as digits. Read as a number, "1.000" or "1,000" is 1 and would be saved as another
+    // day's Z report, so anything but digits is refused.
+    const zNo = (typed.zNo ?? '').trim();
+    if (!/^\d+$/.test(zNo)) {
+      setMessage({ text: `Z no anlaşılmadı. ${Z_NO_HINT}`, ok: false });
+      return;
+    }
     const total = parseMoneyInput(typed.total ?? '');
     const cash = parseMoneyInput(typed.cash ?? '');
     const card = parseMoneyInput(typed.card ?? '');
@@ -62,8 +70,7 @@ export default function FiscalPage() {
       setMessage({ text: `${unreadable} anlaşılmadı. ${MONEY_INPUT_HINT}`, ok: false });
       return;
     }
-    const zNo = Number((typed.zNo ?? '').replace(',', '.') || NaN);
-    send('POST', '/api/v1/fiscal/z-report', { deviceId, manual: { zNo, total, cash, card } }, 'Z raporu kaydedildi ve karşılaştırıldı.');
+    send('POST', '/api/v1/fiscal/z-report', { deviceId, manual: { zNo: Number(zNo), total, cash, card } }, 'Z raporu kaydedildi ve karşılaştırıldı.');
   };
 
   return (
