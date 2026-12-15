@@ -242,8 +242,8 @@ async function splitReturnRefund(tx: Tx, tenantId: string, sale: PricedSale, ref
     parts.push({ key: 'LOYALTY_POINTS', amount: paidInPoints, line: { paymentType: 'LOYALTY_POINTS', amount: 0 } });
   }
 
-  // A refund larger than what the sale was paid (a sale's payments may fall a kuruş short of its total) goes
-  // back as money, never onto a gift card or points.
+  // A refund larger than what the sale was paid (a sale's payments may fall a kuruş short of its total) goes to
+  // the largest money part, so a gift card or points get more than they paid only when the sale took no money.
   const money = parts.filter((p) => !STORED_VALUE.includes(p.line.paymentType));
   const overflow = [...(money.length ? money : parts)].sort((a, b) => b.amount - a.amount)[0]?.key ?? '';
   const earlier = [...sale.returns]
