@@ -16,6 +16,10 @@ import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusiness
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
 
+// The sales list and the completed sale are read by everyone who may view or ring up sales, cashiers included.
+// A user's e-mail is also their sign-in name, so the cashier goes out by id and name only.
+const SALE_CASHIER = { select: { id: true, name: true } } as const;
+
 export interface PosItemInput {
   variantId: string;
   quantity: number;
@@ -214,7 +218,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         items: true,
         payments: true,
         register: true,
-        user: { select: { id: true, name: true, email: true } },
+        user: SALE_CASHIER,
         customer: { select: { firstName: true, lastName: true } },
       },
     });
@@ -619,7 +623,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         items: true,
         payments: true,
         register: true,
-        user: { select: { id: true, name: true, email: true } },
+        user: SALE_CASHIER,
         customer: { select: { firstName: true, lastName: true } },
       },
     });
@@ -819,7 +823,7 @@ export async function getSalesHistory(
         where,
         include: {
           register: { select: { id: true, code: true, name: true } },
-          user: { select: { id: true, name: true, email: true } },
+          user: SALE_CASHIER,
           items: true,
           payments: true,
           returns: { include: { items: true } },
