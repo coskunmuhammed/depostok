@@ -10,7 +10,7 @@ const parts = [
 
 describe('splitting a refund over the ways a sale was paid', () => {
   it('gives a refund beyond what the sale was paid to the money, never to the gift card', () => {
-    // A 500,00 sale whose return was priced at 600,00 (a cart discount the return price did not carry).
+    // A return priced above what the sale was paid: 600,00 for a 500,00 sale.
     expect(splitLastRefund(parts, [600], 'CASH')).toEqual([
       { key: 'CASH', amount: 300, before: 0 },
       { key: 'GIFT_CARD:kart', amount: 300, before: 0 },
