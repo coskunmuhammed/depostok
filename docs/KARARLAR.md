@@ -95,6 +95,18 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 15 Aralık 2026 | Gün sonu kapanışındaki **Sayın Kasa Nakit Tutarı** kutusu da tutarı yazıldığı gibi okur; binlik ayırıcılı sayım (`1.000`, `1,000`) örnekli uyarıyla reddedilir ve kasa kapanmaz. | Kutu `1.000` sayımını 1 ₺ okuyordu; fark yönetici onayıyla kapanınca kasa 999 ₺ eksik kaydediliyordu. Aynı dosyada, aynı okuyucuyla küçük bir iş; bedeli, değişikliğin ilk istekte sayılmayan bir kutuya da dokunması. | Uygulandı |
 
+## Dokümantasyon
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 15 Aralık 2026 | README'deki «development'ta henüz olmayanlar» listesi düzeltildi: kasada nakit giriş-çıkışı, gün sonu raporu, müşteri, fiyat listesi, hediye kartı ve sadakat ekranları artık `development` dalında; liste yalnız canlı ortam kurulumu, gerçek donanım ve hesap denemesi ile kılavuzu gösterir. | Eski liste bu ekranların eksik olduğunu söylüyordu; ekranlar 14 Aralık'ta eklenmişti. | Uygulandı |
+| 15 Aralık 2026 | README kısa bir giriş olur: ne olduğu, durum, gerçekten eksik olanlar, hızlı kurulum ve belgelere bağlantılar. Kurulum ve işletim ayrıntısı `docs/isletim.md`, geliştirici ayrıntısı `docs/gelistirici.md`, roller `docs/roller.md` dosyasındadır. | README üç okuyucuyu (mağaza çalışanı, kurulumu yapan, geliştirici) karıştırıyordu ve 299 satıra çıkmıştı. Hiçbir doğru bilgi silinmedi, yalnız taşındı. | Uygulandı |
+| 15 Aralık 2026 | Rol tablosu (`docs/roller.md`) `src/lib/permissions.ts` ve `src/lib/permission-labels.ts` dosyalarından bir betikle üretilir; tablo koddan saparsa bir Vitest testi kırılır. | Elle tutulan tablo kodla ayrışır; yetki eklenince belge unutulmasın diye. | Uygulandı |
+| 15 Aralık 2026 | Kullanım kılavuzu `docs/kilavuz/` dizininde Markdown olarak yazılır ve bir içindekiler sayfası vardır. Ayrıca basılabilir bir PDF el kitabı üretilir; PDF, kılavuz sayfaları yazıldıktan sonra eklenir. | Kılavuz kasanın yanında basılı durabilsin; her değişiklikte PDF üretim betiğiyle yeniden basılabilsin. Bedeli: her kılavuz değişikliğinde PDF'nin yeniden üretilmesi. | Henüz yok |
+| 15 Aralık 2026 | Ekran görüntüleri seed verisiyle, bir Playwright betiğiyle (`scripts/kilavuz-ekran.ts`) çekilir; gerçek mağaza verisi kullanılmaz. | Depo herkese açık; gerçek mağaza verisi depoya girmemeli. | Uygulandı |
+| 15 Aralık 2026 | Bundan sonraki kart kararları `docs/KARARLAR.md` ve ilgili kılavuz sayfasına yazılır; README yalnız bu belgeye bağlantı verir. | Kayıtlı talimat her kararı README'ye de yazdırıyordu; README 299 satıra çıkmıştı. Bedeli: kararı README'de aramak için bağlantının izlenmesi. | Uygulandı |
+| 15 Aralık 2026 | Ekran kuralları (kasa, fatura, stok, yazar kasa, e-Arşiv davranışları) kılavuz sayfaları yazılana kadar `docs/kurallar.md` dosyasında durur. | README'deki bu bölümler silinmeden taşınacaktı; kılavuz sayfaları henüz yok. Sayfalar yazıldıkça bu bölümler ilgili sayfalara bölünür. | Uygulandı |
+
 ## Bekleyen kararlar
 
 Bunlar henüz karara bağlanmadı:
