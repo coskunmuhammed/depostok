@@ -65,6 +65,9 @@ test('a sale saved without the device completes at once, takes the stock out and
   await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, () => scanBox.press('Enter'));
   await expect(page.getByText(`Barkod: ${barcode.code}`)).toBeVisible();
 
+  // The server reached the stand-in: a register it cannot reach would hide that the device was skipped.
+  await expect(page.getByText('Yazar kasa bağlı değil')).toHaveCount(0);
+  expect(device.calls.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'SATIŞI TAMAMLA' }).click();
   const skipBox = page.getByLabel('Yazar kasaya göndermeden kaydet');
   await expect(skipBox).toBeVisible();

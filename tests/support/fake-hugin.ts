@@ -3,6 +3,9 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+/** The only TSM token the stand-in accepts; a server configured with another never reaches it. */
+export const STAND_IN_TSM_TOKEN = 'test-tsm-token';
+
 export type Fault =
   | 'decline' // the register refuses the payment, the document stays open
   | 'print-then-drop' // the receipt comes out and the answer is lost
@@ -85,7 +88,7 @@ export class FakeHugin {
       if (!req.headers[header]) return fail(400, 'MISSING_HEADERS');
     }
     if (req.url === '/v1/tsm/token') {
-      if (body.tsmToken !== 'test-tsm-token') return fail(401, 'INVALID_TSM_TOKEN');
+      if (body.tsmToken !== STAND_IN_TSM_TOKEN) return fail(401, 'INVALID_TSM_TOKEN');
       return send(200, { data: { accessToken: 'access', expiresIn: 3600 } });
     }
     if (req.headers.authorization !== 'Bearer access') return fail(401, 'INVALID_ACCESS_TOKEN');

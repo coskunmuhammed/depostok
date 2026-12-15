@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { STORAGE_STATE } from './tests/e2e/global-setup';
+import { STAND_IN_TSM_TOKEN } from './tests/support/fake-hugin';
 
 const PORT = Number(process.env.E2E_PORT ?? 3000);
 const baseURL = `http://localhost:${PORT}`;
@@ -31,7 +32,7 @@ export default defineConfig({
       HUGIN_GATEWAY_URL: `http://127.0.0.1:${HUGIN_STAND_IN_PORT}`,
       HUGIN_SOFTWARE_ID: '1234567890',
       HUGIN_HARDWARE_ID: 'e2e-server',
-      HUGIN_TSM_TOKEN: 'e2e-tsm-token',
+      HUGIN_TSM_TOKEN: STAND_IN_TSM_TOKEN,
       HUGIN_TIMEOUT_MS: '5000',
     },
     timeout: 180_000,
