@@ -1,5 +1,5 @@
 // Intent: when a transfer or count draft is finalized, every row of a product scanned on more than one shelf
-// reaches the stock movement with its quantity added up; before this, only the product's last row was booked.
+// reaches the stock movement with its quantity added up.
 import './support/owner-connection';
 import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
