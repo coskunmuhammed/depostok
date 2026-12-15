@@ -28,6 +28,7 @@ import * as saleCancel from '@/app/api/v1/sales/[id]/cancel/route';
 import * as saleReturn from '@/app/api/v1/sales/[id]/return/route';
 import * as saleReceipt from '@/app/api/v1/sales/[id]/receipt/route';
 import * as stockMovements from '@/app/api/v1/stock/movements/route';
+import * as notificationRead from '@/app/api/v1/notifications/[id]/read/route';
 import * as testLabSeed from '@/app/api/v1/pos-test-lab/seed/route';
 
 // Fixtures and checks go through the table owner; the application code under test never does.
@@ -307,6 +308,58 @@ describe('the application sees one tenant at a time', () => {
     expect(await quantity(own)).toBe(28);
     expect((await receive(other)).status).toBe(400);
     expect(await quantity(other)).toBe(25);
+  });
+});
+
+// Defect fixed here: the read endpoint must change only a notification the caller's own list shows, theirs or everyone's.
+describe('a notification is marked read only by someone it was sent to', () => {
+  const cashDifference = (store: Store, userId: string) =>
+    owner.notification.create({
+      data: {
+        tenantId: store.tenantId,
+        userId,
+        type: 'CASH_DIFFERENCE',
+        severity: 'INFO',
+        title: `Kasa Farkı Uyarısı (${store.register.name})`,
+        message: `${store.register.name} kasa kapanışında -10.00 ₺ kasa farkı tespit edildi (Beklenen: 500.00 ₺, Sayılan: 490.00 ₺).`,
+        entityType: 'RegisterSession',
+      },
+    });
+  const lowStock = (store: Store) =>
+    owner.notification.create({
+      data: {
+        tenantId: store.tenantId,
+        type: 'CRITICAL_STOCK',
+        severity: 'WARNING',
+        title: 'DÜŞÜK STOK UYARISI',
+        message: `Keten Gömlek (${store.variant.variantSku}): satılabilir stok 3 adede düştü.`,
+        entityType: 'ProductVariant',
+        entityId: store.variant.id,
+      },
+    });
+  const markRead = (id: string) => call(notificationRead.POST, { cookie: manager.cookie, method: 'POST', id });
+  const saved = (id: string) => owner.notification.findUniqueOrThrow({ where: { id } });
+
+  it.each([
+    ["another user's personal notification", () => cashDifference(own, cashier.id)],
+    ["another tenant's notification", () => lowStock(other)],
+  ])('leaves %s unread and answers that it was not found', async (_name, make) => {
+    const notification = await make();
+    const res = await markRead(notification.id);
+    expect([res.status, res.body.error]).toEqual([404, 'Bildirim bulunamadı.']);
+    const after = await saved(notification.id);
+    expect([after.isRead, after.readAt]).toEqual([false, null]);
+  });
+
+  it.each([
+    ['its own personal notification', () => cashDifference(own, manager.id)],
+    ['a notification sent to everyone', () => lowStock(own)],
+  ])('marks %s read', async (_name, make) => {
+    const notification = await make();
+    expect((await markRead(notification.id)).status).toBe(200);
+    const after = await saved(notification.id);
+    expect(after.isRead).toBe(true);
+    expect(after.readAt).toBeInstanceOf(Date);
   });
 });
 

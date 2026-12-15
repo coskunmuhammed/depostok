@@ -73,9 +73,10 @@ export async function getNotifications(tenantId: string, userId?: string, isRead
   });
 }
 
-export async function markNotificationAsRead(tenantId: string, notificationId: string) {
+/** Only a notification the user can see: one sent to them, or one sent to everyone (no userId). */
+export async function markNotificationAsRead(tenantId: string, userId: string, notificationId: string) {
   return prisma.notification.updateMany({
-    where: { id: notificationId, tenantId },
+    where: { id: notificationId, tenantId, OR: [{ userId }, { userId: null }] },
     data: { isRead: true, readAt: new Date() },
   });
 }
