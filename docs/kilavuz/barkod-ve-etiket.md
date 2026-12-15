@@ -12,9 +12,9 @@ Menü: **Barkod ve Etiket** · Adres: `/labels` · Ekranı açan yetki: `LABEL_P
 
 | İşlem | Yetki |
 | --- | --- |
-| Ekranı açmak ve etiket basmak | `LABEL_PRINT` (kenar çubuğu bağlantısı bu yetkiye bağlıdır) |
+| Ekranı açmak ve etiket basmak | `LABEL_PRINT` (yalnız ana sayfanın menüsü bu yetkiye göre gizlenir) |
 
-`LABEL_PRINT` sunucuda ayrıca denetlenmez; ekranı yalnızca kenar çubuğu gizler. Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** bu yetkiye sahiptir; **Sayım personeli** sahip değildir.
+`LABEL_PRINT` sunucuda denetlenmez, ekran da rolü denetlemez; bu yüzden bu yetkiyi kaldırmak ekrandan kimseyi alıkoymaz. Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** bu yetkiye sahiptir; **Sayım personeli** sahip değildir. Bu yetkiye sahip olmayan biri de ekranı açıp basabilir; bkz. [Bilinen sorunlar](#bilinen-sorunlar).
 
 ## Adım adım kullanım
 
@@ -43,6 +43,7 @@ Menü: **Barkod ve Etiket** · Adres: `/labels` · Ekranı açan yetki: `LABEL_P
 - **Stok ekranındaki «Etiket Bas» düğmesi seçili varyantı açmaz.** Düğme bu ekrana varyant kimliğini taşır, ama sayfa bu kimliği okumaz; her zaman ilk varyant seçilir. Etiketi istediğiniz varyantı seçerek basın.
 - **Barkodu olmayan varyant için yedek barkod basılır.** Sayfa barkodu yoksa sabit bir barkod yazar ve uyarı vermez. Her varyantın barkodu olduğundan emin olun.
 - **ZPL çıktısı yazıcıya gönderilmez.** Kod yalnızca ekranda gösterilir.
+- **Etiket ekranı yetki denetimi yapmaz.** Ekran rolü kendi denetlemez, sunucu `LABEL_PRINT` yetkisini kontrol etmez ve kenar çubuğu bağlantısı ana sayfa dışındaki ekranlarda gizlenmez. Bu yüzden her oturum açmış kullanıcı etiket basabilir. Bu sorun ayrı bir iş olarak takip edilir.
 
 ## İlgili kararlar
 
