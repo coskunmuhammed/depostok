@@ -58,13 +58,14 @@ export interface HoldSaleInput {
 }
 
 /**
- * The price lists of the customer's group, by variant: the till charges these instead of the variant's own
- * price. Empty without a customer or when the customer is in no group.
+ * The price lists of the customer's group, by variant: the till of `branchId` charges these instead of the
+ * variant's own price. Empty without a customer or when the customer is in no group.
  */
 async function customerListPrices(
   tx: Prisma.TransactionClient,
   tenantId: string,
   customerId: string | undefined,
+  branchId: string | null,
   variantIds: string[]
 ): Promise<Map<string, GroupListPrice>> {
   if (!customerId) return new Map();
@@ -76,7 +77,13 @@ async function customerListPrices(
   if (!customer) throw new AppError('Müşteri bulunamadı.', 404);
   if (!customer.customerGroupId) return new Map();
   // Sales are in lira: a list kept in another currency prices nothing at the till.
-  return customerGroupPrices(tx, { tenantId, customerGroupId: customer.customerGroupId, variantIds, currency: 'TRY' });
+  return customerGroupPrices(tx, {
+    tenantId,
+    customerGroupId: customer.customerGroupId,
+    branchId,
+    variantIds,
+    currency: 'TRY',
+  });
 }
 
 function tillPrice(
@@ -101,6 +108,7 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
     if (!cleanQuery) return [];
 
     let targetLocationId: string | undefined;
+    let branchId: string | null = null;
 
     if (registerId) {
       const reg = await tx.cashRegister.findFirst({
@@ -108,6 +116,7 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
       });
       if (reg) {
         targetLocationId = reg.defaultLocationId;
+        branchId = reg.branchId;
       }
     }
 
@@ -168,6 +177,7 @@ export async function lookupPosProduct(auth: AuthContext, query: string, registe
       tx,
       auth.tenantId,
       customerId,
+      branchId,
       variantsToProcess.map(({ variant }) => variant.id)
     );
 
@@ -310,6 +320,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       tx,
       auth.tenantId,
       input.customerId,
+      register.branchId,
       input.items.map((i) => i.variantId)
     );
 
@@ -670,16 +681,27 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
 }
 
 /**
- * What the till charges for each variant for this customer, or for no customer: the till reprices its cart
- * with these when the customer changes.
+ * What the register charges for each variant for this customer, or for no customer: the till reprices its cart
+ * with these when the customer or the register changes.
  */
-export async function getTillPrices(auth: AuthContext, customerId: string | undefined, variantIds: string[]) {
+export async function getTillPrices(
+  auth: AuthContext,
+  registerId: string | undefined,
+  customerId: string | undefined,
+  variantIds: string[]
+) {
   return withTenantTransaction(auth.tenantId, async (tx) => {
+    let branchId: string | null = null;
+    if (registerId) {
+      const reg = await tx.cashRegister.findFirst({ where: { id: registerId, tenantId: auth.tenantId } });
+      if (!reg) throw new AppError('Kasa bulunamadı.', 404);
+      branchId = reg.branchId;
+    }
     const variants = await tx.productVariant.findMany({
       where: { tenantId: auth.tenantId, id: { in: variantIds } },
       include: { product: true },
     });
-    const listPrices = await customerListPrices(tx, auth.tenantId, customerId, variants.map((v) => v.id));
+    const listPrices = await customerListPrices(tx, auth.tenantId, customerId, branchId, variants.map((v) => v.id));
     return variants.map((variant) => ({ variantId: variant.id, ...tillPrice(variant, listPrices) }));
   });
 }

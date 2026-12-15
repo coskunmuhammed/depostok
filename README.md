@@ -175,7 +175,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 - Gün sonu raporu (`/pos/z-report`) oturum özetidir ve yazdırılabilir; mali Z raporu değildir.
 - Kasada müşteri seçilince, müşterinin grubuna bağlı etkin fiyat listesindeki fiyat satışa uygulanır; sepet satırında listenin adı görünür. Müşteri kaldırılınca ya da değişince sepet yeniden fiyatlanır; bekletilen satış müşteriyi saklamaz, geri yüklenince o an seçili müşteriye göre fiyatlanır.
   - Liste fiyatı o müşterinin standart fiyatıdır: indirim sayılmaz, fiyat değiştirme yetkisi ya da yönetici onayı istemez. Satış satırında ürünün kendi fiyatı da saklanır ve fiş önizlemesinde normal fiyat olarak görünür.
-  - Pasif, tarihi dışında ya da TL dışında tutulan liste ve tarihi dışındaki liste kalemi uygulanmaz. Bir ürünü grubun birden çok listesi fiyatlıyorsa önceliği yüksek olan, öncelik eşitse en yeni liste geçerlidir.
+  - Pasif, tarihi dışında ya da TL dışında tutulan liste ve tarihi dışındaki liste kalemi uygulanmaz. Bir şubeye bağlı grup listesi yalnızca o şubenin kasalarında uygulanır; kasa değişince sepet yeniden fiyatlanır. Bir ürünü grubun birden çok listesi fiyatlıyorsa önceliği yüksek olan, öncelik eşitse en yeni liste geçerlidir.
   - «Tüm müşteriler» (gruba bağlı olmayan) listeler kasada henüz uygulanmaz. Toplu fiyat güncelleme ürünlerin kendi satış fiyatını değiştirir.
 - Stok hareketi geri alma, stok ekranındaki hareket geçmişindedir. Satış, iade ve mal kabul hareketleri buradan geri alınmaz.
 

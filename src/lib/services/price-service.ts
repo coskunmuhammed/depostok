@@ -92,6 +92,7 @@ export async function resolveRetailPrice(input: ResolvePriceInput): Promise<Reso
       await customerGroupPrices(prisma, {
         tenantId: input.tenantId,
         customerGroupId: resolvedGroupId,
+        branchId: input.branchId ?? null,
         variantIds: [input.variantId],
         date: targetDate,
       })
@@ -165,12 +166,20 @@ export interface GroupListPrice {
 
 /**
  * The price each variant takes from a customer group's price lists: an ACTIVE list of the group whose dates
- * cover `date`, holding an item whose own dates cover it. Where several lists price a variant, the highest
+ * cover `date`, holding an item whose own dates cover it. A list bound to a branch prices only at `branchId`;
+ * with `branchId` null, no branch-bound list prices. Where several lists price a variant, the highest
  * priority wins, then the newest list. A variant no list prices is left out of the map.
  */
 export async function customerGroupPrices(
   db: Prisma.TransactionClient,
-  input: { tenantId: string; customerGroupId: string; variantIds: string[]; date?: Date; currency?: string }
+  input: {
+    tenantId: string;
+    customerGroupId: string;
+    branchId: string | null;
+    variantIds: string[];
+    date?: Date;
+    currency?: string;
+  }
 ): Promise<Map<string, GroupListPrice>> {
   const date = input.date ?? new Date();
   const items = await db.priceListItem.findMany({
@@ -186,6 +195,8 @@ export async function customerGroupPrices(
         customerGroupId: input.customerGroupId,
         status: 'ACTIVE',
         currency: input.currency,
+        // The branch goes in only when known: Prisma reads `branchId: undefined` as no condition, every branch.
+        OR: [{ branchId: null }, ...(input.branchId ? [{ branchId: input.branchId }] : [])],
         AND: [
           { OR: [{ startAt: null }, { startAt: { lte: date } }] },
           { OR: [{ endAt: null }, { endAt: { gte: date } }] },

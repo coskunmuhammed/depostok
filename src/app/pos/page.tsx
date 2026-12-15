@@ -59,8 +59,8 @@ interface CartItem {
   originalUnitPrice: number;
   /** The customer group's price list the unit price comes from, if any. */
   priceListName?: string | null;
-  /** The customer the line was priced for, null for no customer; unset on a line the till has not priced. */
-  pricedFor?: string | null;
+  /** The register and customer the line was priced for (a `priceKey`); unset on a line the till has not priced. */
+  pricedFor?: string;
   quantity: number;
   discountAmount: number;
   vatRate: number;
@@ -127,8 +127,10 @@ export default function PosTerminalPage() {
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
   const customerKey = selectedCustomer?.id ?? null;
-  const customerKeyRef = useRef(customerKey);
-  customerKeyRef.current = customerKey;
+  // A price depends on the customer's group and on the register's branch, since a list may be bound to one.
+  const priceKey = `${selectedRegisterId}|${customerKey ?? ''}`;
+  const priceKeyRef = useRef(priceKey);
+  priceKeyRef.current = priceKey;
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
 
   const [showCashMovementModal, setShowCashMovementModal] = useState(false);
@@ -355,7 +357,7 @@ export default function PosTerminalPage() {
                   unitPrice: itemData.unitPrice,
                   originalUnitPrice: itemData.regularPrice,
                   priceListName: itemData.priceListName,
-                  pricedFor: customerKey,
+                  pricedFor: priceKey,
                   quantity: 1,
                   discountAmount: 0,
                   vatRate: itemData.vatRate,
@@ -374,7 +376,7 @@ export default function PosTerminalPage() {
         showToast('Ürün sorgulama hatası', 'error');
       }
     },
-    [selectedRegisterId, customerKey]
+    [selectedRegisterId, customerKey, priceKey]
   );
 
   // Search Products for Search Modal
@@ -391,7 +393,7 @@ export default function PosTerminalPage() {
       );
       const data = await res.json();
       if (data.success) {
-        setSearchResults(data.data.map((item: any) => ({ ...item, pricedFor: customerKey })));
+        setSearchResults(data.data.map((item: any) => ({ ...item, pricedFor: priceKey })));
       }
     } catch (err) {
       console.error(err);
@@ -436,13 +438,14 @@ export default function PosTerminalPage() {
     showToast(`${itemData.productName} sepete eklendi`, 'success');
   };
 
-  // A line keeps the price of the customer selected when it was added. Once another customer, or none, is
-  // selected, or a held sale comes back unpriced, the server prices it again; the sale waits for that.
+  // A line keeps the price of the register and customer selected when it was added. Once another register or
+  // customer, or no customer, is selected, or a held sale comes back unpriced, the server prices it again; the
+  // sale waits for that.
   const [priceRetry, setPriceRetry] = useState(0);
   const [failedPriceRequest, setFailedPriceRequest] = useState<string | null>(null);
-  const unpricedVariantIds = [...new Set(cart.filter((i) => i.pricedFor !== customerKey).map((i) => i.variantId))].sort();
+  const unpricedVariantIds = [...new Set(cart.filter((i) => i.pricedFor !== priceKey).map((i) => i.variantId))].sort();
   const unpricedKey = unpricedVariantIds.join(',');
-  const priceRequest = unpricedKey ? `${customerKey}|${unpricedKey}|${priceRetry}` : '';
+  const priceRequest = unpricedKey ? `${priceKey}|${unpricedKey}|${priceRetry}` : '';
   // A failed request leaves the sale button pressable, so that pressing it asks for the prices again.
   const awaitingPrices = !!priceRequest && failedPriceRequest !== priceRequest;
   useEffect(() => {
@@ -450,23 +453,27 @@ export default function PosTerminalPage() {
     const variantIds = unpricedKey.split(',');
     api<TillPrice[]>('/api/v1/pos/prices', {
       method: 'POST',
-      body: JSON.stringify({ customerId: customerKey ?? undefined, variantIds }),
+      body: JSON.stringify({
+        registerId: selectedRegisterId || undefined,
+        customerId: customerKey ?? undefined,
+        variantIds,
+      }),
     })
       .then((prices) => {
-        if (customerKeyRef.current !== customerKey) return;
+        if (priceKeyRef.current !== priceKey) return;
         const byVariant = new Map(prices.map((p) => [p.variantId, p]));
         setCart((prev) =>
           prev.map((line) => {
-            if (line.pricedFor === customerKey || !variantIds.includes(line.variantId)) return line;
+            if (line.pricedFor === priceKey || !variantIds.includes(line.variantId)) return line;
             const price = byVariant.get(line.variantId);
             // A variant the server no longer prices keeps its price; completing the sale reports it.
-            if (!price) return { ...line, pricedFor: customerKey };
+            if (!price) return { ...line, pricedFor: priceKey };
             return {
               ...line,
               unitPrice: price.unitPrice,
               originalUnitPrice: price.regularPrice,
               priceListName: price.priceListName,
-              pricedFor: customerKey,
+              pricedFor: priceKey,
             };
           })
         );
@@ -475,7 +482,7 @@ export default function PosTerminalPage() {
         setFailedPriceRequest(priceRequest);
         showToast(err.message || 'Fiyatlar alınamadı', 'error');
       });
-  }, [priceRequest, unpricedKey, customerKey]);
+  }, [priceRequest, unpricedKey, priceKey, selectedRegisterId, customerKey]);
 
   // Cart Calculations
   const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
@@ -772,7 +779,7 @@ export default function PosTerminalPage() {
     if (cart.length === 0 || !activeSession) return;
     if (unpricedKey) {
       setPriceRetry((n) => n + 1);
-      showToast('Fiyatlar seçili müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
+      showToast('Fiyatlar seçili kasa ve müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
       return;
     }
 
