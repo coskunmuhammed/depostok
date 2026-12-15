@@ -57,10 +57,21 @@ interface CartItem {
   barcode: string;
   unitPrice: number;
   originalUnitPrice: number;
+  /** The customer group's price list the unit price comes from, if any. */
+  priceListName?: string | null;
+  /** The register and customer the line was priced for (a `priceKey`); unset on a line the till has not priced. */
+  pricedFor?: string;
   quantity: number;
   discountAmount: number;
   vatRate: number;
   activeLocationStock: number;
+}
+
+interface TillPrice {
+  variantId: string;
+  unitPrice: number;
+  regularPrice: number;
+  priceListName: string | null;
 }
 
 interface Register {
@@ -71,6 +82,8 @@ interface Register {
   defaultLocationId: string;
   sessions: any[];
 }
+
+const customerQuery = (customerId: string | null) => (customerId ? `&customerId=${encodeURIComponent(customerId)}` : '');
 
 const NO_BUYER = { taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' };
 
@@ -113,6 +126,11 @@ export default function PosTerminalPage() {
 
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<PosCustomer | null>(null);
+  const customerKey = selectedCustomer?.id ?? null;
+  // A price depends on the customer's group and on the register's branch, since a list may be bound to one.
+  const priceKey = `${selectedRegisterId}|${customerKey ?? ''}`;
+  const priceKeyRef = useRef(priceKey);
+  priceKeyRef.current = priceKey;
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
 
   const [showCashMovementModal, setShowCashMovementModal] = useState(false);
@@ -309,7 +327,7 @@ export default function PosTerminalPage() {
 
       try {
         const res = await fetch(
-          `/api/v1/pos/products/lookup?q=${encodeURIComponent(code.trim())}&registerId=${selectedRegisterId}`
+          `/api/v1/pos/products/lookup?q=${encodeURIComponent(code.trim())}&registerId=${selectedRegisterId}${customerQuery(customerKey)}`
         );
         const data = await res.json();
 
@@ -337,7 +355,9 @@ export default function PosTerminalPage() {
                   color: itemData.color,
                   barcode: itemData.barcode,
                   unitPrice: itemData.unitPrice,
-                  originalUnitPrice: itemData.unitPrice,
+                  originalUnitPrice: itemData.regularPrice,
+                  priceListName: itemData.priceListName,
+                  pricedFor: priceKey,
                   quantity: 1,
                   discountAmount: 0,
                   vatRate: itemData.vatRate,
@@ -356,7 +376,7 @@ export default function PosTerminalPage() {
         showToast('Ürün sorgulama hatası', 'error');
       }
     },
-    [selectedRegisterId]
+    [selectedRegisterId, customerKey, priceKey]
   );
 
   // Search Products for Search Modal
@@ -369,11 +389,11 @@ export default function PosTerminalPage() {
     setIsSearching(true);
     try {
       const res = await fetch(
-        `/api/v1/pos/products/lookup?q=${encodeURIComponent(query.trim())}&registerId=${selectedRegisterId}`
+        `/api/v1/pos/products/lookup?q=${encodeURIComponent(query.trim())}&registerId=${selectedRegisterId}${customerQuery(customerKey)}`
       );
       const data = await res.json();
       if (data.success) {
-        setSearchResults(data.data);
+        setSearchResults(data.data.map((item: any) => ({ ...item, pricedFor: priceKey })));
       }
     } catch (err) {
       console.error(err);
@@ -403,7 +423,9 @@ export default function PosTerminalPage() {
             color: itemData.color,
             barcode: itemData.barcode,
             unitPrice: itemData.unitPrice,
-            originalUnitPrice: itemData.unitPrice,
+            originalUnitPrice: itemData.regularPrice,
+            priceListName: itemData.priceListName,
+            pricedFor: itemData.pricedFor,
             quantity: 1,
             discountAmount: 0,
             vatRate: itemData.vatRate,
@@ -415,6 +437,52 @@ export default function PosTerminalPage() {
     setShowSearchModal(false);
     showToast(`${itemData.productName} sepete eklendi`, 'success');
   };
+
+  // A line keeps the price of the register and customer selected when it was added. Once another register or
+  // customer, or no customer, is selected, or a held sale comes back unpriced, the server prices it again; the
+  // sale waits for that.
+  const [priceRetry, setPriceRetry] = useState(0);
+  const [failedPriceRequest, setFailedPriceRequest] = useState<string | null>(null);
+  const unpricedVariantIds = [...new Set(cart.filter((i) => i.pricedFor !== priceKey).map((i) => i.variantId))].sort();
+  const unpricedKey = unpricedVariantIds.join(',');
+  const priceRequest = unpricedKey ? `${priceKey}|${unpricedKey}|${priceRetry}` : '';
+  // A failed request leaves the sale button pressable, so that pressing it asks for the prices again.
+  const awaitingPrices = !!priceRequest && failedPriceRequest !== priceRequest;
+  useEffect(() => {
+    if (!priceRequest) return;
+    const variantIds = unpricedKey.split(',');
+    api<TillPrice[]>('/api/v1/pos/prices', {
+      method: 'POST',
+      body: JSON.stringify({
+        registerId: selectedRegisterId || undefined,
+        customerId: customerKey ?? undefined,
+        variantIds,
+      }),
+    })
+      .then((prices) => {
+        if (priceKeyRef.current !== priceKey) return;
+        const byVariant = new Map(prices.map((p) => [p.variantId, p]));
+        setCart((prev) =>
+          prev.map((line) => {
+            if (line.pricedFor === priceKey || !variantIds.includes(line.variantId)) return line;
+            const price = byVariant.get(line.variantId);
+            // A variant the server no longer prices keeps its price; completing the sale reports it.
+            if (!price) return { ...line, pricedFor: priceKey };
+            return {
+              ...line,
+              unitPrice: price.unitPrice,
+              originalUnitPrice: price.regularPrice,
+              priceListName: price.priceListName,
+              pricedFor: priceKey,
+            };
+          })
+        );
+      })
+      .catch((err) => {
+        setFailedPriceRequest(priceRequest);
+        showToast(err.message || 'Fiyatlar alınamadı', 'error');
+      });
+  }, [priceRequest, unpricedKey, priceKey, selectedRegisterId, customerKey]);
 
   // Cart Calculations
   const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
@@ -709,6 +777,11 @@ export default function PosTerminalPage() {
       return;
     }
     if (cart.length === 0 || !activeSession) return;
+    if (unpricedKey) {
+      setPriceRetry((n) => n + 1);
+      showToast('Fiyatlar seçili kasa ve müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
+      return;
+    }
 
     setIsCompletingSale(true);
 
@@ -1185,7 +1258,14 @@ export default function PosTerminalPage() {
                     </div>
 
                     {/* Unit Price */}
-                    <div className="w-28 text-right font-bold text-slate-200">{item.unitPrice.toFixed(2)} ₺</div>
+                    <div className="w-28 text-right">
+                      <div className="font-bold text-slate-200">{item.unitPrice.toFixed(2)} ₺</div>
+                      {item.priceListName && (
+                        <div className="text-[10px] leading-tight font-bold text-indigo-300 break-words" title={`Normal fiyat ${item.originalUnitPrice.toFixed(2)} ₺`}>
+                          {item.priceListName}
+                        </div>
+                      )}
+                    </div>
 
                     {/* Discount */}
                     <div className="w-24 text-right">
@@ -1580,11 +1660,11 @@ export default function PosTerminalPage() {
               </button>
 
               <button
-                disabled={isCompletingSale}
+                disabled={isCompletingSale || awaitingPrices}
                 onClick={() => handleFinalizeSale()}
                 className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/30 flex items-center gap-2"
               >
-                {isCompletingSale && <RefreshCw className="w-4 h-4 animate-spin" />}
+                {(isCompletingSale || awaitingPrices) && <RefreshCw className="w-4 h-4 animate-spin" />}
                 Onayla ve Satışı Tamamla
               </button>
             </div>
