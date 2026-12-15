@@ -5,6 +5,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const prisma = new PrismaClient();
 const run = Date.now().toString(36).toUpperCase();
@@ -61,7 +62,9 @@ type Till = Awaited<ReturnType<typeof makeTill>>;
 async function openTill(page: Page, till: Till) {
   await page.goto('/pos');
   await page.waitForLoadState('networkidle');
-  await page.locator('header select').selectOption(till.register.id);
+  await clickAndAwaitResponse(page, 'GET', new RegExp(`^/api/v1/registers/${till.register.id}/sessions/active$`), () =>
+    page.locator('header select').selectOption(till.register.id).then(() => undefined)
+  );
   await expect(page.getByRole('button', { name: 'Kasa Kapat' })).toBeVisible();
 }
 
@@ -247,7 +250,12 @@ test('a stock movement is reversed from the history, with a reason', async ({ pa
   await page.getByTitle('Hareket Geçmişi').click();
   await page.getByRole('button', { name: 'Geri Al', exact: true }).click();
   await page.getByLabel('Geri alma sebebi').fill('Açılış stoğu iki kez girildi');
-  await page.getByRole('button', { name: 'Hareketi Geri Al' }).click();
+  // "Geri alındı" is drawn by the movements refresh that follows the reversal, so that refresh is awaited too.
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/stock\/movements$/, () =>
+    clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/stock\/movements\/[^/]+\/reverse$/, () =>
+      page.getByRole('button', { name: 'Hareketi Geri Al' }).click()
+    )
+  );
 
   await expect(page.getByText('Geri alındı')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Geri Al', exact: true })).toHaveCount(0);
@@ -291,11 +299,15 @@ test('a price list is saved and a bulk price change is previewed before it is ap
   await page.getByLabel('Liste kodu').fill(`YAZ-${run}`);
   await page.getByLabel('Ürün ekle').selectOption(till.variant.id);
   await page.getByLabel(`Liste fiyatı ${till.productName}`).fill('450');
-  await page.getByRole('button', { name: 'Listeyi Kaydet' }).click();
+  // The new row is drawn by the list reload that follows the save, so that reload is awaited too.
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/price-lists$/, () =>
+    clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/price-lists$/, () => page.getByRole('button', { name: 'Listeyi Kaydet' }).click())
+  );
   await expect(page.getByRole('row', { name: new RegExp(`Yaz listesi ${run}`) })).toContainText('1');
   const item = await prisma.priceListItem.findFirstOrThrow({ where: { priceList: { code: `YAZ-${run}` } } });
   expect(Number(item.price)).toBe(450);
 
+  const bulkUpdate = /^\/api\/v1\/price-lists\/bulk-update$/;
   // One lira up and then down again, so the shared database ends with the prices it began with.
   for (const [action, expected] of [['FIXED_INCREASE', before + 1], ['FIXED_DECREASE', before]] as const) {
     await page.getByRole('button', { name: 'Toplu Güncelle' }).click();
@@ -303,10 +315,10 @@ test('a price list is saved and a bulk price change is previewed before it is ap
     await page.getByLabel('Değer').fill('1');
     await page.getByLabel('Gerekçe').fill('Test fiyat ayarı');
     const unchanged = await price();
-    await page.getByRole('button', { name: 'Önizle' }).click();
+    await clickAndAwaitResponse(page, 'POST', bulkUpdate, () => page.getByRole('button', { name: 'Önizle' }).click());
     await expect(page.getByText(/varyant değişecek/)).toBeVisible();
     expect(await price()).toBe(unchanged);
-    await page.getByRole('button', { name: 'Fiyatları Güncelle' }).click();
+    await clickAndAwaitResponse(page, 'POST', bulkUpdate, () => page.getByRole('button', { name: 'Fiyatları Güncelle' }).click());
     await expect(page.getByText(/satış fiyatı güncellendi/)).toBeVisible();
     await expect.poll(price).toBe(expected);
   }

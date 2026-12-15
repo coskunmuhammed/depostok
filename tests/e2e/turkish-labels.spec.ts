@@ -2,6 +2,7 @@
 // Turkish names, while the API and the database keep the codes.
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const prisma = new PrismaClient();
 
@@ -33,7 +34,7 @@ test('campaign list names the campaign status and type in Turkish', async ({ pag
 test('audit log names an action in Turkish, finds it by that name and filters by the unchanged code', async ({ page }) => {
   const supplier = await data(await page.request.post('/api/supplier', { data: { company: `Ege Tekstil ${unique()}` } }));
 
-  await page.goto('/audit-logs');
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/audit-logs$/, () => page.goto('/audit-logs').then(() => undefined));
   const row = page.getByRole('row').filter({ hasText: supplier.id });
   await expect(row).toContainText('Tedarikçi Oluşturuldu');
   await expect(row).not.toContainText('SUPPLIER_CREATE');
