@@ -80,7 +80,7 @@ interface TillPrice {
 const unreadableDiscount = (item: CartItem) =>
   item.discountText !== undefined && item.discountText.trim() !== '' && parseMoneyInput(item.discountText) === null;
 
-/** Text in a tender or count box that is not an amount; an empty box is no tender, or nothing counted. */
+/** Text in a tender, count or opening cash box that is not an amount; an empty box is no tender, nothing counted, or no opening cash. */
 const unreadableAmount = (text: string) => text.trim() !== '' && parseMoneyInput(text) === null;
 
 /** The counted cash after a quick-add button; text that is not an amount stays as typed, under its warning. */
@@ -808,14 +808,20 @@ export default function PosTerminalPage() {
     showToast(`${heldSale.saleNumber} nolu bekleyen satış sepetinize yüklendi`, 'info');
   };
 
+  const openingCashUnreadable = unreadableAmount(openingCashInput);
+
   // Open Register Session
   const handleOpenSession = async () => {
+    if (openingCashUnreadable) {
+      showToast(`Açılış nakdi anlaşılmadı. ${MONEY_INPUT_HINT}`, 'error');
+      return;
+    }
     try {
       const res = await fetch(`/api/v1/registers/${selectedRegisterId}/open`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          openingCash: Number(openingCashInput || 0),
+          openingCash: parseMoneyInput(openingCashInput) ?? 0,
           notes: sessionNotesInput,
         }),
       });
@@ -1961,11 +1967,13 @@ export default function PosTerminalPage() {
             {!activeSession ? (
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-400 uppercase">Açılış Nakit Parası (₺)</label>
+                  <label htmlFor="opening-cash" className="text-xs font-bold text-slate-400 uppercase">Açılış Nakit Parası (₺)</label>
                   <input
+                    id="opening-cash"
                     type="text"
                     inputMode="decimal"
                     autoFocus
+                    aria-invalid={openingCashUnreadable}
                     value={openingCashInput}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => {
@@ -1973,8 +1981,13 @@ export default function PosTerminalPage() {
                       if (/^[0-9.]*$/.test(val)) setOpeningCashInput(val);
                     }}
                     placeholder="Açılış kasa parası (örn: 500)..."
-                    className="w-full mt-1 bg-slate-950 border-2 border-emerald-500/60 rounded-xl px-4 py-3 text-2xl font-black text-emerald-400 focus:border-emerald-400 focus:outline-none text-center shadow-inner tracking-wider"
+                    className={`w-full mt-1 bg-slate-950 border-2 ${openingCashUnreadable ? 'border-rose-500' : 'border-emerald-500/60 focus:border-emerald-400'} rounded-xl px-4 py-3 text-2xl font-black text-emerald-400 focus:outline-none text-center shadow-inner tracking-wider`}
                   />
+                  {openingCashUnreadable && (
+                    <p role="alert" className="mt-1 text-sm font-bold text-amber-400">
+                      Açılış nakdi anlaşılmadı. {MONEY_INPUT_HINT}
+                    </p>
+                  )}
 
                   {/* Quick Presets for Opening */}
                   <div className="grid grid-cols-5 gap-1.5 mt-2">

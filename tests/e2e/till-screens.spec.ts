@@ -18,11 +18,8 @@ async function tenantId() {
   return (await prisma.tenant.findUniqueOrThrow({ where: { code: 'DIDIM-001' } })).id;
 }
 
-/**
- * A till of the test's own, with an open drawer holding 500 ₺ and ten shirts on its shelf at 500 ₺ or the
- * price given, so that drawer totals and stock hold only what the test did.
- */
-async function makeTill(request: APIRequestContext, name: string, salePrice = 500) {
+/** A till of the test's own in a store of its own, with no session opened yet. */
+async function makeRegister(name: string) {
   const tenant = await tenantId();
   const branch = await prisma.branch.findFirstOrThrow({ where: { tenantId: tenant } });
   const code = `${name}-${run}`.toUpperCase();
@@ -37,6 +34,15 @@ async function makeTill(request: APIRequestContext, name: string, salePrice = 50
   const register = await prisma.cashRegister.create({
     data: { tenantId: tenant, branchId: branch.id, warehouseId: warehouse.id, defaultLocationId: locationId, code, name: `Kasa ${code}` },
   });
+  return { tenant, code, locationId, register };
+}
+
+/**
+ * A till of the test's own, with an open drawer holding 500 ₺ and ten shirts on its shelf at 500 ₺ or the
+ * price given, so that drawer totals and stock hold only what the test did.
+ */
+async function makeTill(request: APIRequestContext, name: string, salePrice = 500) {
+  const { tenant, code, locationId, register } = await makeRegister(name);
 
   const productName = `Keten Gömlek ${code}`;
   const product = await (await request.post('/api/product', {
@@ -504,7 +510,8 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
 // Intent (the ask): the drawer cash amount, a gift card's amount when it is issued and when it pays at the till, a
 // price list price, the bulk price change value and the till's mixed payment parts, given "1.000" or "1,000", save 1000
 // or are refused with an example; none saves 1. Points to spend at the till read through the same rule, and so does
-// the cash counted at day close.
+// the cash counted at day close. The opening cash of a till session, given the same, opens the till at 1000 or is
+// refused with an example; it never opens at 1.
 test.describe('money boxes given an amount with a thousands separator', () => {
   const grouped = ['1.000', '1,000'];
   const refusal = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -688,5 +695,36 @@ test.describe('money boxes given an amount with a thousands separator', () => {
     expect(closeRequests).toHaveLength(1);
     const session = await prisma.registerSession.findUniqueOrThrow({ where: { id: till.sessionId } });
     expect([session.status, Number(session.closingCash), Number(session.difference)]).toEqual(['CLOSED', 1000, 0]);
+  });
+
+  test('the opening cash is refused and 1000 typed without a separator opens the till at 1000', async ({ page }) => {
+    const { register } = await makeRegister('BINACILIS');
+    const openPath = `/api/v1/registers/${register.id}/open`;
+    const openRequests: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === openPath) openRequests.push(r.url());
+    });
+    await page.goto('/pos');
+    await page.waitForLoadState('networkidle');
+    await clickAndAwaitResponse(page, 'GET', new RegExp(`^/api/v1/registers/${register.id}/sessions/active$`), () =>
+      page.locator('header select').selectOption(register.id).then(() => undefined)
+    );
+    await page.getByRole('button', { name: 'Kasa Aç', exact: true }).click();
+    const opening = page.getByLabel('Açılış Nakit Parası (₺)');
+    const start = page.getByRole('button', { name: 'Kasa Oturumunu Başlat' });
+    // The window starts the session from its button and from Enter; each is tried with one of the two spellings.
+    const tries: [string, () => Promise<void>][] = [['1.000', () => start.click()], ['1,000', () => opening.press('Enter')]];
+    for (const [typed, submit] of tries) {
+      await opening.fill(typed);
+      await expect(opening).toHaveAttribute('aria-invalid', 'true');
+      await expect(refusal(page, 'Açılış nakdi anlaşılmadı.')).toContainText('ör. 152,50');
+      await submit();
+    }
+
+    await opening.fill('1000');
+    await clickAndAwaitResponse(page, 'POST', new RegExp(`^${openPath}$`), () => start.click());
+    expect(openRequests).toHaveLength(1);
+    const sessions = await prisma.registerSession.findMany({ where: { registerId: register.id } });
+    expect(sessions.map((s) => [s.status, Number(s.openingCash)])).toEqual([['OPEN', 1000]]);
   });
 });
