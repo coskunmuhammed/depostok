@@ -482,6 +482,30 @@ test('replenishment order by a user without cost view asks for the unit cost and
   expect(Number(orders[0].items[0].unitCost)).toBe(162.5);
 });
 
+// Intent: a user without COST_VIEW is not shown the purchase price, so the purchase order form opens a line's unit
+// cost empty and does not save the order until a cost is typed; an order saved at 0 cannot be edited.
+test('purchase order wizard by a user without cost view opens the unit cost empty and does not save it empty', async ({ page, browser }) => {
+  const f = await fixtures(page.request);
+  const buyer = await signedInWithoutCostView(browser);
+  try {
+    await buyer.goto('/purchase-orders');
+    await buyer.getByRole('button', { name: 'Yeni Sipariş Oluştur' }).click();
+    await buyer.getByLabel('Tedarikçi Firma').selectOption(f.supplier.id);
+    await next(buyer, 1);
+    await buyer.getByLabel('Teslim Edilecek Depo').selectOption(f.warehouse.id);
+    await next(buyer, 1);
+    await buyer.getByLabel('Listeden ürün ekle').selectOption(f.variant.id);
+    await next(buyer, 1);
+    await expect(buyer.getByLabel(`Birim Maliyet (₺): ${SKU}`)).toHaveValue('');
+    await next(buyer, 2);
+    await buyer.getByRole('button', { name: 'Siparişi Kaydet' }).click();
+    await expect(buyer.getByRole('alert').filter({ hasText: 'Birim maliyet anlaşılmadı' })).toBeVisible();
+  } finally {
+    await buyer.context().close();
+  }
+  expect(await data(await page.request.get(`/api/v1/purchase-orders?supplierId=${f.supplier.id}`))).toEqual([]);
+});
+
 test('replenishment suggestion becomes a draft transfer between real warehouses', async ({ page }) => {
   const f = await fixtures(page.request);
   const variant = await freshVariant(page.request, f, 10);

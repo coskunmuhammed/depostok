@@ -58,7 +58,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
         label: `${v.label} — Raf ${s.locationCode}`,
         available: s.available,
         quantity: 1,
-        unitCost: String(v.cost ?? 0),
+        unitCost: v.cost === null ? '' : String(v.cost),
       }))
   );
 
