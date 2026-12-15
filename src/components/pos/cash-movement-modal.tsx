@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { parseCurrencyInput } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 interface Props {
   sessionId: string;
@@ -24,12 +24,17 @@ export function CashMovementModal({ sessionId, onClose, onSaved }: Props) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const value = parseMoneyInput(amount);
+    if (value === null) {
+      setError(`Tutar anlaşılmadı. ${MONEY_INPUT_HINT}`);
+      return;
+    }
     setIsSaving(true);
     setError('');
     try {
       await api('/api/v1/pos/cash-movements', {
         method: 'POST',
-        body: JSON.stringify({ registerSessionId: sessionId, type, amount: parseCurrencyInput(amount), reason }),
+        body: JSON.stringify({ registerSessionId: sessionId, type, amount: value, reason }),
       });
       setAmount('');
       setReason('');

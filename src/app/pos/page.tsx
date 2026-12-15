@@ -80,6 +80,13 @@ interface TillPrice {
 const unreadableDiscount = (item: CartItem) =>
   item.discountText !== undefined && item.discountText.trim() !== '' && parseMoneyInput(item.discountText) === null;
 
+/** Text in a tender box that is not an amount; an empty tender box is no tender at all. */
+const unreadableAmount = (text: string) => text.trim() !== '' && parseMoneyInput(text) === null;
+
+const POINTS_INPUT_HINT = 'Puanı rakamla, ondalığı virgülle yazın (ör. 150 ya da 12,50); binlik ayırıcı kullanmayın.';
+
+type TenderBox = 'gift' | 'points' | 'mixedCash' | 'mixedCard';
+
 interface Register {
   id: string;
   code: string;
@@ -537,10 +544,20 @@ export default function PosTerminalPage() {
 
   // Tenders that come off a stored balance are taken first; the chosen method pays the rest.
   const toMoney = (value: number) => Math.round(value * 100) / 100;
-  const giftTender = giftCard ? toMoney(Math.min(parseCurrencyInput(giftAmountInput), giftCard.balance, grandTotal)) : 0;
-  const pointsUsed = selectedCustomer ? toMoney(Math.min(parseCurrencyInput(pointsInput), loyaltyPoints ?? 0)) : 0;
+  const giftTender = giftCard ? toMoney(Math.min(parseMoneyInput(giftAmountInput) ?? 0, giftCard.balance, grandTotal)) : 0;
+  const pointsUsed = selectedCustomer ? toMoney(Math.min(parseMoneyInput(pointsInput) ?? 0, loyaltyPoints ?? 0)) : 0;
   const pointsTender = toMoney(Math.min(pointsUsed * DEFAULT_LOYALTY_POLICY.redeemRate, grandTotal - giftTender));
   const amountDue = toMoney(grandTotal - giftTender - pointsTender);
+  // A tender box counts only while it is in use; nothing is sold while one holds text that is not an amount.
+  const unreadableTenders = (
+    [
+      { box: 'gift', label: 'Karttan çekilecek tutar', hint: MONEY_INPUT_HINT, text: giftCard ? giftAmountInput : '' },
+      { box: 'points', label: 'Kullanılacak puan', hint: POINTS_INPUT_HINT, text: selectedCustomer ? pointsInput : '' },
+      { box: 'mixedCash', label: 'Nakit kısmı', hint: MONEY_INPUT_HINT, text: paymentType === 'MIXED' && amountDue > 0 ? cashReceived : '' },
+      { box: 'mixedCard', label: 'Kart kısmı', hint: MONEY_INPUT_HINT, text: paymentType === 'MIXED' && amountDue > 0 ? cardAmount : '' },
+    ] satisfies { box: TenderBox; label: string; hint: string; text: string }[]
+  ).filter((tender) => unreadableAmount(tender.text));
+  const unreadableTender = (box: TenderBox) => unreadableTenders.some((tender) => tender.box === box);
   // The cash the customer handed over, for the change shown; a cash sale is booked at amountDue.
   const cashGiven = parseMoneyInput(cashReceived);
 
@@ -601,6 +618,12 @@ export default function PosTerminalPage() {
     const line = cart.find(unreadableDiscount);
     if (line) showToast(`Satır indirimi anlaşılmadı: ${line.productName}. ${MONEY_INPUT_HINT}`, 'error');
     return !!line;
+  };
+
+  const refuseUnreadableTender = () => {
+    const [tender] = unreadableTenders;
+    if (tender) showToast(`${tender.label} anlaşılmadı. ${tender.hint}`, 'error');
+    return !!tender;
   };
 
   // One sale's buyer is never offered to the next, and a new cart is a new sale.
@@ -823,7 +846,7 @@ export default function PosTerminalPage() {
       showToast('Çevrimdışı durumda satış tamamlanamaz! Lütfen internet bağlantısını kontrol ediniz.', 'error');
       return;
     }
-    if (cart.length === 0 || !activeSession || refuseUnreadableDiscount()) return;
+    if (cart.length === 0 || !activeSession || refuseUnreadableDiscount() || refuseUnreadableTender()) return;
     if (unpricedKey) {
       setPriceRetry((n) => n + 1);
       showToast('Fiyatlar seçili kasa ve müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
@@ -841,8 +864,8 @@ export default function PosTerminalPage() {
 
       if (amountDue > 0) {
         if (paymentType === 'MIXED') {
-          const cashVal = parseCurrencyInput(cashReceived);
-          const cardVal = parseCurrencyInput(cardAmount);
+          const cashVal = parseMoneyInput(cashReceived) ?? 0;
+          const cardVal = parseMoneyInput(cardAmount) ?? 0;
           if (cashVal > 0) payments.push({ paymentType: 'CASH', amount: cashVal });
           if (cardVal > 0) payments.push({ paymentType: 'CREDIT_CARD', amount: cardVal });
         } else {
@@ -1560,9 +1583,10 @@ export default function PosTerminalPage() {
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-invalid={unreadableTender('gift')}
                     value={giftAmountInput}
                     onChange={(e) => setGiftAmountInput(e.target.value)}
-                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                    className={`w-32 bg-slate-900 border rounded-lg px-3 py-1.5 text-right text-white font-bold ${unreadableTender('gift') ? 'border-rose-500' : 'border-slate-700'}`}
                   />
                 </label>
               )}
@@ -1573,9 +1597,10 @@ export default function PosTerminalPage() {
                   <input
                     type="text"
                     inputMode="decimal"
+                    aria-invalid={unreadableTender('points')}
                     value={pointsInput}
                     onChange={(e) => setPointsInput(e.target.value)}
-                    className="w-32 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-right text-white font-bold"
+                    className={`w-32 bg-slate-900 border rounded-lg px-3 py-1.5 text-right text-white font-bold ${unreadableTender('points') ? 'border-rose-500' : 'border-slate-700'}`}
                   />
                 </label>
               )}
@@ -1592,14 +1617,34 @@ export default function PosTerminalPage() {
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-xs font-bold text-slate-400 uppercase">
                   Nakit kısmı
-                  <input type="text" inputMode="decimal" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-invalid={unreadableTender('mixedCash')}
+                    value={cashReceived}
+                    onChange={(e) => setCashReceived(e.target.value)}
+                    className={`w-full mt-1 bg-slate-950 border rounded-xl px-3 py-2 text-lg font-black text-white ${unreadableTender('mixedCash') ? 'border-rose-500' : 'border-slate-800'}`}
+                  />
                 </label>
                 <label className="text-xs font-bold text-slate-400 uppercase">
                   Kart kısmı
-                  <input type="text" inputMode="decimal" value={cardAmount} onChange={(e) => setCardAmount(e.target.value)} className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-lg font-black text-white" />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-invalid={unreadableTender('mixedCard')}
+                    value={cardAmount}
+                    onChange={(e) => setCardAmount(e.target.value)}
+                    className={`w-full mt-1 bg-slate-950 border rounded-xl px-3 py-2 text-lg font-black text-white ${unreadableTender('mixedCard') ? 'border-rose-500' : 'border-slate-800'}`}
+                  />
                 </label>
               </div>
             )}
+
+            {unreadableTenders.map((tender) => (
+              <p key={tender.box} role="alert" className="text-sm font-bold text-amber-400">
+                {tender.label} anlaşılmadı. {tender.hint}
+              </p>
+            ))}
 
             {paymentType === 'CASH' && amountDue > 0 && (
               <div className="space-y-4">

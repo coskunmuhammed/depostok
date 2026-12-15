@@ -11,11 +11,13 @@ import { FormError } from '@/components/ui/FormError';
 import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import { formatCurrency } from '@/lib/formatters';
-import { parseCurrencyInput } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 const field = 'w-full mt-1 border border-slate-200 rounded-lg p-2 text-xs';
 const primary = 'inline-flex items-center gap-2 bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50';
 const secondary = 'inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl';
+
+const PERCENT_INPUT_HINT = 'Yüzdeyi rakamla, ondalığı virgülle yazın (ör. 7,5); binlik ayırıcı kullanmayın.';
 
 const BULK_ACTIONS = [
   ['PERCENT_INCREASE', 'Yüzde artır'],
@@ -41,6 +43,12 @@ function NewListModal({ groups, onClose, onSaved }: { groups: any[]; onClose: ()
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    const priced = items.map((i) => ({ ...i, amount: parseMoneyInput(i.price) }));
+    const unreadable = priced.find((i) => i.amount === null);
+    if (unreadable) {
+      setError(`Liste fiyatı anlaşılmadı: ${unreadable.label}. ${MONEY_INPUT_HINT}`);
+      return;
+    }
     setIsSaving(true);
     setError('');
     try {
@@ -49,7 +57,7 @@ function NewListModal({ groups, onClose, onSaved }: { groups: any[]; onClose: ()
         body: JSON.stringify({
           ...form,
           customerGroupId: form.customerGroupId || undefined,
-          items: items.map((i) => ({ variantId: i.variantId, price: parseCurrencyInput(i.price) })),
+          items: priced.map((i) => ({ variantId: i.variantId, price: i.amount })),
         }),
       });
       onSaved();
@@ -135,12 +143,17 @@ function BulkUpdateModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
   const [isSaving, setIsSaving] = useState(false);
 
   const send = async (previewOnly: boolean) => {
+    const amount = parseMoneyInput(value);
+    if (amount === null) {
+      setError(`Değer anlaşılmadı. ${action.startsWith('PERCENT_') ? PERCENT_INPUT_HINT : MONEY_INPUT_HINT}`);
+      return;
+    }
     setIsSaving(true);
     setError('');
     try {
       const result = await api<any>('/api/v1/price-lists/bulk-update', {
         method: 'POST',
-        body: JSON.stringify({ action, value: parseCurrencyInput(value), reason, previewOnly }),
+        body: JSON.stringify({ action, value: amount, reason, previewOnly }),
       });
       if (previewOnly) setPreview(result);
       else onSaved(result.totalUpdatedVariants);
