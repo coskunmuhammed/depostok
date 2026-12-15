@@ -150,10 +150,12 @@ test('a user who cannot see costs types the unit cost, and an empty cost books n
     await expect(line).toContainText('Maliyeti görme yetkiniz yok. İrsaliyedeki birim fiyatı yazın.');
 
     await page.getByRole('button', { name: 'İrsaliye Mal Kabulünü Kesinleştir' }).click();
-    await expect(page.getByText(`Birim maliyeti girilmemiş kalem var: ${product.name}.`, { exact: false })).toBeVisible();
+    await expect(page.getByText(`Birim maliyeti eksik ya da hatalı kalem var: ${product.name}.`, { exact: false })).toBeVisible();
     expect(await prisma.goodsReceipt.count({ where: { deliveryNoteNumber: deliveryNote } })).toBe(0);
 
-    await cost.fill('152.5');
+    // Typed key by key with a comma, as a Turkish delivery note writes it: a number box in an English-language
+    // browser reads these keys as 15250.
+    await cost.pressSequentially('152,50');
     await page.getByRole('button', { name: 'İrsaliye Mal Kabulünü Kesinleştir' }).click();
     await expect(page.getByText(/Mal kabul başarıyla kesinleştirildi/)).toBeVisible();
 

@@ -25,11 +25,15 @@ function recordedCost(...costs: Array<number | null | undefined>): string {
   return cost === undefined ? '' : String(cost);
 }
 
-/** The typed unit cost, or null while the box is empty or holds something that is not a cost. */
+/**
+ * The typed unit cost, or null while the box is empty or holds something that is not a cost.
+ * The cost box is a text box because a number box reads a typed "152,50" as 15250 in a browser whose
+ * language groups thousands with a comma. One separator with at most two decimals is a cost; a grouped
+ * amount such as "1.234,50" is refused rather than read one way or the other.
+ */
 function parseUnitCost(value: string): number | null {
-  if (!value.trim()) return null;
-  const cost = Number(value.trim().replace(',', '.'));
-  return Number.isFinite(cost) && cost >= 0 ? cost : null;
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
 }
 
 export default function MobileReceivePage() {
@@ -154,7 +158,7 @@ export default function MobileReceivePage() {
     const withoutCost = scannedItems.filter((i) => parseUnitCost(i.unitCost) === null);
     if (withoutCost.length > 0) {
       setError(
-        `Birim maliyeti girilmemiş kalem var: ${withoutCost.map((i) => i.productName).join(', ')}. İrsaliyedeki birim fiyatı yazın.`
+        `Birim maliyeti eksik ya da hatalı kalem var: ${withoutCost.map((i) => i.productName).join(', ')}. İrsaliyedeki birim fiyatı yazın (ör. 152,50).`
       );
       return;
     }
@@ -412,11 +416,10 @@ export default function MobileReceivePage() {
                   </label>
                   <input
                     id={`receive-cost-${idx}`}
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    min="0"
-                    step="0.01"
-                    placeholder="İrsaliyedeki birim fiyat"
+                    autoComplete="off"
+                    placeholder="İrsaliyedeki birim fiyat (ör. 152,50)"
                     value={item.unitCost}
                     onChange={(e) => {
                       const unitCost = e.target.value;
