@@ -2,7 +2,7 @@
 
 Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne işe yaradığını, hangi yetkiyi istediğini, adım adım nasıl kullanıldığını, sık yapılan hataları ve ilgili kararları anlatır. Ekran adları panelde göründüğü gibi yazılır.
 
-Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ve stok ekranlarının sayfaları kendi bölümleriyle eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
+Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Stok ve depo ile satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ekranlarının sayfaları sonra eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
 
 Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 

@@ -52,7 +52,7 @@ npm run dev
 ## Tutar girişi ve belgeler
 
 - Tutarlar ekranda yazıldığı gibi okunur. Kuruş virgülle ya da noktayla, en çok iki haneyle yazılır (`152,50`); binlik ayraçlı tutar (`1.000`, `1,000`) kaydedilmez, ekran örnekli bir uyarı gösterir.
-- Fatura kuralları [ekran kuralları](docs/kurallar.md) belgesindedir; mobil mal kabul kuralları [mobil mal kabul](docs/kilavuz/mobil-mal-kabul.md) sayfasındadır.
+- Fatura kuralları [Faturalar](docs/kilavuz/faturalar.md) sayfasında, mobil mal kabul kuralları [Mobil mal kabul](docs/kilavuz/mobil-mal-kabul.md) sayfasındadır.
 - Yazar kasa bağlı kasada cihaza gitmeyen satış, kasa ekranında yetkisi olanın işaretlediği bir kutuyla kaydedilir. Bu kararın mali dayanağı ve hukuki yorumu mali müşavire bağlıdır; [KARARLAR.md](docs/KARARLAR.md) dosyasına bakın.
 
 ## Test
