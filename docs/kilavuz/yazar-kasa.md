@@ -40,7 +40,7 @@ Her sicil numarası ayrı bir cihaz kaydıdır. Cihaz değişince yeni sicil num
 1. Bekleyen satırda **Fişi sonuçlandır**'a basın. Pencerenin düğmeleri satışın durumuna göre değişir:
    - Fiş henüz gönderilmediyse **Yazar kasaya gönder** ve **Satışı iptal et** çıkar.
    - Fiş kesilemediyse (cihaz belgeyi açamadı) **Yeniden dene** ve **Satışı iptal et** çıkar.
-   - Fişin kesilip kesilmediği bilinmiyorsa **Cihazı sorgula** çıkar. Cihaz fişi bulamazsa ya da fiş çıkmış ama numarası alınamamışsa kâğıt fişin **Z ve fiş numarası** kutusuna yazılıp **Fişi kaydet**'e basılır. Fişin basılmadığı yönetici tarafından onaylanırsa **Fiş basılmadı (yönetici)** kullanılır.
+   - Fişin kesilip kesilmediği bilinmiyorsa **Cihazı sorgula** çıkar. Cihazda fiş henüz kesilmemiş ve belge açık kalmışsa Cihazı sorgula aynı fişi tamamlar; yeni fiş açılmaz. Cihaz fişi bulamazsa ya da fiş çıkmış ama numarası alınamamışsa kâğıt fişin **Z ve fiş numarası** kutusuna yazılıp **Fişi kaydet**'e basılır. Fişin basılmadığı yönetici tarafından onaylanırsa **Fiş basılmadı (yönetici)** kullanılır.
    - Her durumda **Sonra** pencereyi kapatır; satır listede kalır. Sonucu bilinmeyen satış yeniden gönderilmez.
 2. Kart iadesi satırında **Cihaza gönder**'e basın. Kısmi kart iadesi gün sonu Z raporu alınana kadar bekler; satırda «Kısmi kart iadesi gün sonunu bekliyor» yazar ve **Cihaza gönder** gönderim yapmaz. İade cihaza iletilip sonucu bilinmiyorsa satırda **İade yapıldı** ya da **İade yapılmadı** çıkar. «İade yapılmadı» seçilirse satır yeniden gönderilebilir.
 

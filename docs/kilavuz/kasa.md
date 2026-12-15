@@ -100,7 +100,7 @@ Yazar kasa bağlı kasada ödeme ve fiş akışı başkadır ([yazar kasa](yazar
 1. Alt çubukta **Satış İadesi**'ne basın.
 2. **SATIŞ İADE MODÜLÜ** penceresinde satış numarasını yazın (örn. `SAL-…`) ve **Satış Bul**'a basın.
 3. İade edilecek her satır için **İade Adedi** kutusuna adedi yazın.
-4. Ürün hasarlıysa satırdaki **Hasarlı (Karantinaya)** kutusunu işaretleyin. Hasarlı ürün satılabilir stoğa değil karantinaya girer.
+4. Ürün hasarlıysa satırdaki **Hasarlı (Karantinaya)** kutusunu işaretleyin. Hasarlı ürün, satışın deposundaki karantina konumuna girer. O depoda karantina konumu yoksa ürün satılabilir konuma yazılır; bkz. [bilinen sorunlar](#bilinen-sorunlar).
 5. Pencerenin ortasındaki iade dökümünü kontrol edin. Alıcı VKN'li bir işletmeyse çıkan **Alıcının iade faturası numarası** kutusuna fatura numarasını yazın.
 6. **İadeyi Tamamla ve Stok Artır**'a basın. İade kaydedilir ve iade edilen adetler stoğa eklenir.
 
@@ -146,6 +146,7 @@ Yazar kasada fiş bekleyen bir satış varsa kasa kapanmaz; uygulama «Yazar kas
 Bu bölüm kılavuz yazılırken kodda doğrulanan ve henüz düzeltilmemiş sorunları listeler. Düzeltilince ilgili madde kaldırılır.
 
 - **Esc, «Satış İadesi», «Kasa Oturumunu Aç» ve «Kasa Oturumunu Kapat» pencerelerini kapatmaz.** Bu pencereleri × düğmesiyle kapatın. Bu pencereler açıkken sepette ürün varsa Esc, sepeti temizleyip temizlemeyeceğinizi sorar; bu soruda **İptal**'e basın.
+- **Karantina konumu yoksa hasarlı iade satılabilir stoğa yazılır.** Satış iadesi, hasarlı ürünü satışın deposundaki ilk karantina konumuna yazar; o depoda karantina konumu yoksa satılabilir konuma yazar ve uyarı göstermez. Hasarlı ürünü satmamak için depoda karantina konumu tanımlı olmalıdır.
 - **Satış fişinde kasa ve kasiyer adı yanlış görünebilir.** Fiş, kasa kodu yerine `KASA-TEST-01 / Test Kasiyer` yazabilir. Fişin doğru kasa ve kasiyer adını taşıdığını kontrol edin.
 
 ## İlgili kararlar
