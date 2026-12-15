@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { createCashMovement } from '@/lib/services/cash-movement-service';
 import { prisma } from '@/lib/prisma';
+import { NAMED_PERSON } from '@/lib/person-fields';
 
 export const POST = apiRoute('RETAIL_POS_ACCESS', async (req, auth) => {
   const body = await req.json();
@@ -23,7 +24,7 @@ export const GET = apiRoute('RETAIL_REGISTER_VIEW', async (req, auth) => {
 
   const movements = await prisma.cashMovement.findMany({
     where: { tenantId: auth.tenantId, registerSessionId },
-    include: { createdBy: { select: { id: true, name: true, email: true } } },
+    include: { createdBy: NAMED_PERSON },
     orderBy: { createdAt: 'desc' },
   });
 

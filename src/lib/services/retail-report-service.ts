@@ -2,13 +2,14 @@ import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
 import { AppError } from '@/lib/errors/app-error';
+import { NAMED_PERSON } from '@/lib/person-fields';
 
 export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessionId: string) {
   const session = await prisma.registerSession.findFirst({
     where: { id: registerSessionId, tenantId: auth.tenantId },
     include: {
       register: { include: { branch: true, warehouse: true } },
-      user: { select: { id: true, name: true, email: true } },
+      user: NAMED_PERSON,
       sales: {
         include: {
           items: true,
@@ -94,7 +95,6 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
     cashier: {
       id: session.user.id,
       name: session.user.name,
-      email: session.user.email,
     },
     session: {
       id: session.id,
