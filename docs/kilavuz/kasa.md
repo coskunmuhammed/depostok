@@ -122,11 +122,13 @@ Pencerede bu oturumdaki hareketler listelenir. Hareket, gün sonu raporunda **Na
 
 1. Üst çubukta **Kasa Kapat**'a basın.
 2. **KASA OTURUMUNU KAPAT VE MUTABAKAT YAP** penceresi açılır: açılış nakdi, beklenen nakit, sayılan nakit ve canlı kasa farkı görünür.
-3. Çekmecedeki parayı sayın ve **Sayın Kasa Nakit Tutarı (₺)** kutusuna yazın. **Tam Tutar**, +500 ₺ ve +1.000 ₺ düğmeleri kutuyu doldurur ya da artırır.
-4. Fark mağaza ayarındaki eşiği aşarsa yönetici e-postası, şifresi ve sebep istenir. Sebep zorunludur.
+3. Çekmecedeki parayı sayın ve **Sayın Kasa Nakit Tutarı (₺)** kutusuna yazın. **Tam Tutar**, +500 ₺ ve +1000 ₺ düğmeleri kutuyu doldurur ya da artırır.
+4. Canlı kasa farkı 250 ₺'yi aşarsa yönetici e-postası, şifresi ve sebep istenir. Sebep zorunludur ([Bilinen sorunlar](#bilinen-sorunlar)'a bakın).
 5. **Oturumu Kapat ve Mutabakat Yap**'a basın. Oturum kapanınca [Gün Sonu Raporu](gun-sonu-raporu.md)'nda görünür.
 
 Sayım kutusunda okunamayan bir tutar varsa kasa kapanmaz ([ekran kuralları](../kurallar.md#ekranda-tutar-girişi)).
+
+Yazar kasada fiş bekleyen bir satış varsa kasa kapanmaz; uygulama «Yazar kasada fiş bekleyen satış varken kasa kapatılamaz. Önce satışı sonuçlandırın.» uyarısını verir. Satışı [Yazar kasa](yazar-kasa.md) sayfasındaki **Bekleyen işlemler** bölümünden sonuçlandırın, sonra kapanış adımlarına dönün.
 
 ## Sık hatalar
 

@@ -37,14 +37,20 @@ Her sicil numarası ayrı bir cihaz kaydıdır. Cihaz değişince yeni sicil num
 
 **Bekleyen işlemler** bölümü, fişi henüz sonuçlanmamış satışları ve kart iadelerini listeler. Satışlar Satış Geçmişi'nde **Fiş Bekliyor** durumunda görünür.
 
-1. Bekleyen satırda **Fişi sonuçlandır**'a basın. Satış fişi cihaza gönderilir.
-2. Kart iadesi satırında **Cihaza gönder**'e basın. İade cihaza iletilince sonucu seçin: **İade yapıldı** ya da **İade yapılmadı**. «İade yapılmadı» seçilirse satır yeniden gönderilebilir.
+1. Bekleyen satırda **Fişi sonuçlandır**'a basın. Pencerenin düğmeleri satışın durumuna göre değişir:
+   - Fiş henüz gönderilmediyse **Yazar kasaya gönder** ve **Satışı iptal et** çıkar.
+   - Fiş kesilemediyse (cihaz belgeyi açamadı) **Yeniden dene** ve **Satışı iptal et** çıkar.
+   - Fişin kesilip kesilmediği bilinmiyorsa **Cihazı sorgula** çıkar. Cihaz fişi bulamazsa ya da fiş çıkmış ama numarası alınamamışsa kâğıt fişin **Z ve fiş numarası** kutusuna yazılıp **Fişi kaydet**'e basılır. Fişin basılmadığı yönetici tarafından onaylanırsa **Fiş basılmadı (yönetici)** kullanılır.
+   - Her durumda **Sonra** pencereyi kapatır; satır listede kalır. Sonucu bilinmeyen satış yeniden gönderilmez.
+2. Kart iadesi satırında **Cihaza gönder**'e basın. Kısmi kart iadesi gün sonu Z raporu alınana kadar bekler; satırda «Kısmi kart iadesi gün sonunu bekliyor» yazar ve **Cihaza gönder** gönderim yapmaz. İade cihaza iletilip sonucu bilinmiyorsa satırda **İade yapıldı** ya da **İade yapılmadı** çıkar. «İade yapılmadı» seçilirse satır yeniden gönderilebilir.
 
 **Gün sonu** bölümünde:
 
 1. **Yazar kasadan Z raporu al**'a basın. Cihazdan alınan Z raporu uygulamadaki kayıtla karşılaştırılır ve «Z raporu alındı ve karşılaştırıldı» yazar.
 2. Cihazdan alınamıyorsa **Z çıktısını elle gir**'e basın. Z no, toplam, nakit ve kart tutarlarını yazıp **Karşılaştır ve kaydet**'e basın.
 3. Sonuç satırında **tuttu** ya da **tutmuyor** yazar. «Tutmuyor» ise [Gün Sonu Raporu](gun-sonu-raporu.md) ile birlikte inceleyin.
+
+Bekleyen satış varken Z raporu alınamaz; uygulama «Fiş bekleyen satış sonuçlandırılmadan Z raporu alınamaz.» yazar. Önce bekleyen satırı sonuçlandırın. Aynı durum kasa kapatmada da geçerlidir: fiş bekleyen satış varken «Yazar kasada fiş bekleyen satış varken kasa kapatılamaz. Önce satışı sonuçlandırın.» uyarısı çıkar ve [Kasa](kasa.md#kasa-oturumunu-kapat) kapanmaz.
 
 Z raporu, uygulama raporuyla birlikte okunmalıdır: [Gün Sonu Raporu](gun-sonu-raporu.md).
 
