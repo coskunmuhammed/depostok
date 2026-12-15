@@ -299,7 +299,8 @@ test('mobile transfer: a shelf transfer on the handheld moves the stock', async 
 
 // Intent: count scans made on the handheld terminal are recorded into a count session, and its undo
 // takes back the last scan on the server. Before, saved scans reached no session and undo only
-// changed the list on screen, removing the wrong line.
+// changed the list on screen, removing the wrong line. A product scanned right after the shelf's
+// barcode, while the shelf is still opening, counts on that shelf rather than being read as a shelf.
 test('mobile count: a counter\'s shelf scans are recorded into the count session, less the undone scan', async ({ browser, baseURL, request }) => {
   const warehouse = await makeWarehouse('MOBSAYIM', ['S-01-01-01']);
   const shelf = warehouse.locations[0];
@@ -333,13 +334,12 @@ test('mobile count: a counter\'s shelf scans are recorded into the count session
 
     await page.goto('/mobile/count');
     await page.getByLabel('Sayım oturumu').selectOption(session.id);
-    await page.getByLabel('Raf', { exact: true }).fill(shelf.barcode!);
-    await page.getByRole('button', { name: 'Rafı Aç' }).click();
-    await expect(page.getByText(`${session.sessionNumber} · Raf S-01-01-01`)).toBeVisible();
-
+    await page.getByRole('heading', { name: 'Mobil Stok Sayımı' }).click();
+    await scan(shelf.barcode!);
     await scan(shirt.barcode);
     await scan(shirt.barcode);
     await scan(trousers.barcode);
+    await expect(page.getByText(`${session.sessionNumber} · Raf S-01-01-01`)).toBeVisible();
     const lines = page.getByText(/^869/);
     await expect(lines).toHaveText([trousers.barcode, shirt.barcode]);
     await page.getByRole('button', { name: 'Geri Al' }).click();

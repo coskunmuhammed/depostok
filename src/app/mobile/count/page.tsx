@@ -59,6 +59,13 @@ export default function MobileCountPage() {
   // Scans, undos and the save reach the server one at a time and in the order they were made,
   // so "undo" always takes back the scan the server recorded last.
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // The open shelf as the queue sees it. Each queued step reads it when its turn comes, not when it was
+  // queued, so a product scanned while its shelf is still opening is counted on that shelf.
+  const openDraft = useRef<ShelfDraft | null>(null);
+  const showDraft = (next: ShelfDraft | null) => {
+    openDraft.current = next;
+    setDraft(next);
+  };
 
   const onlySessionId = running.length === 1 ? running[0].id : '';
   useEffect(() => {
@@ -108,32 +115,33 @@ export default function MobileCountPage() {
     }
   };
 
-  const openShelf = (shelf: string) =>
-    enqueue(async () => {
-      if (!sessionId) throw new Error('Önce sayım oturumunu seçin.');
-      setError(null);
-      setMessage(null);
-      const opened = await api<ShelfDraft>('/api/v1/mobile/drafts', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'CREATE_DRAFT', type: 'COUNT', countSessionId: sessionId, shelf }),
-      });
-      // An open draft of this shelf is reused, so its earlier scans come back on screen.
-      const details = await api<{ scanEvents: ScanEvent[] }>(`/api/v1/mobile/drafts?id=${opened.id}`);
-      setScanList(linesFrom(details.scanEvents));
-      setDraft(opened);
-      setShelfInput('');
+  const openShelfNow = async (shelf: string) => {
+    if (!sessionId) throw new Error('Önce sayım oturumunu seçin.');
+    setError(null);
+    setMessage(null);
+    const opened = await api<ShelfDraft>('/api/v1/mobile/drafts', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'CREATE_DRAFT', type: 'COUNT', countSessionId: sessionId, shelf }),
     });
+    // An open draft of this shelf is reused, so its earlier scans come back on screen.
+    const details = await api<{ scanEvents: ScanEvent[] }>(`/api/v1/mobile/drafts?id=${opened.id}`);
+    setScanList(linesFrom(details.scanEvents));
+    showDraft(opened);
+    setShelfInput('');
+  };
 
-  const handleScan = (code: string) => {
-    if (!draft) {
-      openShelf(code);
-      return;
-    }
-    const draftId = draft.id;
+  const openShelf = (shelf: string) => enqueue(() => openShelfNow(shelf));
+
+  // With no shelf open, a scan is the shelf's barcode; after that, scans are products on it.
+  const handleScan = (code: string) =>
     enqueue(async () => {
+      if (!openDraft.current) {
+        await openShelfNow(code);
+        return;
+      }
       await api('/api/v1/mobile/drafts', {
         method: 'POST',
-        body: JSON.stringify({ action: 'ADD_SCAN', draftId, barcode: code }),
+        body: JSON.stringify({ action: 'ADD_SCAN', draftId: openDraft.current.id, barcode: code }),
       });
       triggerFeedback();
       setError(null);
@@ -142,15 +150,13 @@ export default function MobileCountPage() {
         return [{ barcode: code, count: (line?.count ?? 0) + 1 }, ...prev.filter((l) => l !== line)];
       });
     });
-  };
 
-  const handleUndo = () => {
-    if (!draft) return;
-    const draftId = draft.id;
+  const handleUndo = () =>
     enqueue(async () => {
+      if (!openDraft.current) return;
       const undone = await api<{ barcode: string }>('/api/v1/mobile/drafts', {
         method: 'POST',
-        body: JSON.stringify({ action: 'UNDO_LAST', draftId }),
+        body: JSON.stringify({ action: 'UNDO_LAST', draftId: openDraft.current.id }),
       });
       setScanList((prev) =>
         prev
@@ -160,17 +166,15 @@ export default function MobileCountPage() {
       setError(null);
       setMessage(`Son okutma geri alındı: ${undone.barcode}`);
     });
-  };
 
-  const handleSave = () => {
-    if (!draft) return;
-    const draftId = draft.id;
+  const handleSave = () =>
     enqueue(async () => {
+      if (!openDraft.current) return;
       const saved = await api<{ sessionNumber: string; locationCode: string; quantity: number }>(
-        `/api/v1/mobile/drafts/${draftId}/finalize`,
+        `/api/v1/mobile/drafts/${openDraft.current.id}/finalize`,
         { method: 'POST', body: '{}' }
       );
-      setDraft(null);
+      showDraft(null);
       setScanList([]);
       setError(null);
       setMessage(
@@ -178,17 +182,18 @@ export default function MobileCountPage() {
           'Stok, sayım masaüstünde tamamlanıp onaylanınca düzelir.'
       );
     });
-  };
 
   const handleChangeShelf = () => {
-    if (!draft) return;
-    const code = draft.location.code;
     const unsaved = scanList.length > 0;
     enqueue(async () => {
-      setDraft(null);
+      const closing = openDraft.current;
+      if (!closing) return;
+      showDraft(null);
       setScanList([]);
       setError(null);
-      setMessage(unsaved ? `${code} rafındaki okutmalar kaydedilmedi; bu rafı yeniden açınca kaldığınız yerden sürer.` : null);
+      setMessage(
+        unsaved ? `${closing.location.code} rafındaki okutmalar kaydedilmedi; bu rafı yeniden açınca kaldığınız yerden sürer.` : null
+      );
     });
   };
 

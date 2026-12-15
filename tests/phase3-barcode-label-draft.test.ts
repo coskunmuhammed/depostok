@@ -73,17 +73,13 @@ describe('Phase 3 Barcode Engine, Thermal Label & Draft Integration Test Suite',
   });
 
   it('1. Should calculate correct EAN-13 Modulo 10 Checksum and validate invalid checksums', () => {
-    const base12 = '869123456789';
-    const checksum = calculateEan13Checksum(base12);
-    expect(typeof checksum).toBe('number');
-    expect(checksum).toBeGreaterThanOrEqual(0);
-    expect(checksum).toBeLessThanOrEqual(9);
+    // Worked by hand: digits in odd places 8+9+2+4+6+8 = 37, in even places (6+1+3+5+7+9) x 3 = 93;
+    // 37 + 93 = 130, and 130 is already a multiple of 10.
+    expect(calculateEan13Checksum('869123456789')).toBe(0);
 
-    const validCode = `${base12}${checksum}`;
-    expect(validateEan13(validCode)).toBe(true);
-
-    const invalidCode = `${base12}${(checksum + 1) % 10}`;
-    expect(validateEan13(invalidCode)).toBe(false);
+    // An EAN-13 printed on retail goods, and the same code with its last digit changed.
+    expect(validateEan13('4006381333931')).toBe(true);
+    expect(validateEan13('4006381333932')).toBe(false);
   });
 
   it('2. Should generate unique barcodes under concurrent atomic requests without duplicates', async () => {

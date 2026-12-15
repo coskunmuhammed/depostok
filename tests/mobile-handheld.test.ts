@@ -175,6 +175,11 @@ describe('handheld count scans', () => {
     await expect(
       createOperationDraft({ tenantId, userId, type: DraftType.COUNT, countSessionId: session.id, shelf: store.locations[0].barcode! })
     ).rejects.toThrow(/bu sayımın deposunda değil/);
+
+    await completeCountSession({ tenantId, userId, sessionId: session.id });
+    await expect(
+      createOperationDraft({ tenantId, userId, type: DraftType.COUNT, countSessionId: session.id, shelf: 'E-01-01-01' })
+    ).rejects.toThrow(`${session.sessionNumber} sayımı devam etmiyor; okutma yapılamaz.`);
   });
 
   it('adds saved scans to the counted quantity of the shelf line, save after save', async () => {
