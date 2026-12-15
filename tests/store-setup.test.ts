@@ -240,4 +240,16 @@ describe('role permissions', () => {
     expect((await save(cashier.id, [...cashier.permissions, 'COST_VIEW'])).status).toBe(200);
     expect((await roleNamed('CASHIER')).permissions).toContain('COST_VIEW');
   });
+
+  // Intent (a bug fix): adding a user asks for the user management permission, so a «Kullanıcı ekleme»
+  // tick on the role screen let nobody add a user. That permission is no longer offered.
+  it('does not give a role the user adding permission, which adding a user does not check', async () => {
+    const cashier = await roleNamed('CASHIER');
+    const logged = await owner.auditLog.count({ where: { action: 'ROLE_PERMISSIONS_UPDATE' } });
+
+    expect((await save(cashier.id, [...cashier.permissions, 'USER_CREATE'])).status).toBe(200);
+
+    expect((await roleNamed('CASHIER')).permissions).not.toContain('USER_CREATE');
+    expect(await owner.auditLog.count({ where: { action: 'ROLE_PERMISSIONS_UPDATE' } })).toBe(logged);
+  });
 });

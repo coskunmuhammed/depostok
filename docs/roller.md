@@ -27,11 +27,13 @@ Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğun
 
 `LABEL_PRINT` yetkisi yalnızca menüdeki **Barkod ve Etiket** bağlantısını gösterir ya da gizler; sunucu bu yetkiyi denetlemez.
 
+Yeni kullanıcı eklemek (Kullanıcılar ekranındaki **Yeni Kullanıcı Ekle**) `USER_MANAGE` (Kullanıcı, PIN ve rol yetkisi yönetimi) ister. Sunucu `USER_CREATE` yetkisini denetlemez; bu yüzden «Kullanıcı ekleme» kutusu **Rol yetkileri** ekranında yoktur. Bu kutuyu daha önce bir rolde işaretlemiş mağazada işaret veritabanında kalır ama hiçbir işlemi açmaz.
+
 <!-- roller-tablosu:baslangic -->
 | Yetki kodu | Bölüm | Yetki | Yönetici | Mağaza müdürü | Kasiyer | Satış personeli | Depo personeli | Sayım personeli |
 | --- | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `USER_VIEW` | Kullanıcılar | Kullanıcıları görme | ✓ | ✓ |  |  |  |  |
-| `USER_CREATE` | Kullanıcılar | Kullanıcı ekleme | ✓ |  |  |  |  |  |
+| `USER_CREATE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `USER_UPDATE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `USER_DELETE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `USER_MANAGE` | Kullanıcılar | Kullanıcı, PIN ve rol yetkisi yönetimi | ✓ |  |  |  |  |  |

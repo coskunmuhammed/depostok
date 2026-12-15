@@ -16,7 +16,8 @@ type Label = [group: string, label: string];
 // The record is keyed by every code, so a new one does not compile until it is placed here.
 export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   USER_VIEW: ['Kullanıcılar', 'Kullanıcıları görme'],
-  USER_CREATE: ['Kullanıcılar', 'Kullanıcı ekleme'],
+  // Adding a user (POST /api/users) asks for USER_MANAGE.
+  USER_CREATE: null,
   USER_UPDATE: null,
   USER_DELETE: null,
   USER_MANAGE: ['Kullanıcılar', 'Kullanıcı, PIN ve rol yetkisi yönetimi'],
