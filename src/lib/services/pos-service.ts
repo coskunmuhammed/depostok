@@ -859,8 +859,9 @@ export async function getSaleDetail(auth: AuthContext, saleId: string) {
       where: { id: saleId, tenantId: auth.tenantId },
       include: {
         register: true,
-        registerSession: { include: { user: true } },
-        user: { select: { id: true, name: true, email: true } },
+        // Everyone who may view sales reads this, cashiers included; a user row also holds the password and PIN hashes.
+        registerSession: { include: { user: { select: { id: true, name: true } } } },
+        user: { select: { id: true, name: true } },
         branch: true,
         warehouse: true,
         customer: { select: { firstName: true, lastName: true } },
