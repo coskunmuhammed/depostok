@@ -2,6 +2,7 @@
 // the till says which sale was recorded until the cart is cleared.
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const prisma = new PrismaClient();
 const run = Date.now().toString(36).toUpperCase();
@@ -42,7 +43,8 @@ test('a changed cart after a lost answer does not sell the first items again', a
 
   await page.goto('/pos');
   await expect(page.getByText('OTURUM AÇIK')).toBeVisible();
-  await scan();
+  // In the suite's order this is the first scan, so its lookup also waits for next dev to compile the route.
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, scan);
   await expect(page.getByText(`Barkod: ${barcode.code}`)).toBeVisible();
 
   // The server records the sale, the till never hears of it.
