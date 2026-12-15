@@ -71,7 +71,7 @@ async function openTill(page: Page, till: Till) {
 async function scan(page: Page, till: Till) {
   const box = page.locator('input[data-scanner-capture]');
   await box.fill(till.barcode);
-  await box.press('Enter');
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, () => box.press('Enter'));
   await expect(page.getByLabel(`Satır indirimi ${till.productName}`)).toBeVisible();
 }
 
@@ -467,4 +467,36 @@ test('the price list of the selected customer group prices the sale at the till'
   const line = await prisma.saleItem.findFirstOrThrow({ where: { sale: { registerSessionId: till.sessionId } } });
   expect([Number(line.unitPrice), Number(line.originalUnitPrice)]).toEqual([400, 500]);
   await context.close();
+});
+
+// Intent (the ask): the till's line discount and the cash received take an amount typed with a decimal comma as
+// typed, or refuse it, in an English-language browser, where a number box read "12,50" as 1250.
+test.describe('till money boxes typed with a decimal comma in an English-language browser', () => {
+  test.use({ locale: 'en-US' });
+
+  test('a line discount and the cash received typed with a comma are read as typed', async ({ page, request }) => {
+    const till = await makeTill(request, 'VIRGUL');
+    await openTill(page, till);
+    await scan(page, till);
+    const discount = page.getByLabel(`Satır indirimi ${till.productName}`);
+    await discount.pressSequentially('12.345');
+    await expect(discount).toHaveAttribute('aria-invalid', 'true');
+    await pay(page);
+    await expect(page.getByText(`Satır indirimi anlaşılmadı: ${till.productName}.`, { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Onayla ve Satışı Tamamla' })).toBeHidden();
+    expect(await paymentsOf(till)).toEqual([]);
+
+    await discount.fill('');
+    await discount.pressSequentially('12,50');
+    await pay(page);
+    await page.getByLabel('Alınan Nakit Tutar').pressSequentially('500,50');
+    // 500 less the 12,50 discount is 487,50 due.
+    await expect(page.getByText('Para Üstü:').locator('..')).toContainText('13.00 ₺');
+    await confirmPayment(page);
+    await saleDone(page);
+
+    expect(await paymentsOf(till)).toEqual([['CASH', 487.5]]);
+    const lines = await prisma.saleItem.findMany({ where: { sale: { registerSessionId: till.sessionId } } });
+    expect(lines.map((l) => Number(l.discountAmount))).toEqual([12.5]);
+  });
 });

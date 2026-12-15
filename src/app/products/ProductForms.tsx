@@ -5,6 +5,7 @@ import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import { Modal } from '@/components/ui/Modal';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 const INPUT = 'w-full text-xs border border-slate-300 rounded-lg p-2 font-semibold';
 const PRIMARY = 'bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-lg disabled:opacity-50';
@@ -97,6 +98,12 @@ export function NewProductModal({ onClose, onSaved }: { onClose: () => void; onS
       setError('Varyant üretmek için hem beden hem renk girin.');
       return;
     }
+    const purchasePrice = parseMoneyInput(form.purchasePrice);
+    const salePrice = parseMoneyInput(form.salePrice);
+    if (purchasePrice === null || salePrice === null) {
+      setError(`${purchasePrice === null ? 'Alış' : 'Satış'} fiyatı anlaşılmadı. ${MONEY_INPUT_HINT}`);
+      return;
+    }
     setIsSaving(true);
     setError('');
     let productId = createdId;
@@ -110,8 +117,8 @@ export function NewProductModal({ onClose, onSaved }: { onClose: () => void; onS
             brandId: form.brandId || undefined,
             categoryId: form.categoryId || undefined,
             season: form.season.trim() || undefined,
-            purchasePrice: Number(form.purchasePrice),
-            salePrice: Number(form.salePrice),
+            purchasePrice,
+            salePrice,
             vatRate: Number(form.vatRate),
             criticalStockLevel: Number(form.criticalStockLevel),
           }),
@@ -148,8 +155,8 @@ export function NewProductModal({ onClose, onSaved }: { onClose: () => void; onS
               {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label="Alış fiyatı (TL)"><input required type="number" min="0" step="0.01" {...bind('purchasePrice')} /></Field>
-          <Field label="Satış fiyatı (TL)"><input required type="number" min="0" step="0.01" {...bind('salePrice')} /></Field>
+          <Field label="Alış fiyatı (TL)"><input required type="text" inputMode="decimal" {...bind('purchasePrice')} /></Field>
+          <Field label="Satış fiyatı (TL)"><input required type="text" inputMode="decimal" {...bind('salePrice')} /></Field>
           <Field label="KDV (%)"><input required type="number" min="0" max="100" step="0.01" {...bind('vatRate')} /></Field>
           <Field label="Kritik stok seviyesi"><input required type="number" min="0" step="1" {...bind('criticalStockLevel')} /></Field>
           <Field label="Sezon"><input {...bind('season')} /></Field>

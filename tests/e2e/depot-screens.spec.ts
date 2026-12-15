@@ -369,3 +369,29 @@ test('an empty tenant sees empty states and its own name, not another tenant or 
     await prisma.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
   }
 });
+
+// Intent (the ask): the product form's purchase and sale price boxes save "152,50" as 152,50 or refuse the entry,
+// and never save 15250, which a number box in an English-language browser made of those keys.
+test.describe('product prices typed with a decimal comma in an English-language browser', () => {
+  test.use({ locale: 'en-US' });
+
+  test('products: prices typed with a comma are saved as typed, and a grouped price is refused', async ({ page }) => {
+    const name = `Keten Ceket ${run}`;
+    await page.goto('/products');
+    await page.getByRole('button', { name: 'Yeni Ürün Oluştur' }).click();
+    await page.getByLabel('Ürün adı').fill(name);
+    await page.getByLabel('Stok kodu (SKU)').fill(`CKT-${run}`);
+    await page.getByLabel('Alış fiyatı (TL)').pressSequentially('1.234,50');
+    await page.getByLabel('Satış fiyatı (TL)').pressSequentially('349,90');
+    await page.getByRole('button', { name: 'Kaydet' }).click();
+    await expect(page.getByText('Alış fiyatı anlaşılmadı.', { exact: false })).toBeVisible();
+    expect(await prisma.product.count({ where: { name } })).toBe(0);
+
+    await page.getByLabel('Alış fiyatı (TL)').fill('');
+    await page.getByLabel('Alış fiyatı (TL)').pressSequentially('152,50');
+    await page.getByRole('button', { name: 'Kaydet' }).click();
+    await expect(page.getByLabel('Ürün adı')).toBeHidden();
+    const product = await prisma.product.findFirstOrThrow({ where: { name } });
+    expect([Number(product.purchasePrice), Number(product.salePrice)]).toEqual([152.5, 349.9]);
+  });
+});

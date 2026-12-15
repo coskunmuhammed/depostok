@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { formatCurrency } from '@/lib/utils/currency-parser';
+import { formatCurrency, parseMoneyInput } from '@/lib/utils/currency-parser';
 
 interface ReceiptLine {
   variantId: string;
@@ -23,17 +23,6 @@ interface ReceiptLine {
 function recordedCost(...costs: Array<number | null | undefined>): string {
   const cost = costs.find((c) => typeof c === 'number' && c > 0);
   return cost === undefined ? '' : String(cost);
-}
-
-/**
- * The typed unit cost, or null while the box is empty or holds something that is not a cost.
- * The cost box is a text box because a number box reads a typed "152,50" as 15250 in a browser whose
- * language groups thousands with a comma. One separator with at most two decimals is a cost; a grouped
- * amount such as "1.234,50" is refused rather than read one way or the other.
- */
-function parseUnitCost(value: string): number | null {
-  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
 }
 
 export default function MobileReceivePage() {
@@ -155,7 +144,7 @@ export default function MobileReceivePage() {
       return;
     }
 
-    const withoutCost = scannedItems.filter((i) => parseUnitCost(i.unitCost) === null);
+    const withoutCost = scannedItems.filter((i) => parseMoneyInput(i.unitCost) === null);
     if (withoutCost.length > 0) {
       setError(
         `Birim maliyeti eksik ya da hatalı kalem var: ${withoutCost.map((i) => i.productName).join(', ')}. İrsaliyedeki birim fiyatı yazın (ör. 152,50).`
@@ -183,7 +172,7 @@ export default function MobileReceivePage() {
             acceptedQuantity: i.acceptedQuantity,
             damagedAcceptedQuantity: i.damagedAcceptedQuantity,
             rejectedQuantity: i.rejectedQuantity,
-            unitCostSnapshot: parseUnitCost(i.unitCost),
+            unitCostSnapshot: parseMoneyInput(i.unitCost),
           })),
         }),
       });
@@ -426,7 +415,7 @@ export default function MobileReceivePage() {
                       setScannedItems((prev) => prev.map((line, i) => (i === idx ? { ...line, unitCost } : line)));
                     }}
                     className={`w-full bg-slate-900 border rounded px-1.5 py-1 text-slate-100 font-mono ${
-                      parseUnitCost(item.unitCost) === null ? 'border-amber-500' : 'border-slate-700'
+                      parseMoneyInput(item.unitCost) === null ? 'border-amber-500' : 'border-slate-700'
                     }`}
                   />
                   {item.costNote && !item.unitCost && <p className="text-amber-400">{item.costNote}</p>}

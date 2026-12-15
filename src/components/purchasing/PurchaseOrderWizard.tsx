@@ -9,14 +9,20 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, lineTotal, VariantOption } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT, UNIT_PRICE_DECIMALS } from '@/lib/utils/currency-parser';
 
 interface Line {
   variant: VariantOption;
   quantity: number;
-  unitCost: number;
+  /** The money boxes' text as typed; read with parseMoneyInput. */
+  unitCost: string;
   vatRate: number;
-  discount: number;
+  discount: string;
 }
+
+/** An empty discount box is no discount; an empty cost box is not a cost. */
+const costOf = (line: Line) => parseMoneyInput(line.unitCost, UNIT_PRICE_DECIMALS);
+const discountOf = (line: Line) => (line.discount.trim() === '' ? 0 : parseMoneyInput(line.discount));
 
 const STEPS: StepItem[] = [
   { id: 1, title: 'Tedarikçi' },
@@ -53,7 +59,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
     setLines((prev) =>
       prev.some((l) => l.variant.id === variant.id)
         ? prev.map((l) => (l.variant.id === variant.id ? { ...l, quantity: l.quantity + 1 } : l))
-        : [...prev, { variant, quantity: 1, unitCost: variant.cost, vatRate: variant.vatRate, discount: 0 }]
+        : [...prev, { variant, quantity: 1, unitCost: String(variant.cost), vatRate: variant.vatRate, discount: '0' }]
     );
   };
 
@@ -69,7 +75,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
 
   const supplier = suppliers.find((s) => s.id === supplierId);
   const warehouse = warehouses.find((w) => w.id === warehouseId);
-  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, l.unitCost, l.vatRate, l.discount), 0);
+  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, costOf(l) ?? 0, l.vatRate, discountOf(l) ?? 0), 0);
 
   const submit = async () => {
     if (!supplierId || !warehouseId || lines.length === 0) {
@@ -78,6 +84,12 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
     }
     if (lines.some((l) => l.quantity < 1)) {
       setError('Sipariş miktarı en az 1 olmalıdır.');
+      return;
+    }
+    const unreadable = lines.find((l) => costOf(l) === null || discountOf(l) === null);
+    if (unreadable) {
+      const field = costOf(unreadable) === null ? 'Birim maliyet' : 'Satır iskontosu';
+      setError(`${field} anlaşılmadı: ${unreadable.variant.label}. ${MONEY_INPUT_HINT}`);
       return;
     }
     setSubmitting(true);
@@ -90,9 +102,9 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
           productId: l.variant.productId,
           variantId: l.variant.id,
           orderedQuantity: l.quantity,
-          unitCost: l.unitCost,
+          unitCost: costOf(l),
           vatRate: l.vatRate,
-          discountAmount: l.discount,
+          discountAmount: discountOf(l),
         })),
       });
       onCreated();
@@ -103,7 +115,7 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
     }
   };
 
-  const numberInput = (line: Line, key: 'quantity' | 'unitCost' | 'vatRate' | 'discount', label: string) => (
+  const numberInput = (line: Line, key: 'quantity' | 'vatRate', label: string) => (
     <label className="block">
       <span className="font-semibold text-[10px]">{label}</span>
       <input
@@ -117,6 +129,20 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
             [key]: key === 'quantity' ? parseInt(e.target.value) || 0 : parseFloat(e.target.value) || 0,
           })
         }
+        className={fieldClass}
+      />
+    </label>
+  );
+
+  const moneyInput = (line: Line, key: 'unitCost' | 'discount', label: string) => (
+    <label className="block">
+      <span className="font-semibold text-[10px]">{label}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={`${label}: ${line.variant.sku}`}
+        value={line[key]}
+        onChange={(e) => update(line.variant.id, { [key]: e.target.value })}
         className={fieldClass}
       />
     </label>
@@ -206,12 +232,12 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
                 {step === 4 ? (
                   <>
                     {numberInput(l, 'quantity', 'Sipariş Miktarı')}
-                    {numberInput(l, 'unitCost', 'Birim Maliyet (₺)')}
+                    {moneyInput(l, 'unitCost', 'Birim Maliyet (₺)')}
                   </>
                 ) : (
                   <>
                     {numberInput(l, 'vatRate', 'KDV Oranı (%)')}
-                    {numberInput(l, 'discount', 'Satır İskontosu (₺)')}
+                    {moneyInput(l, 'discount', 'Satır İskontosu (₺)')}
                   </>
                 )}
               </div>
@@ -225,11 +251,14 @@ export function PurchaseOrderWizard({ onCreated }: { onCreated: () => void }) {
           <h4 className="font-bold text-sm text-slate-900 border-b pb-2">Sipariş Özeti</h4>
           <div><strong>Tedarikçi:</strong> {supplier?.company ?? 'Seçilmedi'}</div>
           <div><strong>Teslimat Deposu:</strong> {warehouse?.name ?? 'Seçilmedi'}</div>
-          {lines.map((l) => (
-            <div key={l.variant.id}>
-              {l.variant.label}: {l.quantity} × {formatCurrency(l.unitCost)}
-            </div>
-          ))}
+          {lines.map((l) => {
+            const cost = costOf(l);
+            return (
+              <div key={l.variant.id}>
+                {l.variant.label}: {l.quantity} × {cost === null ? 'birim maliyet anlaşılmadı' : formatCurrency(cost)}
+              </div>
+            );
+          })}
           <div className="pt-2 text-sm font-black text-slate-900 border-t">KDV Dahil Toplam: {formatCurrency(total)}</div>
         </div>
       )}

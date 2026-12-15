@@ -7,6 +7,7 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, VariantOption } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 interface Line {
   key: string;
@@ -15,7 +16,8 @@ interface Line {
   label: string;
   available: number;
   quantity: number;
-  unitCost: number;
+  /** The cost box's text as typed; read with parseMoneyInput. */
+  unitCost: string;
 }
 
 const STEPS: StepItem[] = [
@@ -56,7 +58,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
         label: `${v.label} — Raf ${s.locationCode}`,
         available: s.available,
         quantity: 1,
-        unitCost: v.cost,
+        unitCost: String(v.cost),
       }))
   );
 
@@ -76,6 +78,11 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
       setError(`İade miktarı 1 ile ${wrong.available} arasında olmalıdır: ${wrong.label}`);
       return;
     }
+    const unreadable = lines.find((l) => parseMoneyInput(l.unitCost) === null);
+    if (unreadable) {
+      setError(`Birim maliyet anlaşılmadı: ${unreadable.label}. ${MONEY_INPUT_HINT}`);
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -87,7 +94,7 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
           variantId: l.variantId,
           sourceLocationId: l.sourceLocationId,
           quantity: l.quantity,
-          unitCostSnapshot: l.unitCost,
+          unitCostSnapshot: parseMoneyInput(l.unitCost),
         })),
       });
       onCreated();
@@ -183,12 +190,11 @@ export function SupplierReturnWizard({ onCreated }: { onCreated: () => void }) {
                   <label className="block">
                     <span className="text-[10px] font-semibold">Birim Maliyet (₺)</span>
                     <input
-                      type="number"
-                      min={0}
-                      step={0.01}
+                      type="text"
+                      inputMode="decimal"
                       aria-label={`Birim Maliyet: ${l.label}`}
                       value={l.unitCost}
-                      onChange={(e) => update(l.key, { unitCost: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => update(l.key, { unitCost: e.target.value })}
                       className={fieldClass}
                     />
                   </label>

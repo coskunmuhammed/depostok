@@ -14,7 +14,7 @@ import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
 import type { FiscalState } from '@/lib/services/fiscal-service';
 import type { ReturnRefund } from '@/lib/services/sales-return-service';
-import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
+import { parseCurrencyInput, parseMoneyInput, MONEY_INPUT_HINT, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { formatNumber } from '@/lib/formatters';
 import {
   ShoppingCart,
@@ -63,6 +63,8 @@ interface CartItem {
   pricedFor?: string;
   quantity: number;
   discountAmount: number;
+  /** The discount box's text as typed, once it has been typed in; discountAmount is what it reads as. */
+  discountText?: string;
   vatRate: number;
   activeLocationStock: number;
 }
@@ -73,6 +75,10 @@ interface TillPrice {
   regularPrice: number;
   priceListName: string | null;
 }
+
+/** A line whose discount box holds text that is not an amount; nothing is sold or held while one does. */
+const unreadableDiscount = (item: CartItem) =>
+  item.discountText !== undefined && item.discountText.trim() !== '' && parseMoneyInput(item.discountText) === null;
 
 interface Register {
   id: string;
@@ -535,6 +541,8 @@ export default function PosTerminalPage() {
   const pointsUsed = selectedCustomer ? toMoney(Math.min(parseCurrencyInput(pointsInput), loyaltyPoints ?? 0)) : 0;
   const pointsTender = toMoney(Math.min(pointsUsed * DEFAULT_LOYALTY_POLICY.redeemRate, grandTotal - giftTender));
   const amountDue = toMoney(grandTotal - giftTender - pointsTender);
+  // The cash the customer handed over, for the change shown; a cash sale is booked at amountDue.
+  const cashGiven = parseMoneyInput(cashReceived);
 
   const resetTenders = () => {
     setGiftCode('');
@@ -581,12 +589,18 @@ export default function PosTerminalPage() {
     setCart((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const updateLineDiscount = (index: number, amount: number) => {
+  const updateLineDiscount = (index: number, text: string) => {
     setCart((prev) => {
       const updated = [...prev];
-      updated[index].discountAmount = Math.max(0, amount);
+      updated[index] = { ...updated[index], discountText: text, discountAmount: parseMoneyInput(text) ?? 0 };
       return updated;
     });
+  };
+
+  const refuseUnreadableDiscount = () => {
+    const line = cart.find(unreadableDiscount);
+    if (line) showToast(`Satır indirimi anlaşılmadı: ${line.productName}. ${MONEY_INPUT_HINT}`, 'error');
+    return !!line;
   };
 
   // One sale's buyer is never offered to the next, and a new cart is a new sale.
@@ -643,8 +657,10 @@ export default function PosTerminalPage() {
       } else if (e.key === 'F6' && cart.length > 0) {
         e.preventDefault();
         const disc = prompt('Sepet indirimi tutarı girin (₺):', '0');
-        if (disc && !isNaN(Number(disc))) {
-          setCartDiscount(Math.max(0, Number(disc)));
+        if (disc !== null) {
+          const amount = parseMoneyInput(disc);
+          if (amount === null) showToast(`Sepet indirimi anlaşılmadı. ${MONEY_INPUT_HINT}`, 'error');
+          else setCartDiscount(amount);
         }
       } else if (e.key === 'F7') {
         e.preventDefault();
@@ -659,7 +675,7 @@ export default function PosTerminalPage() {
       } else if (e.key === 'F10' || e.key === 'F12') {
         e.preventDefault();
         if (cart.length > 0 && activeSession) {
-          setShowPaymentModal(true);
+          if (!refuseUnreadableDiscount()) setShowPaymentModal(true);
         } else if (!activeSession) {
           showToast('Satış yapabilmek için önce kasayı açmalısınız', 'error');
         }
@@ -686,7 +702,7 @@ export default function PosTerminalPage() {
 
   // Hold Sale
   const handleHoldSale = async () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || refuseUnreadableDiscount()) return;
     try {
       const res = await fetch('/api/v1/sales', {
         method: 'POST',
@@ -807,7 +823,7 @@ export default function PosTerminalPage() {
       showToast('Çevrimdışı durumda satış tamamlanamaz! Lütfen internet bağlantısını kontrol ediniz.', 'error');
       return;
     }
-    if (cart.length === 0 || !activeSession) return;
+    if (cart.length === 0 || !activeSession || refuseUnreadableDiscount()) return;
     if (unpricedKey) {
       setPriceRetry((n) => n + 1);
       showToast('Fiyatlar seçili kasa ve müşteriye göre güncelleniyor; birazdan tekrar deneyin.', 'info');
@@ -1301,15 +1317,18 @@ export default function PosTerminalPage() {
                     {/* Discount */}
                     <div className="w-24 text-right">
                       <input
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         aria-label={`Satır indirimi ${item.productName}`}
-                        value={item.discountAmount || ''}
+                        aria-invalid={unreadableDiscount(item)}
+                        title={unreadableDiscount(item) ? MONEY_INPUT_HINT : undefined}
+                        value={item.discountText ?? (item.discountAmount ? String(item.discountAmount) : '')}
                         placeholder="-"
                         onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => updateLineDiscount(idx, Number(e.target.value))}
-                        className="w-20 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-right font-bold text-amber-400 placeholder-slate-600 focus:border-amber-500 focus:outline-none"
+                        onChange={(e) => updateLineDiscount(idx, e.target.value)}
+                        className={`w-20 bg-slate-950 border rounded-lg px-2 py-1 text-right font-bold text-amber-400 placeholder-slate-600 focus:outline-none ${
+                          unreadableDiscount(item) ? 'border-rose-500 focus:border-rose-400' : 'border-slate-800 focus:border-amber-500'
+                        }`}
                       />
                     </div>
 
@@ -1435,7 +1454,7 @@ export default function PosTerminalPage() {
           <div className="space-y-3 pt-4 border-t border-slate-800">
             <button
               disabled={cart.length === 0 || !activeSession}
-              onClick={() => setShowPaymentModal(true)}
+              onClick={() => !refuseUnreadableDiscount() && setShowPaymentModal(true)}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-lg tracking-wide shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-98"
             >
               <CheckCircle2 className="w-6 h-6" /> SATIŞI TAMAMLA (F12)
@@ -1587,7 +1606,9 @@ export default function PosTerminalPage() {
                 <div>
                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Alınan Nakit Tutar</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Alınan Nakit Tutar"
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
                     placeholder={amountDue.toFixed(2)}
@@ -1616,11 +1637,14 @@ export default function PosTerminalPage() {
                 </div>
 
                 {/* Change Calculation */}
-                {Number(cashReceived) >= amountDue && (
+                {cashGiven !== null && cashGiven >= amountDue && (
                   <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 flex justify-between items-center text-emerald-400 font-bold text-lg">
                     <span>Para Üstü:</span>
-                    <span>{(Number(cashReceived) - amountDue).toFixed(2)} ₺</span>
+                    <span>{(cashGiven - amountDue).toFixed(2)} ₺</span>
                   </div>
+                )}
+                {cashGiven === null && cashReceived.trim() !== '' && (
+                  <p role="alert" className="text-sm font-bold text-amber-400">Alınan nakit anlaşılmadı. {MONEY_INPUT_HINT}</p>
                 )}
               </div>
             )}
