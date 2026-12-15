@@ -511,7 +511,7 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
 // price list price, the bulk price change value and the till's mixed payment parts, given "1.000" or "1,000", save 1000
 // or are refused with an example; none saves 1. Points to spend at the till read through the same rule, and so does
 // the cash counted at day close. The opening cash of a till session, given the same, opens the till at 1000 or is
-// refused with an example; it never opens at 1 (a later ask).
+// refused with an example; it never opens at 1.
 test.describe('money boxes given an amount with a thousands separator', () => {
   const grouped = ['1.000', '1,000'];
   const refusal = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
