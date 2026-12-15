@@ -71,7 +71,7 @@ async function openTill(page: Page, till: Till) {
 async function scan(page: Page, till: Till) {
   const box = page.locator('input[data-scanner-capture]');
   await box.fill(till.barcode);
-  await box.press('Enter');
+  await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, () => box.press('Enter'));
   await expect(page.getByLabel(`Satır indirimi ${till.productName}`)).toBeVisible();
 }
 
