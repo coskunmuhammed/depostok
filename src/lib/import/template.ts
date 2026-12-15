@@ -1,7 +1,7 @@
 // Downloadable templates. The XLSX is written by hand (four XML parts) with text cells, so Excel
 // keeps barcodes as typed instead of turning them into 8,69E+12.
 import { strToU8, zipSync } from 'fflate';
-import { escapeCsvCell } from '@/lib/csv';
+import { csvFile, escapeCsvCell } from '@/lib/csv';
 
 // XML 1.0 has no way to carry most control characters, escaped or not.
 const printable = (value: string) =>
@@ -42,9 +42,9 @@ export function buildXlsx(rows: string[][]): Uint8Array {
   return zipSync(Object.fromEntries(Object.entries(files).map(([path, xml]) => [path, strToU8(xml)])));
 }
 
-/** ";" separated with a BOM: what Excel opens into columns on a Turkish computer. */
+/** Without the tables' ="…" and decimal-comma cells, which the import would read back as written, not as typed. */
 export function buildCsv(rows: string[][]): string {
-  return '\uFEFF' + rows.map((row) => row.map(escapeCsvCell).join(';')).join('\r\n');
+  return csvFile(rows, escapeCsvCell);
 }
 
 export function templateResponse(rows: string[][], format: string | null, fileName: string): Response {
