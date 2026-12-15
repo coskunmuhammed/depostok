@@ -419,7 +419,7 @@ export default function MobileReceivePage() {
                     type="text"
                     inputMode="decimal"
                     autoComplete="off"
-                    placeholder="İrsaliyedeki birim fiyat (ör. 152,50)"
+                    placeholder="ör. 152,50"
                     value={item.unitCost}
                     onChange={(e) => {
                       const unitCost = e.target.value;
