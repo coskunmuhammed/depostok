@@ -86,6 +86,12 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 15 Aralık 2026 | Sayım taslağı eşitlenince okutmaların kaydedildiğini ve stoğun değişmediğini bekleyen test (`tests/draft-finalize-transfer.test.ts`) silinir. | Mobil sayım taslakları artık bir sayım oturumuna işleniyor; o test gerçek davranışı anlatmıyordu. | Uygulandı |
 
+## Kasada tutar girişi
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 15 Aralık 2026 | Gün sonu kapanışındaki **Sayın Kasa Nakit Tutarı** kutusu da tutarı yazıldığı gibi okur; binlik ayırıcılı sayım (`1.000`, `1,000`) örnekli uyarıyla reddedilir ve kasa kapanmaz. | Kutu `1.000` sayımını 1 ₺ okuyordu; fark yönetici onayıyla kapanınca kasa 999 ₺ eksik kaydediliyordu. Aynı dosyada, aynı okuyucuyla küçük bir iş; bedeli, değişikliğin ilk istekte sayılmayan bir kutuya da dokunması. | Uygulandı |
+
 ## Bekleyen kararlar
 
 Bunlar henüz karara bağlanmadı:
