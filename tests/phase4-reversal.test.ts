@@ -3,6 +3,7 @@ import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient, MovementType } from '@prisma/client';
 import { executeStockMovement } from '../src/lib/services/ledger-service';
+import { LedgerError } from '../src/lib/errors/ledger-errors';
 import { reverseStockMovement } from '../src/lib/services/reversal-service';
 import { createProduct, generateProductVariants } from '../src/lib/services/product-service';
 import { createWarehouse, createShelfLocation } from '../src/lib/services/location-service';
@@ -101,6 +102,8 @@ describe('Phase 4 Reversal & Immutability Integration Test Suite', () => {
     await superuserPrisma.$disconnect();
   });
 
+  // Intent: a reversal undoes a movement's stock by a movement of its own, leaves the original as it was,
+  // and a movement already reversed is not reversed a second time.
   it('1. Should perform reversal movement, swap locations, restore stock balance, and preserve original movement unchanged', async () => {
     // 1. Initial Receipt: +50 to Location A
     const mReceipt = await executeStockMovement({
@@ -161,6 +164,7 @@ describe('Phase 4 Reversal & Immutability Integration Test Suite', () => {
     ).rejects.toThrow(/zaten/);
   });
 
+  // Intent: a completed movement is corrected only by a reversal; the database refuses to change or delete it.
   it('2. Should reject direct UPDATE or DELETE on COMPLETED movement via PostgreSQL Immutability Trigger', async () => {
     const movement = await executeStockMovement({
       tenantId,
@@ -186,4 +190,85 @@ describe('Phase 4 Reversal & Immutability Integration Test Suite', () => {
       })
     ).rejects.toThrow(/COMPLETED/);
   });
+
+  const stockAt = async (locationId: string) =>
+    (await superuserPrisma.stockBalance.findFirst({ where: { tenantId, locationId, variantId } }))?.quantity ?? 0;
+  const reversalsOf = (movementId: string) =>
+    superuserPrisma.stockMovement.count({ where: { tenantId, reversalOfMovementId: movementId } });
+  const tryReverse = (movementId: string) =>
+    reverseStockMovement({ tenantId, userId, movementId, reason: 'Belge yerine stoktan geri alma' }).then(
+      () => null,
+      (error: LedgerError) => ({ code: error.code, status: error.statusCode, message: error.message })
+    );
+
+  // Intent: a stock movement a sale, return, goods receipt, supplier return or count booked is
+  // undone on that document; the server refuses to reverse it on its own.
+  it('3. Should refuse to reverse a movement of a document type and write nothing', async () => {
+    const book = (type: MovementType, line: { sourceLocationId?: string; targetLocationId?: string }) =>
+      executeStockMovement({
+        tenantId,
+        userId,
+        type,
+        idempotencyKey: `IDEM-DOC-${type}-${Date.now()}`,
+        items: [{ variantId, quantity: 2, ...line }],
+      });
+    const movements = [
+      await book(MovementType.MAL_KABUL, { targetLocationId: locationAId }),
+      await book(MovementType.SATIS, { sourceLocationId: locationAId }),
+      await book(MovementType.SATIS_IADE, { targetLocationId: locationAId }),
+      await book(MovementType.TEDARIKCI_IADE, { sourceLocationId: locationAId }),
+      await book(MovementType.SAYIM_DUZELTME, { targetLocationId: locationAId }),
+    ];
+    const before = await stockAt(locationAId);
+
+    for (const movement of movements) {
+      expect(await tryReverse(movement.id), movement.type).toMatchObject({ code: 'MOVEMENT_NOT_REVERSIBLE', status: 409 });
+      expect(await reversalsOf(movement.id), movement.type).toBe(0);
+    }
+    expect((await tryReverse(movements[4].id))?.message).toBe(
+      'Sayım Düzeltmesi hareketi stok ekranından geri alınmaz; kendi belgesinden düzeltilir.'
+    );
+    expect(await stockAt(locationAId)).toBe(before);
+  });
+
+  // Intent: a movement is undone once; undoing its reversal would book the original a second time.
+  it('4. Should refuse to reverse a reversal movement', async () => {
+    const transfer = await executeStockMovement({
+      tenantId,
+      userId,
+      type: MovementType.INTER_LOCATION_TRANSFER,
+      idempotencyKey: `IDEM-REV-OF-REV-${Date.now()}`,
+      items: [{ variantId, sourceLocationId: locationAId, targetLocationId: locationBId, quantity: 3 }],
+    });
+    const reversal = await reverseStockMovement({ tenantId, userId, movementId: transfer.id, reason: 'Yanlış rafa taşındı' });
+    const [a, b] = [await stockAt(locationAId), await stockAt(locationBId)];
+
+    expect(await tryReverse(reversal.id)).toEqual({
+      code: 'MOVEMENT_NOT_REVERSIBLE',
+      status: 409,
+      message: 'Geri alma hareketi geri alınamaz.',
+    });
+    expect(await reversalsOf(reversal.id)).toBe(0);
+    expect([await stockAt(locationAId), await stockAt(locationBId)]).toEqual([a, b]);
+  });
+
+  // Intent: a movement already reversed yields no second reversal, even when the requests arrive together.
+  it('5. Should write one reversal when the same movement is reversed by five requests at once', async () => {
+    const transfer = await executeStockMovement({
+      tenantId,
+      userId,
+      type: MovementType.INTER_LOCATION_TRANSFER,
+      idempotencyKey: `IDEM-REV-RACE-${Date.now()}`,
+      items: [{ variantId, sourceLocationId: locationAId, targetLocationId: locationBId, quantity: 4 }],
+    });
+    const [a, b] = [await stockAt(locationAId), await stockAt(locationBId)];
+
+    const outcomes = await Promise.all(Array.from({ length: 5 }, () => tryReverse(transfer.id)));
+
+    expect(outcomes.filter((outcome) => outcome === null)).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome?.code === 'MOVEMENT_ALREADY_REVERSED' && outcome.status === 409)).toHaveLength(4);
+    expect(await reversalsOf(transfer.id)).toBe(1);
+    expect([await stockAt(locationAId), await stockAt(locationBId)]).toEqual([a + 4, b - 4]);
+  });
 });
+

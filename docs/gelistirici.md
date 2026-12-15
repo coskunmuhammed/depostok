@@ -33,6 +33,13 @@ Eşleşti (`MATCHED`) sonucu alan bir faturanın eşleştirme kaydı (`MatchResu
 
   `POST /api/v1/invoices/{id}/approve` ve `/reject` gövdede `{ "reason": "..." }` ister ve yalnızca fark durumundaki faturada çalışır. Gövdede isteğe bağlı `matchedAt` (ekranda görülen eşleştirme kaydının zamanı) gönderilirse, fatura o zamandan sonra yeniden eşleşmişse karar 409 ile reddedilir. `PUT /api/v1/invoices/{id}` (düzeltme) ve `POST /api/v1/invoices/{id}/cancel` (gerekçeli iptal) yalnızca eşleşmemiş ya da fark durumundaki faturada çalışır.
 
+### Stok hareketi geri alma ucu
+
+`POST /api/v1/stock/movements/{id}/reverse` `STOCK_REVERSE` yetkisi ve gövdede en az 5 karakterlik `{ "reason": "..." }` ister. Hareketin kaynak ve hedefini yer değiştiren bir ters hareket yazar; eski hareket değişmez. Hangi hareketin geri alınabileceği `src/lib/movement-reversal.ts` içindeki `reversalRefusal` işlevindedir; stok ekranının **Geri Al** düğmesi de bu işleve bakar.
+
+- Belgeye bağlı hareket (satış, satış iadesi, mal kabul, tedarikçi iadesi, sayım düzeltmesi ya da satışa, iadeye veya siparişe bağlı hareket) ve bir geri alma hareketinin kendisi 409 `MOVEMENT_NOT_REVERSIBLE` ile reddedilir.
+- Zaten geri alınmış hareket 409 `MOVEMENT_ALREADY_REVERSED` ile reddedilir. Kontroller, ters hareket ve denetim kaydı tek işlemde yürür ve işlem önce asıl hareketin satırını kilitler: aynı hareket için aynı anda gelen istekler sıraya girer, ilki ters kaydı yazar, sonrakiler 409 alır.
+
 ## Yazar kasa ve e-Arşiv sağlayıcıları
 
 Yeni bir e-Arşiv sağlayıcısı için `src/lib/einvoice/types.ts` içindeki `EInvoiceProvider` arayüzünü uygulayın, sağlayıcıyı `src/lib/einvoice/index.ts` içine ekleyin ve `EINVOICE_PROVIDER` ile seçin. Geçmeden önce **Fiş Bekliyor** durumundaki faturalı satışları sonuçlandırın: bekleyen faturaya yeni entegratörden bakılır. Daha önce kesilen faturalar eski entegratörde kalır.

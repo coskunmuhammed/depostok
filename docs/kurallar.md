@@ -90,7 +90,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
   - Liste fiyatı o müşterinin standart fiyatıdır: indirim sayılmaz, fiyat değiştirme yetkisi ya da yönetici onayı istemez. Satış satırında ürünün kendi fiyatı da saklanır ve fiş önizlemesinde normal fiyat olarak görünür.
   - Pasif, tarihi dışında ya da TL dışında tutulan liste ve tarihi dışındaki liste kalemi uygulanmaz. Bir şubeye bağlı grup listesi yalnızca o şubenin kasalarında uygulanır; kasa değişince sepet yeniden fiyatlanır. Bir ürünü grubun birden çok listesi fiyatlıyorsa önceliği yüksek olan, öncelik eşitse en yeni liste geçerlidir.
   - «Tüm müşteriler» (gruba bağlı olmayan) listeler kasada henüz uygulanmaz. Toplu fiyat güncelleme ürünlerin kendi satış fiyatını değiştirir.
-- Stok hareketi geri alma, stok ekranındaki hareket geçmişindedir. Satış, iade ve mal kabul hareketleri buradan geri alınmaz.
+- Stok hareketi geri alma, stok ekranındaki hareket geçmişindedir ve `STOCK_REVERSE` yetkisi ister. Satış, satış iadesi, mal kabul, tedarikçi iadesi ve sayım düzeltmesi hareketleri buradan geri alınmaz; bunlar kendi belgesinden düzeltilir. Bir hareket yalnızca bir kez geri alınır; geri alma hareketinin kendisi de geri alınmaz. Sunucu bu kuralları ekrandan bağımsız uygular; aynı anda gönderilen iki istekten yalnızca biri ters kayıt yazar.
 
 ## Yazar kasa (ÖKC)
 

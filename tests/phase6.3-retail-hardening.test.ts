@@ -241,12 +241,14 @@ describe('Phase 6.3 Retail Hardening, Campaign Engine & Kasa Accounting Suite', 
       await prisma.$executeRawUnsafe(`ALTER TABLE "Sale" DISABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "SaleItem" DISABLE TRIGGER ALL;`);
       await prisma.tenant.delete({ where: { id: tenantId } });
+    } catch (e) {
+      console.log('Cleanup warning:', e);
+    } finally {
+      // Later files share this database and rely on these triggers, so they come back on even when the delete fails.
       await prisma.$executeRawUnsafe(`ALTER TABLE "StockMovement" ENABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" ENABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "Sale" ENABLE TRIGGER ALL;`);
       await prisma.$executeRawUnsafe(`ALTER TABLE "SaleItem" ENABLE TRIGGER ALL;`);
-    } catch (e) {
-      console.log('Cleanup warning:', e);
     }
   });
 

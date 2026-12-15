@@ -5,6 +5,7 @@ import { api, newRequestKey } from '@/lib/client/api';
 import { useApi, matchesSearch } from '@/lib/client/use-api';
 import { FormError } from '@/components/ui/FormError';
 import { MOVEMENT_LABELS, STATUS_LABELS } from '@/lib/movement-labels';
+import { reversalRefusal } from '@/lib/movement-reversal';
 import { AppShell } from '@/components/ui/AppShell';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DataTable, Column } from '@/components/ui/DataTable';
@@ -437,15 +438,7 @@ function HistoryDrawer({ item, onClose, onChanged }: { item: StockControlItem; o
     }
   };
 
-  // A movement that a sale, return or goods receipt booked is undone on that document, not here:
-  // reversing only the stock would leave the document saying it still happened.
-  const canReverse = (movement: any) =>
-    !movement.isReversal &&
-    !movement.reversedByMovement &&
-    !movement.saleId &&
-    !movement.salesReturnId &&
-    !movement.purchaseOrderId &&
-    !['MAL_KABUL', 'SATIS', 'SATIS_IADE', 'TEDARIKCI_IADE', 'SAYIM_DUZELTME'].includes(movement.type);
+  const canReverse = (movement: any) => !movement.reversedByMovement && reversalRefusal(movement) === null;
 
   return (
     <Drawer isOpen onClose={onClose} title={`Hareket Geçmişi — ${item.variantSku}`}>
