@@ -8,10 +8,12 @@ import { SessionClosureModal } from '@/components/pos/session-closure-modal';
 import { CashMovementModal } from '@/components/pos/cash-movement-modal';
 import { CustomerPickerModal, type PosCustomer } from '@/components/pos/customer-picker-modal';
 import { ManagerPinModal } from '@/components/pos/manager-pin-modal';
+import { ReturnRefundSummary } from '@/components/pos/return-refund-summary';
 import { api } from '@/lib/client/api';
 import { DEFAULT_LOYALTY_POLICY } from '@/lib/loyalty-policy';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
 import type { FiscalState } from '@/lib/services/fiscal-service';
+import type { ReturnRefund } from '@/lib/services/sales-return-service';
 import { parseCurrencyInput, formatCurrency, sanitizeTypingInput } from '@/lib/utils/currency-parser';
 import { formatNumber } from '@/lib/formatters';
 import {
@@ -155,6 +157,7 @@ export default function PosTerminalPage() {
   const [foundSaleToReturn, setFoundSaleToReturn] = useState<any>(null);
   const [returnItemsSelection, setReturnItemsSelection] = useState<Record<string, { qty: number; isDamaged: boolean }>>({});
   const [isProcessingReturn, setIsProcessingReturn] = useState(false);
+  const [returnRefund, setReturnRefund] = useState<{ refund: ReturnRefund | null; error: string; loading: boolean } | null>(null);
 
   // Session Open/Close Inputs
   const [openingCashInput, setOpeningCashInput] = useState<string>('500');
@@ -819,21 +822,60 @@ export default function PosTerminalPage() {
     }
   };
 
+  const chosenReturnItems = useCallback(
+    () =>
+      Object.entries(returnItemsSelection)
+        .filter(([_, val]) => val.qty > 0)
+        .map(([saleItemId, val]) => {
+          const item = foundSaleToReturn.items.find((i: any) => i.id === saleItemId);
+          return {
+            saleItemId,
+            variantId: item.variantId,
+            quantity: val.qty,
+            isDamaged: val.isDamaged,
+          };
+        }),
+    [foundSaleToReturn, returnItemsSelection]
+  );
+
+  // What the chosen pieces give back, and how, shown before the return is taken.
+  useEffect(() => {
+    const items = foundSaleToReturn && showReturnModal ? chosenReturnItems() : [];
+    if (items.length === 0) {
+      setReturnRefund(null);
+      return;
+    }
+    setReturnRefund((prev) => (prev ? { ...prev, loading: true } : prev));
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/v1/sales/${foundSaleToReturn.id}/return/preview`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        setReturnRefund(
+          data.success
+            ? { refund: data.data, error: '', loading: false }
+            : { refund: null, error: data.error || 'Geri ödeme hesaplanamadı', loading: false }
+        );
+      } catch {
+        if (!controller.signal.aborted) setReturnRefund({ refund: null, error: 'Geri ödeme hesaplanamadı', loading: false });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [foundSaleToReturn, showReturnModal, chosenReturnItems]);
+
   // Submit Sale Return
   const handleSubmitReturn = async () => {
     if (!foundSaleToReturn) return;
 
-    const returnItemsPayload = Object.entries(returnItemsSelection)
-      .filter(([_, val]) => val.qty > 0)
-      .map(([saleItemId, val]) => {
-        const item = foundSaleToReturn.items.find((i: any) => i.id === saleItemId);
-        return {
-          saleItemId,
-          variantId: item.variantId,
-          quantity: val.qty,
-          isDamaged: val.isDamaged,
-        };
-      });
+    const returnItemsPayload = chosenReturnItems();
 
     if (returnItemsPayload.length === 0) {
       showToast('İade edilecek en az bir ürün seçmelisiniz', 'error');
@@ -2112,6 +2154,12 @@ export default function PosTerminalPage() {
                     </div>
                   ))}
                 </div>
+
+                <ReturnRefundSummary
+                  refund={returnRefund?.refund ?? null}
+                  error={returnRefund?.error ?? ''}
+                  loading={returnRefund?.loading ?? false}
+                />
 
                 {foundSaleToReturn.buyerIssuesReturnInvoice && (
                   <label className="block text-xs text-slate-300 font-bold space-y-1">
