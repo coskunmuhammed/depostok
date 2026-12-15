@@ -98,16 +98,20 @@ describe('Finalizing a goods-receipt draft', () => {
 
   it('adds the pieces to the shelf they were scanned on when no target shelf is picked', async () => {
     const { variantId, barcode } = await newVariant();
-    const draft = await receiptDraft(barcode, [shelfA, shelfA, shelfA]);
+    const draft = await receiptDraft(barcode, [shelfA, shelfA, shelfA, shelfC]);
 
     const movement = await finalizeOperationDraft({ tenantId, userId, draftId: draft.id });
 
-    expect(await balances(variantId)).toEqual({ [shelfA]: 3 });
+    expect(await balances(variantId)).toEqual({ [shelfA]: 3, [shelfC]: 1 });
     expect(movement.type).toBe(MovementType.MAL_KABUL);
     const lines = await superuserPrisma.stockMovementItem.findMany({ where: { movementId: movement.id } });
-    expect(lines.map((l) => ({ source: l.sourceLocationId, target: l.targetLocationId, quantity: l.quantity }))).toEqual([
-      { source: null, target: shelfA, quantity: 3 },
-    ]);
+    expect(lines.map((l) => ({ source: l.sourceLocationId, target: l.targetLocationId, quantity: l.quantity }))).toEqual(
+      expect.arrayContaining([
+        { source: null, target: shelfA, quantity: 3 },
+        { source: null, target: shelfC, quantity: 1 },
+      ])
+    );
+    expect(lines).toHaveLength(2);
     expect((await superuserPrisma.operationDraft.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe('SYNCED');
   });
 
