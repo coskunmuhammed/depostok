@@ -45,6 +45,6 @@ Nakit girişi ve çıkışı kasiyerin yetkisinde değildir. Para hareketi gerek
 
 - Kutu kırmızı çerçeveliyse tutarı düzeltin: binlik ayırıcı (`1.000`) yerine `1000` yazın.
 - «Yetersiz stok» uyarısı çıkarsa, satış onaylanırken reddedilir. Ürünü sepetten çıkarın ya da adedini düşürün; kalan stok için müdüre haber verin.
-- Satır indirimi ya da sepet indirimi kasiyerin yetkisinde değilse ekranda «Satır indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı çıkar. Müdürü çağırın.
+- İndirim yetkiniz yoksa «Satır indirimi uygulama yetkiniz bulunmamaktadır.» ya da «Sepet indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı satış tamamlanırken çıkar. İndirimi kaldırın ya da müdürü çağırın.
 - Kasa oturumu kapalıyken satış yapılamaz.
 - Yönetici onayı istenirse yöneticiye sebebi söyleyin; onay yöneticinin PIN'iyle ya da kendi girişiyle verilir.

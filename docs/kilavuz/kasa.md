@@ -2,7 +2,7 @@
 
 **Menü:** Kasa (POS Terminali) · **Adres:** `/pos` · **Menüyü açan yetki:** `RETAIL_POS_ACCESS`
 
-Kasa ekranı satışın yapıldığı yerdir. Kasiyer ürünü barkodla ya da arayarak sepete ekler, gerekirse müşteri ve indirim girer, ödemeyi alır ve satışı tamamlar. Satış bekletilebilir, bekleyen satış geri alınabilir, satış iadesi alınabilir. Kasa oturumu açık değilse satış tamamlanamaz.
+Kasa ekranı satışın yapıldığı yerdir. Kasiyer ürünü barkodla ya da arayarak sepete ekler, gerekirse müşteri seçer, yetkisi varsa indirim girer, ödemeyi alır ve satışı tamamlar. Satış bekletilebilir, bekleyen satış geri alınabilir, satış iadesi alınabilir. Kasa oturumu açık değilse satış tamamlanamaz.
 
 ![Kasa ekranı, oturum kapalıyken](gorseller/kasa.png)
 
@@ -64,7 +64,8 @@ Tutar `500` ya da `152,50` biçiminde yazılır. `1.000` gibi binlik ayırıcıl
 - **Miktar:** Sepette değiştirmek istediğiniz satıra tıklayın; satır vurgulanır. Sonra **F4** yeni miktarı sorar. Satır seçili değilse F4 bir şey yapmaz.
 - **Sepet indirimi:** **F6**'ya basın, indirim tutarını ₺ olarak yazın. Tutar **Toplam İndirim** satırında görünür.
 - **Satır indirimi:** Satırın **İNDİRİM** kutusuna tutarı yazın. Kutu okunamayan bir tutar taşıyorsa kırmızı çerçevelenir ve satış tamamlanmaz.
-- Satır ve sepet indirimi kasiyerin yetkisinde olmayabilir. Satır indirimi yetkisi yoksa ekranda «Satır indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı çıkar; sepet indirimi yetkisi yoksa F6 indirim uygulamaz. Bu durumda mağaza müdürünü ya da yöneticiyi çağırın; müdür kendi girişiyle indirimi uygular ya da onay verir ([yönetici onayı](../kurallar.md#yönetici-onayı)).
+- İndirim yetki ister: satır indirimi için `RETAIL_DISCOUNT_LINE`, sepet indirimi için `RETAIL_DISCOUNT_CART`. Yetkisi olmayan kullanıcı indirimi ekranda girebilir, ama satış **Onayla ve Satışı Tamamla** ile tamamlanırken reddedilir: «Satır indirimi uygulama yetkiniz bulunmamaktadır.» ya da «Sepet indirimi uygulama yetkiniz bulunmamaktadır.» uyarısı çıkar. Bu durumda indirimi kaldırın (F6'ya 0 yazın; satırın **İNDİRİM** kutusunu boşaltın) ya da satışı müdürün kendi girişiyle tamamlamasını isteyin.
+- Yönetici onayı yalnız kasiyerin yüzde 10'luk indirim sınırını aşan indirimi açar; yetkisi olmayan bir indirimi açmaz ([yönetici onayı](../kurallar.md#yönetici-onayı)).
 
 ## Müşteri seç (F7)
 
