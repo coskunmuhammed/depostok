@@ -25,7 +25,7 @@ export async function recordCountDraft(input: RecordCountDraftInput) {
     }
     if (!draft.countSessionId || !draft.locationId) {
       throw new AppError(
-        `${draft.draftNumber} bir sayım oturumuna bağlı değil, sayıma işlenemez. Taslağı silip Mobil Sayım ekranında oturum ve raf seçerek yeniden okutun.`
+        'Bu taslak bir sayım oturumuna bağlı değil, sayıma işlenemez. Taslağı silip Mobil Sayım ekranında oturum ve raf seçerek yeniden okutun.'
       );
     }
 

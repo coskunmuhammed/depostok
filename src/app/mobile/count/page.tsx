@@ -278,7 +278,7 @@ export default function MobileCountPage() {
             <input
               value={shelfInput}
               onChange={(e) => setShelfInput(e.target.value)}
-              placeholder="Raf barkodunu okutun ya da kodunu yazın"
+              placeholder="Raf barkodu ya da raf kodu"
               className="w-full bg-slate-950 border border-slate-700 text-white font-mono text-sm p-3 rounded-xl focus:outline-none focus:border-cyan-500"
             />
           </label>
