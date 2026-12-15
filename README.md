@@ -135,6 +135,8 @@ Bu davranışlardaki seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KA
 
 `.env` dosyasındaki `RUNTIME_DATABASE_URL` ve `APP_DB_PASSWORD` değerlerini kontrol edin, sonra sırayla `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın. Yalnızca seed ile kurulan örnek mağazada ardından `npm run db:seed` çalıştırın; `/setup` ile kurulan mağazada çalıştırmayın.
 
+Kullanıcılar ekranından eklenen kullanıcıların şifresi bir süre veritabanına düz metin olarak yazıldı; bu kullanıcılar giriş yapamıyordu. `npx prisma migrate deploy` bu şifreleri bcrypt özetine çevirir: kullanıcı kendisine verilen şifreyle girer ve ilk girişte yeni şifre belirlemesi istenir. Çevrilecek şifre varsa göç PostgreSQL'in `pgcrypto` eklentisini kullanır; eklenti resmî PostgreSQL imajlarında bulunur, kurulu değilse göç onu kurar ve iş bitince kaldırır. Göçü çalıştıran hesap satır düzeyi güvenliği aşamıyorsa (süper kullanıcı değilse) göç sessizce geçmez, hata verir.
+
 ## Yönetici onayı
 
 Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kullanıcıdır.
@@ -199,6 +201,7 @@ Yazar kasa bağlantısı gerçek cihazda, Nilvera bağlantısı gerçek hesapla 
 - `prisma/migrations/20261214090000_matched_snapshot_own_status`: fatura eşleştirme kaydının tetikleyicisi, kaydın korunup korunmayacağına faturanın değil kaydın kendi durumuna bakarak karar verir.
 - `prisma/migrations/20261214120000_invoice_approval`: faturayı giren kişi ve onay ya da ret kararı alanları; onaylanmış ya da reddedilmiş fatura ile eşleştirme kaydı değiştirilemez.
 - `prisma/migrations/20261214150000_invoice_cancelled_status` ve `20261214150100_invoice_correction`: İptal Edildi durumu, yerine geçilen fatura alanı, iptal edilen faturanın numarasını serbest bırakan kısmi benzersizlik indeksi `InvoiceRecord_live_number_key` (yalnızca migration'da durur; `schema.prisma` bunu ifade edemez, `migrate dev` onun için bir `DROP INDEX` yazarsa o satırı silin) ve iptal edilmiş faturanın değiştirilemezliği.
+- `prisma/migrations/20261215120000_hash_plaintext_passwords`: Kullanıcılar ekranının düz metin olarak kaydettiği şifreleri bcrypt özetine çevirir ve o kullanıcılardan ilk girişte yeni şifre ister. `$2` ile başlayan değerleri bcrypt özeti (ya da POS test laboratuvarı kasiyerinin yer tutucusu) sayar ve dokunmaz; `$2` ile başlayan bir düz metin şifre de bu yüzden olduğu gibi kalır.
 
 Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 
