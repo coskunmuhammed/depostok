@@ -2,7 +2,7 @@
 
 Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne işe yaradığını, hangi yetkiyi istediğini, adım adım nasıl kullanıldığını, sık yapılan hataları ve ilgili kararları anlatır. Ekran adları panelde göründüğü gibi yazılır.
 
-Kılavuzda henüz sayfa yok; aşağıdaki liste, yazılacak sayfaların sırasını ve kapsamını verir. Sayfalar üç parça hâlinde eklenir: kasa ve satış, stok ve depo, satın alma ve yönetim. Ekran kuralları bugün [ekran kuralları](../kurallar.md) belgesindedir ve sayfalar yazıldıkça oraya taşınır.
+Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ve stok ekranlarının sayfaları kendi bölümleriyle eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
 
 Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
@@ -42,20 +42,20 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 ## Satın alma ve yönetim
 
-| Ekran | Adres | Menü |
-| --- | --- | --- |
-| Genel Bakış | `/` | Evet |
-| Satın Alma | `/purchase-orders` | Evet |
-| Tedarikçiler | `/suppliers` | Evet |
-| Tedarikçi İadeleri | `/supplier-returns` | Evet |
-| Faturalar | `/invoices` | Evet |
-| Raporlar | `/reports` | Evet |
-| Bildirimler | `/notifications` | Evet |
-| Kullanıcılar ve Rol yetkileri | `/users`, `/users/roles` | Evet |
-| Ayarlar | `/settings` | Evet |
-| Denetim Kayıtları | `/audit-logs` | Menüde yok (ana sayfadan açılır) |
-| Kasa Test Lab | `/pos/test-lab` | Menüde yok |
+| Ekran | Adres | Menü | Sayfa |
+| --- | --- | --- | --- |
+| Genel Bakış | `/` | Evet | [Genel Bakış](genel-bakis.md) |
+| Satın Alma | `/purchase-orders` | Evet | [Satın Alma](satin-alma.md) |
+| Tedarikçiler | `/suppliers` | Evet | [Tedarikçiler](tedarikciler.md) |
+| Tedarikçi İadeleri | `/supplier-returns` | Evet | [Tedarikçi İadeleri](tedarikci-iadeleri.md) |
+| Faturalar | `/invoices` | Evet | [Faturalar](faturalar.md) |
+| Raporlar | `/reports` | Evet | [Raporlar](raporlar.md) |
+| Bildirimler | `/notifications` | Evet | [Bildirimler](bildirimler.md) |
+| Kullanıcılar ve Rol yetkileri | `/users`, `/users/roles` | Evet | [Kullanıcılar ve Rol yetkileri](kullanicilar-ve-roller.md) |
+| Ayarlar | `/settings` | Evet | [Ayarlar](ayarlar.md) |
+| Denetim Kayıtları | `/audit-logs` | Menüde yok (ana sayfadan açılır) | [Denetim Kayıtları](denetim-kayitlari.md) |
+| Kasa Test Lab | `/pos/test-lab` | Menüde yok | Yok |
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır; bu klasör bu parçada depoya eklenmez, kılavuz sayfalarına alınan görüntüler sayfalarla birlikte eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır; bu klasör bu parçada depoya eklenmez, kılavuz sayfalarına alınan görüntüler sayfalarla birlikte eklenir.

@@ -6,32 +6,7 @@ Bu metin, kullanım kılavuzu sayfaları yazıldıkça ilgili sayfalara bölüne
 
 ## Fatura eşleştirme
 
-**Faturalar** ekranındaki fatura kayıt sihirbazı (`/invoices`, **Yeni Fatura Kaydet**) kalemleri seçilen mal kabulden doldurur: fatura miktarı, birim fiyat, satır iskontosu (₺) ve KDV oranı. Satır iskontosu siparişin satır iskontosundan gelir; mal kabul siparişin bir kısmını kapsıyorsa kabul edilen miktara düşen payı yazılır (100 ₺ iskontolu 10 adetlik satırın 5 adedi için 50 ₺). Değerler faturada yazana göre değiştirilir; kaydedince eşleştirme faturayı sipariş ve mal kabulle karşılaştırır.
-
-İskontosu olmayan satırda iskonto kutusu kapalıdır; yerinde **İskonto ekle** düğmesi durur ve basınca kutu açılır, imleç kutuya geçer. Siparişten iskonto gelen satırda kutu baştan açıktır.
-
-- Karar (14 Aralık 2026): iskonto siparişten gelir ama değiştirilebilir. Gerekçe: iskontolu siparişin ekrandan girilen faturası hep fiyat farkı veriyordu ve tedarikçinin faturası siparişten farklı olabilir.
-- Karar (14 Aralık 2026): satır iskontosu sürekli açık bir kutu değil, basınca açılan bir düğmedir; siparişten iskonto gelen satırda kutu açık gelir. Gerekçe: iskonto her satırda boş bir kutu olarak durmasın, gerektiğinde girilsin; siparişten gelen iskonto ise gizlenmesin.
-
-**Faturalar** ekranında (`/invoices`) bir faturaya tıklayınca ayrıntı paneli açılır: toplam fark ve KDV farkı, her kalemde faturadaki ve beklenen miktar, birim fiyat, iskonto, KDV oranı ve satır toplamı, farklı hücreler ve farkın türü. Faturadaki miktar beklenenden farklıysa iskonto hücresi, o miktar için anlaşılan iskontoyu da yazar ve buna göre işaretlenir. Daha eski bir eşleştirme kaydında beklenen iskonto görünmez.
-
-Fark çıkan fatura aynı panelden kapatılır: gerekçe yazılır ve **Farkı onayla** ya da **Reddet** denir. Panel faturayı gireni, karar vereni, zamanı ve gerekçeyi gösterir; karar denetim kaydına da yazılır ve değiştirilemez. Onaylanan ve reddedilen fatura ana sayfadaki fatura hatası sayısından düşer (sayı en geç 15 saniye içinde güncellenir).
-
-- Karar vermek `INVOICE_APPROVE` yetkisi ister (ekranda "Fatura farkını onaylama ve reddetme"); Yönetici ve Müdür rolünde açık başlar. Faturayı giren kişi kendi faturasının farkını da onaylayabilir. **Faturalar** ekranını bu yetki ya da fatura eşleştirme yetkisi (`INVOICE_MATCH_MANAGE`) açar; fatura girmek ve eşleştirmek yalnızca ikincisiyle olur.
-- Gerekçe hem onayda hem retde zorunludur.
-- **Yeniden Eşleştir** yalnızca henüz eşleştirilmemiş (**İnceleme Bekliyor**) faturada görünür.
-- Reddetme yalnızca depostok'taki kaydı kapatır; tedarikçiye ya da e-Fatura sistemine bir şey göndermez. Onaylanan fark stok maliyetine yansımaz.
-
-### Yanlış girilen faturayı düzeltme ve iptal
-
-Eşleşmemiş (İnceleme Bekliyor) ya da fark çıkmış faturanın ayrıntı panelinde, fatura eşleştirme yetkisi (`INVOICE_MATCH_MANAGE`) olan kullanıcı iki şey yapabilir:
-
-- **Faturayı düzelt:** sihirbaz kayıtlı değerlerle açılır (fatura no, tarih, miktar, birim fiyat, satır iskontosu, KDV oranı). Kaydedince toplamlar yeniden hesaplanır ve fatura aynı işlemde yeniden eşleştirilir; eski ve yeni değerler denetim kaydına yazılır. Tedarikçi ve mal kabul değiştirilemez, kalem eklenip çıkarılamaz.
-- **İptal et:** gerekçe ister. Fatura **İptal Edildi** durumuna geçer, ana sayfadaki fatura hata sayacından düşer ve aynı tedarikçi için aynı numara yeniden girilebilir.
-
-Eşleşmiş, onaylanmış, reddedilmiş ve iptal edilmiş faturada bu düğmeler yoktur. Yeni fatura girerken seçilen mal kabulün reddedilmiş ya da iptal edilmiş faturası varsa sihirbaz bunu gösterir ve yeni faturayı onun yerine geçen fatura olarak bağlar; mal kabulün başka bir faturası varsa uyarır.
-
-Bu seçimlerin tarihi ve gerekçesi [KARARLAR.md](KARARLAR.md) dosyasındadır.
+Fatura eşleştirme kuralları [Faturalar](kilavuz/faturalar.md) sayfasına taşındı.
 
 ## Ekranda tutar girişi
 
