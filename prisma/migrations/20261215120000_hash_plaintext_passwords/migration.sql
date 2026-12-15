@@ -3,8 +3,10 @@
 -- password they were given. Because it sat readable in the database, they must set a new one at
 -- their next sign-in.
 --
--- A value starting with "$2" is a bcrypt hash, or a placeholder written to look like one (the POS
--- test lab cashier's), never a password: hashing the placeholder would make it a working password.
+-- A value starting with "$2" is taken for a bcrypt hash, or for a placeholder written to look like
+-- one (the POS test lab cashier's), and left as it is: hashing the placeholder would make it a
+-- working password. The old endpoint accepted any text, so a plain text password that happens to
+-- start with "$2" also stays as it is, and that person still cannot sign in.
 --
 -- pgcrypto is needed only when there is something to hash and is dropped again if this created it,
 -- so new installs never need the extension.
