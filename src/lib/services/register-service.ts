@@ -21,7 +21,7 @@ export interface CreateRegisterInput {
 
 /**
  * The cash difference above which closing a session needs a manager's approval, from the store settings.
- * The close window shows this same reading, so the window asks for a manager exactly when the close does.
+ * The close window receives this same reading and compares its live difference against this amount.
  * A stored value that is not a number falls back to the default: the window receives it as JSON, where it
  * would arrive as null.
  */
