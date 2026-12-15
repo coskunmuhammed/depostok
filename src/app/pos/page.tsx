@@ -197,6 +197,10 @@ export default function PosTerminalPage() {
   const [showFiscalDialog, setShowFiscalDialog] = useState(false);
   const [fiscalProblem, setFiscalProblem] = useState<string | null>(null);
   const [hasFiscalDevice, setHasFiscalDevice] = useState(false);
+  // Saving a sale without sending it to the device; only for who holds RETAIL_SALE_WITHOUT_DEVICE, and never with an invoice.
+  const [skipDevice, setSkipDevice] = useState(false);
+  const [externalDocumentNo, setExternalDocumentNo] = useState('');
+  const [canSkipDevice, setCanSkipDevice] = useState(false);
   const [buyerInvoiceNo, setBuyerInvoiceNo] = useState('');
   const [returnOutcome, setReturnOutcome] = useState<{ returnId: string; returnNumber: string; saleDocument: string; buyerInvoiceNo?: string | null; refund: string | null } | null>(null);
 
@@ -241,6 +245,17 @@ export default function PosTerminalPage() {
         window.removeEventListener('offline', handleOffline);
       };
     }
+  }, []);
+
+  // Only whether the box is drawn: the server checks the permission on the sale.
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((data) => {
+        const user = data.user as { roles: string[]; permissions: string[] } | undefined;
+        setCanSkipDevice(!!user && (user.roles.includes('ADMIN') || user.permissions.includes('RETAIL_SALE_WITHOUT_DEVICE')));
+      })
+      .catch(() => {});
   }, []);
 
   // Load Registers on Mount
@@ -290,6 +305,8 @@ export default function PosTerminalPage() {
     setFiscalSale(null);
     setFiscalProblem(null);
     setHasFiscalDevice(false);
+    setSkipDevice(false);
+    setExternalDocumentNo('');
     fetch(`/api/v1/fiscal/connection?registerId=${selectedRegisterId}`)
       .then((r) => r.json())
       .then((data) => {
@@ -606,6 +623,8 @@ export default function PosTerminalPage() {
   // One sale's buyer is never offered to the next, and a new cart is a new sale.
   const forgetSale = () => {
     saleKey.current = null;
+    setSkipDevice(false);
+    setExternalDocumentNo('');
     setWantsInvoice(false);
     setInvoiceCustomer(NO_BUYER);
   };
@@ -870,7 +889,10 @@ export default function PosTerminalPage() {
           payments,
           cartDiscount,
           customerId: selectedCustomer?.id || undefined,
-          invoice: hasFiscalDevice && wantsInvoice ? invoiceCustomer : undefined,
+          invoice: hasFiscalDevice && wantsInvoice && !skipDevice ? invoiceCustomer : undefined,
+          withoutDevice: hasFiscalDevice && canSkipDevice && skipDevice ? true : undefined,
+          externalDocumentNo:
+            hasFiscalDevice && canSkipDevice && skipDevice && externalDocumentNo.trim() ? externalDocumentNo.trim() : undefined,
           idempotencyKey,
           managerApprovalId,
         }),
@@ -1658,9 +1680,39 @@ export default function PosTerminalPage() {
 
             {hasFiscalDevice && (
               <div className="space-y-3">
-                <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                {canSkipDevice && (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-sm font-bold text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={skipDevice}
+                        onChange={(e) => {
+                          setSkipDevice(e.target.checked);
+                          if (e.target.checked) setWantsInvoice(false);
+                        }}
+                      />
+                      Yazar kasaya göndermeden kaydet
+                    </label>
+                    {skipDevice && (
+                      <label className="block text-xs text-slate-400">
+                        Belge no (isteğe bağlı)
+                        <input
+                          value={externalDocumentNo}
+                          maxLength={64}
+                          onChange={(e) => setExternalDocumentNo(e.target.value)}
+                          className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white"
+                        />
+                        <span className="block mt-1 text-slate-500">
+                          Fiş ya da faturası başka yerde kesildiyse numarasını yazın. Satış yazar kasa fişi olmadan kaydedilir.
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                )}
+                <label className={`flex items-center gap-2 text-sm font-bold ${skipDevice ? 'text-slate-500' : 'text-slate-200'}`}>
                   <input
                     type="checkbox"
+                    disabled={skipDevice}
                     checked={wantsInvoice}
                     onChange={(e) => {
                       setWantsInvoice(e.target.checked);

@@ -41,10 +41,11 @@ export default function SalesHistoryPage() {
   const [paymentTypeFilter, setPaymentTypeFilter] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [withoutDeviceOnly, setWithoutDeviceOnly] = useState(false);
 
   useEffect(() => {
     fetchSales(1);
-  }, [paymentTypeFilter, startDate, endDate]);
+  }, [paymentTypeFilter, startDate, endDate, withoutDeviceOnly]);
 
   const fetchSales = async (page = 1) => {
     setIsLoading(true);
@@ -53,6 +54,7 @@ export default function SalesHistoryPage() {
       if (searchSaleNo) url += `&saleNumber=${encodeURIComponent(searchSaleNo)}`;
       if (searchBarcode) url += `&barcode=${encodeURIComponent(searchBarcode)}`;
       if (paymentTypeFilter) url += `&paymentType=${paymentTypeFilter}`;
+      if (withoutDeviceOnly) url += '&withoutDevice=true';
       if (startDate) url += `&startDate=${startDate}`;
       if (endDate) url += `&endDate=${endDate}T23:59:59`;
 
@@ -152,6 +154,11 @@ export default function SalesHistoryPage() {
             </select>
           </div>
 
+          <label className="flex items-center gap-2 bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 text-xs font-bold text-slate-200 cursor-pointer">
+            <input type="checkbox" checked={withoutDeviceOnly} onChange={(e) => setWithoutDeviceOnly(e.target.checked)} />
+            Yazar kasasız
+          </label>
+
           <button
             onClick={() => fetchSales(1)}
             className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-xl transition-all shadow-md"
@@ -197,6 +204,11 @@ export default function SalesHistoryPage() {
                       )}
                       {sale.fiscalDocument && (
                         <span className="block text-[11px] font-semibold text-slate-400">ÖKC fişi {sale.fiscalDocument.receiptNo}</span>
+                      )}
+                      {sale.withoutDevice && (
+                        <span className="block text-[11px] font-semibold text-amber-400">
+                          Yazar kasasız{sale.externalDocumentNo ? ` · Belge ${sale.externalDocumentNo}` : ''}
+                        </span>
                       )}
                     </td>
                     <td className="p-4 text-slate-400">{new Date(sale.createdAt).toLocaleString('tr-TR')}</td>
@@ -280,6 +292,14 @@ export default function SalesHistoryPage() {
               <div><span className="text-slate-500">Kasiyer:</span> <strong className="text-white">{selectedSale.user?.name}</strong></div>
               <div><span className="text-slate-500">Kasa:</span> <strong className="text-white">{selectedSale.register?.code || 'KASA-01'}</strong></div>
               <div><span className="text-slate-500">Durum:</span> {getStatusBadge(selectedSale.status)}</div>
+              {selectedSale.withoutDevice && (
+                <div className="col-span-2">
+                  <span className="text-slate-500">Yazar kasasız:</span>{' '}
+                  <strong className="text-amber-400">
+                    yazar kasaya gönderilmeden kaydedildi{selectedSale.externalDocumentNo ? `; belge no ${selectedSale.externalDocumentNo}` : ''}
+                  </strong>
+                </div>
+              )}
             </div>
 
             {/* Items Table */}

@@ -40,12 +40,18 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
   let totalCampaignDiscountAmount = 0;
   let totalManualDiscountAmount = 0;
   let itemsSoldCount = 0;
+  let withoutDeviceSalesCount = 0;
+  let withoutDeviceSalesAmount = 0;
 
 
   for (const sale of session.sales) {
     if (sale.status === 'COMPLETED' || sale.status === 'PARTIALLY_RETURNED' || sale.status === 'RETURNED') {
       salesCount += 1;
       totalSalesAmount += Number(sale.finalAmount || 0);
+      if (sale.withoutDevice) {
+        withoutDeviceSalesCount += 1;
+        withoutDeviceSalesAmount += Number(sale.finalAmount || 0);
+      }
       totalDiscountAmount += Number(sale.discount || 0);
       totalCampaignDiscountAmount += Number(sale.campaignDiscount || 0);
       totalManualDiscountAmount += Number(sale.manualDiscount || 0);
@@ -117,6 +123,8 @@ export async function getEndOfDaySummaryReport(auth: AuthContext, registerSessio
       totalCampaignDiscountAmount,
       totalManualDiscountAmount,
       salesCount,
+      withoutDeviceSalesCount,
+      withoutDeviceSalesAmount,
       itemsSoldCount,
       averageBasket,
       cashSalesTotal: expectedCalc.cashSalesTotal,
@@ -198,8 +206,14 @@ export async function getRetailReports(auth: AuthContext, filter: RetailReportFi
     let manualDiscount = 0;
     let vatAmount = 0;
     let netAmount = 0;
+    let withoutDeviceCount = 0;
+    let withoutDeviceAmount = 0;
 
     for (const s of sales) {
+      if (s.withoutDevice) {
+        withoutDeviceCount += 1;
+        withoutDeviceAmount += Number(s.finalAmount);
+      }
       grossAmount += Number(s.subtotal);
       discountAmount += Number(s.discount);
       campaignDiscount += Number(s.campaignDiscount);
@@ -218,6 +232,8 @@ export async function getRetailReports(auth: AuthContext, filter: RetailReportFi
         manualDiscount,
         vatAmount,
         netAmount,
+        withoutDeviceCount,
+        withoutDeviceAmount,
       },
     };
   }

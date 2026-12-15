@@ -205,6 +205,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   CASH_MOVEMENT_CASH_IN: 'Kasaya Para Girişi',
   CASH_MOVEMENT_CASH_OUT: 'Kasadan Para Çıkışı',
   RETAIL_SALE_COMPLETE: 'Satış Tamamlandı',
+  RETAIL_SALE_COMPLETE_WITHOUT_DEVICE: 'Satış Yazar Kasaya Gönderilmeden Tamamlandı',
   RETAIL_SALE_CANCEL: 'Satış İptal Edildi',
   RETAIL_SALE_RETURN: 'Satış İadesi Alındı',
   RETAIL_SALE_AWAITING_FISCAL: 'Satış Fiş Bekliyor',

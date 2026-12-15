@@ -229,6 +229,25 @@ Bu kasada:
 - Gün sonunda Z raporu cihazdan alınır (ya da çıktıdaki toplamlar elle girilir) ve kayıtlı fişlerle karşılaştırılır.
 - Yazar kasa değişecekse önce eski cihazdan Z raporu alın ve bekleyen kart iadelerini sonuçlandırın, sonra **Yazar Kasa** ekranına yeni sicil numarasını girin. Eski cihazın fişleri ve Z raporları eski kayıtta kalır; alınmamış günü ekrandan elle girilebilir.
 
+### Yazar kasaya göndermeden kaydetme
+
+> Karar (15 Aralık 2026): bazı satışlar yazar kasayla ve faturayla yapılmıyor; yine de satış sayılıp stoktan düşmeli. Yazar kasa bağlı kasada bu, ödeme penceresinde satış başına işaretlenen **Yazar kasaya göndermeden kaydet** kutusuyla yapılır. Yetkisi olan kendisi yapar (yönetici PIN'i istenmez). Gerekçe: kasiyer ekran değiştirmez, rutin satış beklemez. Ayrıntı: [karar kaydı](docs/KARARLAR.md).
+
+Kutu yalnız yazar kasa bağlı kasada ve **Yazar kasaya göndermeden satış** yetkisi (`RETAIL_SALE_WITHOUT_DEVICE`) olana görünür. Yetki yeni kurulan mağazada yönetici ve mağaza müdüründe açık başlar; `/setup` ile kurulan mağazada ve diğer rollerde **Rol yetkileri** ekranından verilir.
+
+- Kutu işaretliyken satış hemen **Tamamlandı** olur; stok aynı işlemde satış (`SATIS`) hareketiyle düşer. Yazar kasaya hiçbir iş gitmez, **Fiş Bekliyor** olmaz. Kutu boşsa satış eskisi gibi cihaza gider.
+- İsteğe bağlı **Belge no**: fiş ya da fatura başka yerde (portal, muhasebe programı, kâğıt) kesildiyse numarası satış kaydına yazılır.
+- e-Arşiv ile birlikte seçilemez; sunucu da reddeder. Fatura bu yoldan kesilmez.
+- Yetkisiz istek 403 alır; satış ve stok hareketi yazılmaz. Yazar kasası olmayan kasada kutu yoktur ve o kasa hiç değişmez.
+- Satış **Satışlar** ekranında «Yazar kasasız» etiketiyle görünür ve süzülebilir; satış özeti raporunda ayrı sayı ve tutarla yazılır. Gizlenmez.
+- Gün sonu raporunda satış toplamına ve beklenen nakde girer (nakit aynı çekmeceye girer); ayrıca «Yazar kasaya gitmeyen satış» satırında sayı ve tutarı yazılır. Z karşılaştırması yalnız cihaz fişlerini topladığı için değişmez.
+- Puan kazanımı ve ödeme türleri yazar kasası olmayan kasadaki gibidir. İadesinde yazar kasaya kart iadesi ya da iş gitmez; gider pusulası yazar kasası olmayan kasadaki gibi basılır.
+- Her satış `RETAIL_SALE_COMPLETE_WITHOUT_DEVICE` olarak denetim kaydına yazılır: kim, hangi kasa, tutar, belge no.
+
+Yazar kasasız ikinci kasa da kurulabilir (kod gerekmez): **Ayarlar → Kasa Ekle** ile yeni kasa açılır ve **Yazar Kasa** ekranında ona sicil numarası girilmez. O kasanın satışları o kasanın oturumunda sayılır. Kutu yerine bunu seçmek kasiyerin kasa değiştirmesini ve iki oturumu ayrı saymayı gerektirir.
+
+Yasal not (hukuki yorum değildir): 2026'da fatura sınırı 12.000 TL'dir ve sınırın altındaki satışa yazar kasa fişi yeter. Hiç belge vermemenin cezası ilk tespitte en az 17.000 TL'dir (VUK 353; tutar ikincil bir kaynaktan alındı). Yazar kasa kullanan mağazada satış programının cihaza bağlı olması gerekir (VUK 483); programda kaydedilip cihaza gitmeyen satışın cezası her tespitte 17.000–35.000 TL'dir (DEPO-12). Bu kutu 13 Aralık «Pilot, ÖKC bağlantısıyla birlikte başlar» kararını değiştirmez, yalnız onun uyardığı düzeni bir istisna olarak açar. Hangi satışın nasıl belgelenmesi gerektiği mali müşavirle netleşene kadar kutuyu yalnız belgesi başka yerde kesilen ya da fişe gerek olmayan satışlarda kullanın. Soru [Bekleyen kararlar](docs/KARARLAR.md) listesindedir.
+
 ### e-Arşiv faturası
 
 > Karar (13 Aralık 2026): faturayı özel entegratör API'siyle depostok keser, yazar kasa yalnız tahsilatı alır. Entegratör şimdilik Nilvera'dır; ayrı test ortamı olduğu için gerçek fatura kesmeden denenebilir. Koşul: sonradan Mysoft'a geçilebilmeli; bunun için aşağıdaki yeni bağlayıcı yeterlidir.
