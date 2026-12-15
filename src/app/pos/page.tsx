@@ -104,6 +104,15 @@ export default function PosTerminalPage() {
   // Register & Session state
   const [registers, setRegisters] = useState<Register[]>([]);
   const [selectedRegisterId, setSelectedRegisterId] = useState<string>('');
+  // The till selected now, for code that resumes after an await with the till id it started with. A session or
+  // held-sales read for a till that is no longer selected, such as the refresh after a hold sent before the
+  // till changed, asks nothing: its answer could not be used, and as the newest request it would make the
+  // selected till's own answer be dropped.
+  const selectedRegisterRef = useRef('');
+  const selectRegister = (regId: string) => {
+    selectedRegisterRef.current = regId;
+    setSelectedRegisterId(regId);
+  };
   const [activeSession, setActiveSession] = useState<any>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const startSessionRequest = useNewestRequest();
@@ -240,7 +249,7 @@ export default function PosTerminalPage() {
       if (data.success && data.data.length > 0) {
         setRegisters(data.data);
         const defaultReg = data.data[0];
-        setSelectedRegisterId(defaultReg.id);
+        selectRegister(defaultReg.id);
         fetchActiveSession(defaultReg.id);
       }
     } catch (err) {
@@ -249,6 +258,7 @@ export default function PosTerminalPage() {
   };
 
   const fetchActiveSession = async (regId: string) => {
+    if (regId !== selectedRegisterRef.current) return;
     const isNewest = startSessionRequest();
     setIsLoadingSession(true);
     try {
@@ -298,7 +308,7 @@ export default function PosTerminalPage() {
 
   const handleRegisterChange = (regId: string) => {
     saleKey.current = null;
-    setSelectedRegisterId(regId);
+    selectRegister(regId);
     // Until the new till's own answers arrive, the previous till's session must not take a sale or a cash
     // movement, and its held sales must not be resumed here.
     setActiveSession(null);
@@ -308,6 +318,7 @@ export default function PosTerminalPage() {
   };
 
   const fetchHeldSales = async (regId: string) => {
+    if (regId !== selectedRegisterRef.current) return;
     const isNewest = startHeldSalesRequest();
     try {
       const res = await fetch(`/api/v1/sales?held=true&registerId=${regId}`);

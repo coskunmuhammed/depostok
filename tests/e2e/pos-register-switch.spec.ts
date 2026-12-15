@@ -1,6 +1,7 @@
 // Intent (the task's ask): once the cashier changes the till on the till screen, a session or held-sales
 // answer still on its way for the till chosen before does not change what the screen shows for the new till,
-// and the held sales of the till chosen before are not offered while the new till's are on their way.
+// and the held sales of the till chosen before are not offered while the new till's are on their way, nor after
+// a sale put on hold there just before the change is answered.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 
@@ -91,6 +92,13 @@ async function openTillScreen(page: Page) {
   return page.locator('header select');
 }
 
+async function scanShirt(page: Page, barcode: string, productName: string) {
+  const box = page.locator('input[data-scanner-capture]');
+  await box.fill(barcode);
+  await box.press('Enter');
+  await expect(page.getByLabel(`Satır indirimi ${productName}`)).toBeVisible();
+}
+
 test('late answers for the till chosen before leave the new till open and its held sales its own', async ({ page, request }) => {
   const { earlier, chosen, barcode, productName } = await twoTills(request, 'GEC');
   const lateSession = await holdBack(page, sessionOf(earlier.id));
@@ -111,10 +119,7 @@ test('late answers for the till chosen before leave the new till open and its he
 
   // The cashier goes on selling: the scanned line needs a round trip of its own, so it shows only after the
   // page has had the late answers.
-  const box = page.locator('input[data-scanner-capture]');
-  await box.fill(barcode);
-  await box.press('Enter');
-  await expect(page.getByLabel(`Satır indirimi ${productName}`)).toBeVisible();
+  await scanShirt(page, barcode, productName);
 
   await expect(page.getByText('OTURUM AÇIK')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kasa Kapat' })).toBeVisible();
@@ -136,4 +141,30 @@ test('the held sales of the till chosen before are not offered while the new til
   await slowHeldSales.asked;
   await expect(page.getByRole('button', { name: 'Bekleyen Satışlar (0)' })).toBeVisible();
   await slowHeldSales.release();
+});
+
+test('a sale put on hold just before the till changes does not bring that till\'s held sales to the new till', async ({ page, request }) => {
+  const { earlier, chosen, barcode, productName } = await twoTills(request, 'BEKLET');
+  const tillSelect = await openTillScreen(page);
+  const earlierAnswers = Promise.all([answerTo(page, sessionOf(earlier.id)), answerTo(page, heldSalesOf(earlier.id))]);
+  await tillSelect.selectOption(earlier.id);
+  await earlierAnswers;
+  await expect(page.getByRole('button', { name: 'Bekleyen Satışlar (1)' })).toBeVisible();
+  await scanShirt(page, barcode, productName);
+
+  const slowHold = await holdBack(page, (url) => url.pathname === '/api/v1/sales' && url.search === '');
+  await page.keyboard.press('F8');
+  await slowHold.asked;
+  const chosenAnswers = Promise.all([answerTo(page, sessionOf(chosen.id)), answerTo(page, heldSalesOf(chosen.id))]);
+  await tillSelect.selectOption(chosen.id);
+  await chosenAnswers;
+  await expect(page.getByRole('button', { name: 'Bekleyen Satışlar (0)' })).toBeVisible();
+
+  await slowHold.release();
+  // The hold's answer empties the cart; a new scan, with a round trip of its own, comes after whatever the
+  // page asked once that answer was in.
+  await expect(page.getByLabel(`Satır indirimi ${productName}`)).toBeHidden();
+  await scanShirt(page, barcode, productName);
+  await expect(page.getByRole('button', { name: 'Bekleyen Satışlar (0)' })).toBeVisible();
+  expect(await prisma.sale.count({ where: { registerId: earlier.id, status: 'HELD' } })).toBe(2);
 });
