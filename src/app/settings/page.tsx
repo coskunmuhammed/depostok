@@ -11,6 +11,7 @@ import { INPUT, PRIMARY } from '@/components/setup/DefinitionForm';
 import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import type { StoreSettings } from '@/lib/services/store-settings-service';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 import { Barcode, Building2, Receipt, Warehouse } from 'lucide-react';
 
 function SettingsForm({ tab }: { tab: 'sales' | 'barcode' }) {
@@ -35,8 +36,10 @@ function SettingsForm({ tab }: { tab: 'sales' | 'barcode' }) {
     setSaveError('');
     setMessage('');
     const { threshold, ...settings } = form;
-    const amount = threshold.trim() === '' ? Number.NaN : Number(threshold.replace(',', '.'));
-    if (!Number.isFinite(amount)) return setSaveError('Kasa farkı eşiği sayı olmalıdır.');
+    // Only the sales tab shows the threshold box. The barcode tab sends the stored value back unchanged, so a
+    // threshold an earlier, looser reader saved (such as 250.555) cannot refuse a save over a box not on screen.
+    const amount = tab === 'sales' ? parseMoneyInput(threshold) : settings.cashDifferenceThreshold;
+    if (amount === null) return setSaveError(`Kasa farkı eşiği anlaşılmadı. ${MONEY_INPUT_HINT}`);
     try {
       await api('/api/v1/settings', { method: 'PUT', body: JSON.stringify({ ...settings, cashDifferenceThreshold: amount }) });
       setMessage('Ayarlar kaydedildi.');
