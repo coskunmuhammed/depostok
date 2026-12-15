@@ -28,7 +28,7 @@ Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli**, *
 3. **Rafı Aç**'a basın. Bu raf için bir sayım taslağı oluşur.
 4. Ürünün barkodunu okutun ya da yazıp Enter'a basın. Okutulan ürün listeye eklenir; her okutma sunucuya kaydedilir.
 5. Yanlış okuttuysanız **Geri Al**'a basın: son okutma geri alınır.
-6. Raftaki her ürün okutulunca **Rafı Kaydet**'e basın. *'… rafındaki n okutma … sayımına işlendi.'* mesajı çıkar.
+6. Raftaki her ürün okutulunca **Rafı Kaydet**'e basın. *'… rafındaki n okutma … sayımına işlendi.'* mesajı çıkar. Raf bu noktada taslak olmaktan çıkar: **Bekleyen Taslaklar** listesinden düşer ve okutmalar oturumun o raftaki satırlarında görünür.
 7. Başka bir raf sayacaksanız **Rafı Değiştir**'e basın ve 2–3. adımları tekrarlayın.
 
 **Rafı Değiştir** kaydetmeden çıkarsa okutmalar kaybolmaz: raf açık taslak olarak kalır ve aynı rafı yeniden açtığınızda kaldığınız yerden devam edersiniz. Ekranın yalnızca görünümü sıfırlanır; uyarı kaydedilmemiş okutmaları söyler.
