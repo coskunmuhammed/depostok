@@ -1963,7 +1963,8 @@ export default function PosTerminalPage() {
                 const liveCountedCash = parseMoneyInput(closingCashInput) ?? 0;
                 const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
                 const absLiveDiff = Math.abs(liveDiff);
-                const requiresManagerOverride = absLiveDiff > 250;
+                // A count that is not an amount has no difference to approve; the close is refused until it is fixed.
+                const requiresManagerOverride = !countUnreadable && absLiveDiff > 250;
 
                 // Dynamic closing presets around expectedCash
                 const presets = [
@@ -1987,24 +1988,30 @@ export default function PosTerminalPage() {
                       </div>
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-slate-400">Sayılan Nakit:</span>
-                        <span className="font-extrabold text-amber-300">{formatCurrency(liveCountedCash)}</span>
+                        <span className="font-extrabold text-amber-300">{countUnreadable ? '—' : formatCurrency(liveCountedCash)}</span>
                       </div>
 
                       <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
                         <span className="text-xs font-bold text-slate-300">Canlı Kasa Farkı:</span>
                         <div className="flex items-center gap-2">
-                          <span className={`text-base font-black ${liveDiff === 0 ? 'text-emerald-400' : liveDiff > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
-                            {liveDiff > 0 ? `+${formatCurrency(liveDiff)}` : formatCurrency(liveDiff)}
-                          </span>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            liveDiff === 0
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : liveDiff > 0
-                              ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                              : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                          }`}>
-                            {liveDiff === 0 ? 'DENK KASA' : liveDiff > 0 ? 'FAZLA' : 'EKSİK'}
-                          </span>
+                          {countUnreadable ? (
+                            <span className="text-base font-black text-slate-400">—</span>
+                          ) : (
+                            <>
+                              <span className={`text-base font-black ${liveDiff === 0 ? 'text-emerald-400' : liveDiff > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
+                                {liveDiff > 0 ? `+${formatCurrency(liveDiff)}` : formatCurrency(liveDiff)}
+                              </span>
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                liveDiff === 0
+                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                  : liveDiff > 0
+                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                                  : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                              }`}>
+                                {liveDiff === 0 ? 'DENK KASA' : liveDiff > 0 ? 'FAZLA' : 'EKSİK'}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
