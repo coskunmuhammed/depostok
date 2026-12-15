@@ -18,6 +18,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { EmptyState, Skeleton } from './EmptyState';
+import { generateCsvString } from '@/lib/csv';
 import { clsx } from 'clsx';
 
 export interface Column<T> {
@@ -153,15 +154,13 @@ function DataTableInner<T extends Record<string, any>>({
   // CSV Export
   const exportToCSV = () => {
     if (!data || data.length === 0) return;
-    const headerRow = columns.map(c => `"${c.header.replace(/"/g, '""')}"`).join(',');
-    const dataRows = data.map(item => {
-      return columns.map(c => {
-        let val = item[c.key];
-        if (typeof val === 'object' && val !== null) val = JSON.stringify(val);
-        return `"${String(val ?? '').replace(/"/g, '""')}"`;
-      }).join(',');
-    });
-    const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\n');
+    const rows = data.map((item) =>
+      columns.map((c) => {
+        const val = item[c.key];
+        return typeof val === 'object' && val !== null ? JSON.stringify(val) : val;
+      })
+    );
+    const csvContent = generateCsvString(columns.map((c) => c.header), rows);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
