@@ -482,11 +482,10 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
     await discount.pressSequentially('12.345');
     await expect(discount).toHaveAttribute('aria-invalid', 'true');
     await pay(page);
-    await confirmPayment(page);
     await expect(page.getByText(`Satır indirimi anlaşılmadı: ${till.productName}.`, { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Onayla ve Satışı Tamamla' })).toBeHidden();
     expect(await paymentsOf(till)).toEqual([]);
 
-    await page.getByRole('button', { name: 'Vazgeç (Esc)' }).click();
     await discount.fill('');
     await discount.pressSequentially('12,50');
     await pay(page);

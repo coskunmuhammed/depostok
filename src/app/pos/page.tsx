@@ -675,7 +675,7 @@ export default function PosTerminalPage() {
       } else if (e.key === 'F10' || e.key === 'F12') {
         e.preventDefault();
         if (cart.length > 0 && activeSession) {
-          setShowPaymentModal(true);
+          if (!refuseUnreadableDiscount()) setShowPaymentModal(true);
         } else if (!activeSession) {
           showToast('Satış yapabilmek için önce kasayı açmalısınız', 'error');
         }
@@ -1454,7 +1454,7 @@ export default function PosTerminalPage() {
           <div className="space-y-3 pt-4 border-t border-slate-800">
             <button
               disabled={cart.length === 0 || !activeSession}
-              onClick={() => setShowPaymentModal(true)}
+              onClick={() => !refuseUnreadableDiscount() && setShowPaymentModal(true)}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-lg tracking-wide shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-98"
             >
               <CheckCircle2 className="w-6 h-6" /> SATIŞI TAMAMLA (F12)
