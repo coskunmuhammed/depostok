@@ -6,7 +6,7 @@ Bu sayfa mağaza müdürünün ilk hafta bakacağı ekranları ve sık yaptığ�
 
 ## Hangi ekranları görürsünüz
 
-Mağaza müdürü rolünün varsayılan yetkileriyle menüde şu ekranlar görünür:
+Mağaza müdürü rolünün varsayılan yetkileriyle açılan başlıca ekranlar şunlardır; kasa ve stok ekranlarının tamamı için [Roller ve yetkiler](../roller.md) belgesine bakın:
 
 | Ekran | Ne için | Sayfa |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Mağaza müdürü rolünün varsayılan yetkileriyle menüde şu ekranlar görü
 | Bildirimler | Sistem bildirimleri | [Bildirimler](bildirimler.md) |
 | Kullanıcılar | Kullanıcı listesi (değiştirme yok) | [Kullanıcılar ve Rol yetkileri](kullanicilar-ve-roller.md) |
 
-Müdür şu ekranları görmez: **Satın Alma**, **Tedarikçi İadeleri**, **Ayarlar**. Bunlar yöneticinin yetkisindedir.
+Müdürün yetkisi olmayan ekranlar **Satın Alma**, **Tedarikçi İadeleri** ve **Ayarlar**dır. Bunlar yöneticinin yetkisindedir; menüde bağlantıları görünebilir, ama açılınca yetki iletisi çıkar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ürün eksiği DEPO-189'da izlenir.
 
 Menüde olmayan **Perakende paneli** (`/retail-dashboard`) müdüre açıktır; adresi doğrudan yazın. Ayrıntı için [Perakende paneli](perakende-paneli.md) sayfasına bakın.
 
@@ -46,7 +46,7 @@ Menüde olmayan **Perakende paneli** (`/retail-dashboard`) müdüre açıktır; 
 
 ## Sık hatalar
 
-- **Satın Alma menüde yok.** Bu normaldir; müdürün bu yetkisi yoktur. Sipariş için yöneticiden isteyin.
+- **Satın Alma ekranı işlem yapmaz.** Müdürün bu yetkisi yoktur; sipariş için yöneticiden isteyin.
 - **Fatura kaydedilemiyor.** Müdür fatura kaydedemez ve yeniden eşleştiremez; yalnız fark onayı ya da reddi yapar.
 - **Kullanıcı düzenlenemiyor.** Müdür kullanıcı listesini görür ama değiştiremez.
 

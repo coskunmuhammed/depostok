@@ -19,10 +19,13 @@ Sekmeler:
 
 | Ne yapılır | Yetki | Kimde açık |
 | --- | --- | --- |
-| Raporlar ekranını ve sekmeleri görmek | Raporları görme (`REPORT_VIEW`) | Yönetici, Mağaza müdürü |
-| CSV indirmek (tablo ve stok değerlemesi) | Rapor dışa aktarma (`REPORT_EXPORT`) | Yönetici, Mağaza müdürü |
+| Stok & Değerleme ve Stok Hareket sekmeleri (alış maliyeti dahil) | Stok görme (`STOCK_VIEW`) | Altı varsayılan rolün tamamı |
+| **Stok Değerleme CSV İndir** (sunucudan üretilen dosya) | Rapor dışa aktarma (`REPORT_EXPORT`) | Yönetici, Mağaza müdürü |
+| Tablonun **CSV Dışa Aktar** düğmesi | Ayrı yetki denetimi yok; dosya tarayıcıda üretilir | Ekranı açabilen herkes |
 | **Satın Alma Raporları** sekmesi | Satın alma siparişlerini görme (`PURCHASE_ORDER_VIEW`) | Yönetici |
 | Performans sekmesindeki satış rakamları | Satış analizleri (`RETAIL_ANALYTICS_VIEW`) | Yönetici, Mağaza müdürü |
+
+Raporlar bağlantısı menüde yetkiye göre tanımlıdır, ama menü yalnız Genel Bakış ekranında süzülür; diğer ekranlarda bağlantı herkese görünür. Bkz. [Kullanıcılar ve Rol yetkileri](kullanicilar-ve-roller.md).
 
 ## Adım adım kullanım
 
@@ -33,7 +36,7 @@ Sekmeler:
 
 ### Bir tabloyu CSV olarak indirmek
 
-1. İstediğiniz sekmeye gidin ve gerekiyorsa tablonun üstündeki arama kutusuyla satırları daraltın.
+1. İstediğiniz sekmeye gidin ve gerekiyorsa tablonun üstündeki arama kutusuyla satırları daraltın. Bu indirme için ayrı bir yetki istenmez.
 2. Tablonun **CSV Dışa Aktar** düğmesine basın. Dosyaya o an listelenen satırlar yazılır.
 
 Biçim ayrıntısı (noktalı virgül, Türkçe karakter, sayı ve barkod biçimi) [ekran kuralları](../kurallar.md#tablolardan-csv-dışa-aktarma) bölümündedir.
@@ -54,7 +57,7 @@ Biçim ayrıntısı (noktalı virgül, Türkçe karakter, sayı ve barkod biçim
 
 ### Bilinen durum: alış maliyeti
 
-Maliyet görme yetkisi (`COST_VIEW`) yalnızca Yönetici'de açıktır. Ancak bugünkü kodda Raporlar ekranındaki **Alış Maliyeti** ve **Toplam Stok Maliyeti** sütunları ile stok değerlemesi CSV'si, Raporları görme yetkisi olan her kullanıcıya (Mağaza müdürü dahil) gösterilir. Bu, kayıtlı rol tablosuyla çelişir ve bir yetki açığıdır. Düzeltilene kadar maliyet içeren rapor ya da CSV dosyasını müdürle paylaşmadan önce yönetici kararı alın.
+**Alış Maliyeti** ve **Toplam Stok Maliyeti** sütunları, altı varsayılan rolün tamamında bulunan `STOCK_VIEW` yetkisiyle açılan sekmelerde görünür. Maliyet görme yetkisi (`COST_VIEW`) yalnız Yönetici'de açıktır, ama bu sütunlara uygulanmaz; mağaza müdürü ve diğer roller maliyeti görür. Tablonun **CSV Dışa Aktar** dosyası tarayıcıda üretilir ve yetki denetlenmez; yalnız **Stok Değerleme CSV İndir** sunucudan `REPORT_EXPORT` ile istenir. Ürün eksiği DEPO-182'de izlenir.
 
 ## İlgili kararlar
 

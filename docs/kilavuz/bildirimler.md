@@ -16,7 +16,7 @@ Bildirim merkezi için özel bir yetki gerekmez; giriş yapan her kullanıcı ke
 
 ## Adım adım kullanım
 
-1. **Tüm Bildirimler** ve **Okunmamış** sekmeleriyle listeyi daraltın. Sekmenin yanındaki sayı okunmamış sayısını verir.
+1. **Tüm Bildirimler** ve **Okunmamış** sekmeleriyle listeyi daraltın. **Okunmamış** sekmesinin yanındaki sayı okunmamış bildirim sayısıdır; **Tüm Bildirimler** sekmesinin yanındaki sayı toplam bildirim sayısıdır.
 2. Bir bildirimin **İncele** düğmesine basın. Uygulama ilgili ekrana gider (ör. düşük stokta Stok ekranı).
 3. Okuduğunuz bildirimi tek tek işaretlemek için bildirimdeki **Okundu yap** bağlantısına basın.
 4. Hepsini bir kerede işaretlemek için sayfanın sağ üstündeki **Tümünü Okundu Yap** düğmesine basın.

@@ -52,7 +52,7 @@ npm run dev
 ## Tutar girişi ve belgeler
 
 - Tutarlar ekranda yazıldığı gibi okunur. Kuruş virgülle ya da noktayla, en çok iki haneyle yazılır (`152,50`); binlik ayraçlı tutar (`1.000`, `1,000`) kaydedilmez, ekran örnekli bir uyarı gösterir.
-- Fatura ve mobil mal kabul kuralları [ekran kuralları](docs/kurallar.md) belgesindedir.
+- Mobil mal kabul kuralları [ekran kuralları](docs/kurallar.md) belgesindedir; fatura kuralları [Faturalar](docs/kilavuz/faturalar.md) sayfasındadır.
 - Yazar kasa bağlı kasada cihaza gitmeyen satış, kasa ekranında yetkisi olanın işaretlediği bir kutuyla kaydedilir. Bu kararın mali dayanağı ve hukuki yorumu mali müşavire bağlıdır; [KARARLAR.md](docs/KARARLAR.md) dosyasına bakın.
 
 ## Test
@@ -63,7 +63,7 @@ npm run dev
 
 ## Bu depo hakkında
 
-- Depo herkese açıktır; gerçek mağaza verisi bu depoya girmez. Örnek veri seed ile gelir ve kılavuzdaki ekran görüntüleri bu veriden çekilir.
+- Depo herkese açıktır; gerçek mağaza verisi bu depoya girmez. Örnek veri seed ile ve `scripts/kilavuz-veri.ts` ile eklenir; kılavuzdaki ekran görüntüleri bu veriden çekilir.
 - Panel Türkçedir; ekran adları ve düğmeler paneldeki gibi yazılır.
 - Geliştirme `development` dalında yürür; değişiklikler ana dala doğrudan birleştirilmez.
 
@@ -71,7 +71,7 @@ npm run dev
 
 - [Kurulum ve işletim](docs/isletim.md): kurulum, seed'siz mağaza, ortam değişkenleri, güncelleme, yazar kasa ve Nilvera bağlama.
 - [Kullanım kılavuzu](docs/kilavuz/README.md): panelde her ekranın kullanımı ve içindekiler.
-- [Ekran kuralları](docs/kurallar.md): kasa, stok, fatura ve yazar kasa ekranlarının davranış kuralları.
+- [Ekran kuralları](docs/kurallar.md): kasa, stok ve yazar kasa ekranlarının davranış kuralları; fatura kuralları kılavuzun [Faturalar](docs/kilavuz/faturalar.md) sayfasındadır.
 - [Roller ve yetkiler](docs/roller.md): varsayılan roller ve yetki tablosu (koddan üretilir).
 - [Geliştirici belgesi](docs/gelistirici.md): proje yapısı, veri güvenliği, API kuralları, veritabanı göçleri, komutlar, testler ve CI.
 - [Karar kaydı](docs/KARARLAR.md): verilen ürün ve yön kararları, tarih ve gerekçeleriyle. Yeni bir karar, onu uygulayan ya da kaydeden değişiklikle birlikte oraya yazılır.

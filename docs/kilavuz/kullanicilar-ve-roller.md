@@ -10,14 +10,14 @@
 
 **Rol yetkileri** ekranında altı rolün hangi işlemleri yapabileceği işaretlenir. Bir rolün yetkisi değiştiğinde değişiklik bir sonraki istekte geçerli olur ve denetim kaydına yazılır.
 
-Her rolün varsayılan yetkileri, hangi yetkinin hangi ekranı açtığı ve yetki kodları için [Roller ve yetkiler](../roller.md) belgesine bakın. Bu sayfadaki tablo kodla birlikte üretilir.
+Her rolün varsayılan yetkileri, hangi yetkinin hangi ekranı açtığı ve yetki kodları için [Roller ve yetkiler](../roller.md) belgesine bakın. Rol tablosu ve yetki kodları `roller.md` dosyasındadır; o tablo koddan üretilir.
 
 ## Hangi yetki açar
 
 | Ne yapılır | Yetki | Kimde açık |
 | --- | --- | --- |
 | Kullanıcı listesini görmek | Kullanıcıları görme (`USER_VIEW`) | Yönetici, Mağaza müdürü |
-| Yeni kullanıcı eklemek | Kullanıcı ekleme (`USER_CREATE`) | Yönetici |
+| Yeni kullanıcı eklemek | Kullanıcı, PIN ve rol yetkisi yönetimi (`USER_MANAGE`) | Yönetici |
 | Rol yetkilerini değiştirmek, yönetici PIN'i atamak ya da kaldırmak | Kullanıcı, PIN ve rol yetkisi yönetimi (`USER_MANAGE`) | Yönetici |
 
 Mağaza müdürü kullanıcı listesini görür ama rol yetkilerini değiştiremez ve PIN atayamaz.
@@ -53,8 +53,12 @@ PIN mağazada tekildir: iki kullanıcı aynı PIN'i taşıyamaz. PIN'i kaldırma
 - **«PIN 4-8 rakamdan oluşmalıdır.»** Harf, boşluk ya da 4'ten kısa, 8'den uzun PIN girildi.
 - **«PIN yalnızca aktif bir yöneticiye atanabilir.»** Kullanıcı pasif ya da yönetici yetkisi olmayan bir roldedir. Önce rolünü kontrol edin.
 - **«Bu PIN kullanılamaz. Başka bir PIN seçin.»** Aynı PIN mağazada başka bir kullanıcıda var.
-- **Rol yetkileri değişmiyor.** Bu sayfa yalnızca kullanıcı yönetimi yetkisi olana açıktır; müdürde sunucu isteği 403 ile reddeder. Değişikliği yönetici yapar.
+- **Rol yetkileri değişmiyor.** Mağaza müdürü bu sayfayı menüden açabilir ama değişiklik yapamaz; kaydetme isteği «Bu işlem için 'USER_MANAGE' yetkisi gereklidir.» iletisiyle reddedilir. Değişikliği yönetici yapar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; ürün eksiği DEPO-189'da izlenir.
 - **Kasiyer kasaya nakit giriş-çıkışı yapamıyor.** Nakit giriş-çıkış yetkisi yeni kurulan mağazada yöneticide ve müdürde açık gelir; kasiyerde kendiliğinden yoktur. Yönetici bu yetkiyi Rol yetkileri ekranından verebilir.
+
+**Bilinen durum:** Yeni kullanıcı ekleme, sunucuda `USER_MANAGE` ister; `USER_CREATE` yetkisi hiçbir isteği denetlemez. Bu yüzden Rol yetkileri ekranındaki `USER_CREATE` kutusunu kapatmak ekleme işlemini kapatmaz. Ürün eksiği DEPO-188'de izlenir.
+
+![Rol yetkileri ekranı](ekran/rol-yetkileri.png)
 
 ## Roller ve varsayılan yetkiler
 

@@ -36,7 +36,7 @@ Bu ekranda kayıtlı bir tedarikçiyi düzenleyen ya da silen bir düğme yoktur
 
 - **Sihirbazda tedarikçi görünmüyor.** Tedarikçi kaydı yoksa ya da yanlış firma adıyla açılmışsa sipariş ekranında seçilemez. Önce bu listeyi kontrol edin.
 - **Aynı firma iki kez eklendi.** Uygulama firma adına göre tekillik denetlemez. Yeni kayıt açmadan önce arama kutusuna firmanın adını yazın.
-- **Yetkisi olmayan kullanıcıda menüde yok.** **Tedarikçiler** yalnız tedarikçi yönetimi yetkisi olanlara görünür.
+- **Yetkisi olmayan kullanıcı ekranı açamaz.** Menüde **Tedarikçiler** bağlantısı görünse de ekran yönetim yetkisi (`SUPPLIER_MANAGE`) olmadan kayıt yapmaz.
 
 ## İlgili kararlar
 

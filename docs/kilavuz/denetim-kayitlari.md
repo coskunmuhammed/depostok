@@ -2,11 +2,13 @@
 
 **Menü:** Yok (ana sayfadan açılır) · **Adres:** `/audit-logs` · [İçindekiler](README.md)
 
+![Denetim kayıtları ekranı](ekran/denetim-kayitlari.png)
+
 ## Ne işe yarar
 
 Denetim kayıtları, mağazada yapılan önemli işlemlerin zaman sırasıyla tutulduğu listedir: kim, ne zaman, hangi işlemi yaptı. Stok hareketi, satın alma, fatura, fiyat ve kasa işlemleri burada görünür. Kayıtlar değiştirilemez; ekranda **Kayıt bütünlüğü** kartı bunu gösterir.
 
-Sayfa menüde yer almaz. Ana sayfadaki **Operasyon Aktivite Akışı** kartının sağ üstündeki **Tümü** bağlantısıyla açılır.
+Sayfa menüde yer almaz. Ana sayfadaki **Operasyon Aktivite Akışı** kartının sağ üstündeki **Tümü** bağlantısıyla ya da her sayfanın altındaki **Yönetim & Destek** bölümündeki **Denetim Kayıtları** bağlantısıyla açılır.
 
 ## Hangi yetki açar
 
@@ -27,8 +29,8 @@ Rol yetkileri ekranında **Denetim kayıtlarını görme** (`AUDIT_LOG_VIEW`) di
 
 ## Sık hatalar
 
-- **Kayıt listesi açılmıyor, «yetkiniz yok» benzeri bir hata çıkıyor.** Hesabın rolünde rapor görüntüleme yetkisi yoktur. Kasiyer ve satış personeli bu sayfayı göremez; yönetici ya da mağaza müdürü ile çalışın.
-- **Rol yetkileri ekranında «Denetim kayıtlarını görme» kapatıldı, ama kayıtlar hâlâ görünüyor.** Bu bir ürün eksiğidir: liste `REPORT_VIEW` ile açılır, `AUDIT_LOG_VIEW` etkisizdir. Yetkiyi gerçekten kısıtlamak için **Raporları görme** yetkisini kapatın; bu, raporları da kapatır.
+- **Kayıt listesi açılmıyor, «yetkiniz yok» benzeri bir hata çıkıyor.** Hesabın rolünde **Raporları görme** yetkisi yoktur. Kasiyer ve satış personeli bu sayfayı göremez; yönetici ya da mağaza müdürü ile çalışın.
+- **Rol yetkileri ekranında «Denetim kayıtlarını görme» kapatıldı, ama kayıtlar hâlâ görünüyor.** Bu bir ürün eksiğidir: liste `REPORT_VIEW` ile açılır, `AUDIT_LOG_VIEW` etkisizdir. Listeyi kısıtlamanın yolu **Raporları görme** (`REPORT_VIEW`) yetkisini kapatmaktır; bu yetki Raporlar bağlantısını da etkiler.
 - **Aradığınız işlem listede yok.** Süzgeçte başka bir işlem tipi seçili olabilir. **Tüm İşlem Tipleri** seçin.
 
 ## İlgili kararlar

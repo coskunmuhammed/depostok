@@ -21,9 +21,9 @@ Ayarlar dört sekmeden oluşur:
 
 | Ne yapılır | Yetki | Kimde açık |
 | --- | --- | --- |
-| Ayarlar ekranını görmek ve değiştirmek | Ayarları yönetme (`SETTINGS_MANAGE`) | Yönetici |
+| Ayarlar ekranını görmek ve değiştirmek | Ayarlar ve tanımlar (`SETTINGS_MANAGE`) | Yönetici |
 
-Mağaza müdürü bu ekrana giremez ve ayar kaydedemez. Menüde Ayarlar bağlantısı yalnız bu yetkisi olan kullanıcıya görünür.
+Mağaza müdürü ekranı açabilir ama ayar kaydedemez; kayıt «Bu işlem için 'SETTINGS_MANAGE' yetkisi gereklidir.» iletisiyle reddedilir. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ürün eksiği DEPO-189'da izlenir.
 
 ## Adım adım kullanım
 
@@ -56,7 +56,7 @@ Gün sonunda kasa farkı bu tutarı aşarsa yönetici onayı istenir. Yeni kurul
 ## Sık hatalar
 
 - **«Kasa farkı eşiği anlaşılmadı.»** Tutar okunamadı. Tutarı rakamla yazın, kuruşu virgülle ayırın ve binlik ayırıcı kullanmayın: `152,50` doğru, `1.250,00` yanlıştır. Bu kural kasa açılış nakdi ve fiyat alanları için de geçerlidir.
-- **Ayarlar ekranı açılmıyor ya da kayıt reddediliyor.** Hesapta ayar yönetme yetkisi yoktur. Yöneticiden yapmasını isteyin.
+- **Kayıt reddediliyor.** Hesapta **Ayarlar ve tanımlar** yetkisi yoktur. Yöneticiden yapmasını isteyin.
 - **Firma kaydı reddediliyor.** Ticari unvan zorunludur; boş bırakılmış olabilir, alanı doldurun.
 - **Değişiklik görünmüyor.** Sekmede **Ayarları Kaydet** ya da **Firmayı Kaydet** basılmadan sayfa değiştirildiyse değişiklik kaydedilmemiştir; yeniden girip kaydedin.
 

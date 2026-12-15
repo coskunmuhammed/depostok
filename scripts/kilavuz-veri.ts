@@ -1,5 +1,5 @@
 // Kullanım kılavuzu için örnek satın alma verisi yükler: tedarikçi, sipariş, mal kabul, fatura ve iade.
-// Yalnız yerel bir veritabanına karşı çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
+// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
 // ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Aynı kayıtlar
 // zaten varsa hiçbir şey yazmaz.
 // Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
@@ -22,6 +22,7 @@ import { createSupplierReturn } from '@/lib/services/supplier-return-service';
 const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const TEDARIKCI_ADI = 'Ege Tekstil A.Ş.';
 const DEPO_KODU_ADAYI = 'DIDIM-MERKEZ';
+const SEED_KIRACI_KODU = 'DIDIM-001';
 
 function gun(sayi: number): Date {
   const d = new Date();
@@ -33,8 +34,16 @@ function gun(sayi: number): Date {
 async function main(): Promise<void> {
   const yonetim = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
   try {
+    // Test verisi yazan yol üretimde ve seed kiracısı dışında çalışmamalı; uygulama da test verisini üretimde reddeder.
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Bu betik üretim ortamında çalışmaz (NODE_ENV=production).');
+    }
     const yonetici = await yonetim.user.findFirst({ where: { email: E_POSTA } });
     if (!yonetici) throw new Error(`${E_POSTA} hesabı bulunamadı. Önce seed çalıştırın.`);
+    const kiraci = await yonetim.tenant.findUnique({ where: { id: yonetici.tenantId } });
+    if (kiraci?.code !== SEED_KIRACI_KODU) {
+      throw new Error(`Bu betik yalnız ${SEED_KIRACI_KODU} kiracısında çalışır; ${E_POSTA} başka bir kiracıya ait.`);
+    }
     await runAsTenant(yonetici.tenantId, () => veriYaz(yonetici.tenantId, yonetici.id));
   } finally {
     await yonetim.$disconnect();

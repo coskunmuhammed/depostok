@@ -8,7 +8,7 @@
 
 Genel Bakış, mağazanın gün içindeki durumunu tek ekranda gösterir: fiziksel stok, stok maliyeti, satılabilir ve karantina stoku, kritik stok, stoksuz ürünler, bugün gelen ve çıkan mallar, onay bekleyen siparişler ve fatura uyuşmazlıkları. Her uyarı kartındaki bağlantı, ilgili ekrana götürür. Sayfanın altında **Operasyon Aktivite Akışı** canlı stok hareketlerini listeler.
 
-Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her kullanıcıya açıktır; kartların hiçbiri ayrı bir yetki istemez. Kartın bağlantısı gittiği ekranın yetkisini ister: örneğin **Onayla** bağlantısı Satın Alma ekranına gider ve orada yetki yoksa ekran açılmaz.
+Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her kullanıcıya açıktır; kartların hiçbiri ayrı bir yetki istemez. Kartın bağlantısı gittiği ekranın yetkisini ister: örneğin **Onayla** bağlantısı Satın Alma ekranına gider; orada yetki yoksa ekran yetki iletisi gösterir.
 
 ## Hangi yetki açar
 
@@ -30,7 +30,7 @@ Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her ku
 | Stoksuz varyant | Stoğu sıfır olan varyant sayısı | **Görüntüle** → Ürünler, stoksuz süzgeci |
 | Bugün gelen | Bugün gelen mal | **Mal Kabul** → Mal Kabul |
 | Bugün çıkan | Bugün çıkan mal | **Hareketler** → Raporlar |
-| Bekleyen sipariş | Bekleyen satın alma siparişi sayısı | **Onayla** → Satın Alma |
+| Bekleyen sipariş | Taslak, Onaylandı ve Gönderildi durumundaki satın alma siparişlerinin sayısı | **Onayla** → Satın Alma |
 | Fatura hatası | Fatura hatası sayısı | **Eşleştir** → Faturalar |
 
 **Alt bölüm:** **Operasyon Aktivite Akışı** ve sağ üstündeki **Tümü** bağlantısı, denetim kayıtlarını açar.
@@ -46,7 +46,7 @@ Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her ku
 
 ## Sık hatalar
 
-- **Uyarı bağlantısına basınca ekran açılmıyor.** Hesabınızda o ekranın yetkisi yoktur. Ekranın yetkisi için [Roller ve yetkiler](../roller.md) belgesine bakın ya da yöneticinizden isteyin.
+- **Uyarı bağlantısına basınca yetki iletisi çıkıyor.** Hesabınızda o ekranın yetkisi yoktur. Ekranın yetkisi için [Roller ve yetkiler](../roller.md) belgesine bakın ya da yöneticinizden isteyin.
 
 ## İlgili kararlar
 

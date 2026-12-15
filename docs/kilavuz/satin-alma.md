@@ -20,7 +20,7 @@ Ekranda bir **gönderim** adımı yoktur. Uygulamada siparişi tedarikçiye ilet
 | Siparişi iptal etmek | Sipariş iptali (`PURCHASE_ORDER_CANCEL`) | Yönetici |
 | Siparişten fazla mal kabul etmek | Siparişten fazla mal kabul (`PURCHASE_OVER_RECEIVE`) | Yönetici |
 
-Mağaza müdüründe **Satın Alma** menüde görünmez. Ayrıntı için [Rol yetkileri](kullanicilar-ve-roller.md) sayfasına bakın.
+Mağaza müdürü menüde **Satın Alma** bağlantısını görebilir, ama ekran işlem yapmasına izin vermez. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda bağlantı herkese görünür. Yetkisi olmayan kullanıcı ekranı açınca «Bu işlem için '…' yetkisi gereklidir.» iletisini görür. Ürün eksiği DEPO-189'da izlenir. Ayrıntı için [Rol yetkileri](kullanicilar-ve-roller.md) sayfasına bakın.
 
 ## Adım adım kullanım
 
@@ -42,7 +42,7 @@ Sipariş satırında iptal düğmesi yoktur; iptal işlemi bugün yalnızca uygu
 
 ### Ayrıntıya bakmak
 
-Satırın sonundaki göz simgesi bugün yalnızca **Sipariş detayı** yazan bir uyarı kutusu açar; ayrıntı paneli yoktur. Sipariş kalemlerini görmek için mal kabul ya da [Raporlar](raporlar.md) sayfasındaki satın alma raporunu kullanın.
+Satırın sonundaki göz simgesi bugün yalnızca **Sipariş detayı** yazan bir uyarı kutusu açar; ayrıntı paneli yoktur. Sipariş kalemleri bu ekranda gösterilmez. [Raporlar](raporlar.md) sayfasındaki Satın Alma sekmesi sipariş toplamlarını verir, kalem ayrıntısını vermez.
 
 ## Sık hatalar
 
@@ -55,5 +55,5 @@ Satırın sonundaki göz simgesi bugün yalnızca **Sipariş detayı** yazan bir
 
 ## İlgili kararlar
 
-- Bu ekran için kayıtlı ayrı bir karar yoktur. Fatura ve fark onayı kararları için [Faturalar](faturalar.md) sayfasına bakın.
+- Gönderim adımı ve sipariş iptali düğmesi sorusu [Bekleyen kararlar](../KARARLAR.md#bekleyen-kararlar) bölümündedir. Fatura ve fark onayı kararları için [Faturalar](faturalar.md) sayfasına bakın.
 - Kararların tamamı: [KARARLAR.md](../KARARLAR.md)

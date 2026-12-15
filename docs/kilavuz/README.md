@@ -19,7 +19,7 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 | Fiyat Listeleri | `/price-lists` | Evet |
 | Hediye Kartları | `/gift-cards` | Evet |
 | Kampanyalar | `/campaigns` | Menüde yok |
-| Perakende paneli | `/retail-dashboard` | Menüde yok |
+| [Perakende paneli](perakende-paneli.md) | `/retail-dashboard` | Menüde yok |
 
 ## Stok ve depo
 
@@ -58,4 +58,4 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır; bu klasör bu parçada depoya eklenmez, kılavuz sayfalarına alınan görüntüler sayfalarla birlikte eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Bu klasör `.gitignore` ile yok sayılır; sayfalarda kullanılan görüntüler `git add -f` ile tek tek eklenir.

@@ -14,15 +14,15 @@ Hasarlı, kusurlu ya da yanlış gelen ürünleri tedarikçiye geri göndermeyi 
 | --- | --- | --- |
 | Listeyi görmek, yeni iade taslağı açmak, iadeyi tamamlamak | Tedarikçiye iade (`SUPPLIER_RETURN_MANAGE`) | Yönetici |
 
-Mağaza müdüründe **Tedarikçi İadeleri** menüde görünmez.
+Mağaza müdürü de menüde **Tedarikçi İadeleri** bağlantısını görebilir; ancak bu ekranda işlem yapamaz ve ekran «Bu işlem için 'SUPPLIER_RETURN_MANAGE' yetkisi gereklidir.» iletisini gösterir. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür; diğer ekranlarda tüm menü görünür. Ürün eksiği DEPO-189'da izlenir.
 
 ## Adım adım kullanım
 
 ### İade taslağı açmak
 
 1. **Yeni İade Kaydı Oluştur** düğmesine basın. Sihirbaz üç adımdır: **Tedarikçi & Depo**, **Ürünler**, **Özet**.
-2. **Tedarikçi & Depo** adımında tedarikçiyi ve iadenin çıkacağı depoyu seçin. Mal kabul ya da sipariş bağlantısı isteğe bağlıdır; biliyorsanız seçin.
-3. **Ürünler** adımında her kalem için ürünü, **kaynak raf lokasyonunu**, miktarı ve iade nedenini girin. Kaynak raf zorunludur; stok bu raftan düşecektir.
+2. **Tedarikçi & Depo** adımında **Tedarikçi Firma**, **Çıkış Deposu** ve **İade Gerekçesi** alanlarını doldurun. Üçü de zorunludur.
+3. **Ürünler** adımında **Stoktan ürün ekle** listesinden kalemi seçin. Liste yalnız çıkış deposunda stoğu olan satırları getirir; her satır bir raf ve o raftaki stok adedini gösterir. Her kalem için **İade Miktarı** (üst sınır, rafın stok adedi) ve **Birim Maliyet (₺)** girin. Kalemi kaldırmak için **Kalemi sil** kullanılır. Gerekçe satır başına değil, iadenin tamamı için tek alanda yazılır.
 4. **Özet**'te **İade Taslağını Kaydet**'e basın. İade **Taslak** olarak listeye düşer ve henüz stok değişmez.
 
 ### İadeyi tamamlamak
@@ -36,11 +36,11 @@ Bu ekranda iadeyi iptal eden bir düğme yoktur. Taslak yanlış açıldıysa ta
 
 ## Sık hatalar
 
-- **«İade yapılacak kaynak raf lokasyonu zorunludur.»** Kalemlerden birinde kaynak raf seçilmemiş. Her kalemin rafını seçin.
-- **«İade miktarı pozitif integer olmalıdır.»** Miktar sıfır, negatif ya da ondalıklı girilmiş. Adet tam sayı olmalıdır.
-- **«Tedarikçi iadesi en az 1 kalem ürün içermelidir.»** Ürünler adımında kalem eklenmemiş.
+- **«Tedarikçi, depo, iade gerekçesi ve en az bir ürün gereklidir.»** Üç alandan biri boş ya da Ürünler adımında kalem yok.
+- **«İade miktarı 1 ile N arasında olmalıdır: ürün».** Miktar 1'den küçük ya da rafın stok adedinden büyük girilmiş. N, o rafta olan adettir.
+- **«Birim maliyet anlaşılmadı: ürün.»** Birim maliyet okunamadı. Tutarı rakamla yazın, kuruşu virgülle ayırın; binlik ayırıcı kullanmayın (`152,50`).
 - **«Geçersiz tedarikçi.»** Seçilen tedarikçi bu mağazaya ait değil ya da kaydı yok.
-- **«Yalnızca Taslak durumundaki iadeler tamamlanabilir.»** İade zaten tamamlanmış ya da iptal edilmiş.
+- **«Yalnızca Taslak durumundaki iadeler tamamlanabilir.»** İade zaten tamamlanmış ya da iptal edilmiş. Durum parantez içinde yazılır.
 - **«İade kaleminde kaynak raf lokasyonu eksik.»** Tamamlama sırasında bir kalemin rafı boş bulundu. Taslağı açıp rafı girin.
 
 ## İlgili kararlar
