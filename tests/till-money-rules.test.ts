@@ -17,6 +17,7 @@ let auth: AuthContext;
 let registerId: string;
 let sessionId: string;
 let variantId: string;
+let trousersId: string;
 let locationId: string;
 let customerId: string;
 
@@ -38,6 +39,11 @@ beforeAll(async () => {
   });
   variantId = (await prisma.productVariant.create({ data: { tenantId, productId: product.id, variantSku: `TILL-${run}-M`, size: 'M', color: 'Beyaz' } })).id;
   await prisma.stockBalance.create({ data: { tenantId, locationId, variantId, quantity: 20 } });
+  const trousers = await prisma.product.create({
+    data: { tenantId, name: 'Kanvas Pantolon', mainSku: `TILL-${run}-P`, purchasePrice: 120, salePrice: 299.9, vatRate: 20 },
+  });
+  trousersId = (await prisma.productVariant.create({ data: { tenantId, productId: trousers.id, variantSku: `TILL-${run}-P-32`, size: '32', color: 'Bej' } })).id;
+  await prisma.stockBalance.create({ data: { tenantId, locationId, variantId: trousersId, quantity: 20 } });
   const user = await prisma.user.create({ data: { tenantId, email: `till-${run}@didim.test`, name: 'Elif Kasiyer', passwordHash: 'x' } });
   auth = { userId: user.id, tenantId, email: user.email, roles: ['ADMIN'], permissions: [] } as unknown as AuthContext;
   customerId = (await prisma.customer.create({
@@ -108,5 +114,52 @@ describe('money taken at the till', () => {
     expect((await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash).toBe(700);
     await move('MANAGER', 'CASH_OUT');
     expect((await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash).toBe(500);
+  });
+});
+
+// Intent (the ask of the cart discount return fix): on a till without a fiscal device too, a return gives back
+// what was paid for the goods, the price less the cart discount's share, and only that leaves the drawer.
+describe('a return of a sale with a cart discount', () => {
+  const cartSale = (key: string, items: { variantId: string; quantity: number }[], cartDiscount: number, cash: number) =>
+    completeSale(auth, {
+      registerId,
+      registerSessionId: sessionId,
+      idempotencyKey: `${key}-${run}`,
+      items: items.map((item) => ({ ...item, sourceLocationId: locationId })),
+      cartDiscount,
+      payments: [{ paymentType: 'CASH' as const, amount: cash }],
+    });
+  const giveBack = (saleId: string, line: { id: string; variantId: string }, quantity: number) =>
+    processSalesReturn(auth, { saleId, items: [{ saleItemId: line.id, variantId: line.variantId, quantity }] }).then((r) =>
+      Number(r!.refundAmount)
+    );
+  const drawer = async () => (await calculateExpectedSessionCash(tenantId, sessionId)).expectedCash;
+
+  it('gives back what was paid, not the list price', async () => {
+    const before = await drawer();
+    // 2 x 500,00 less 100,00: 900,00 was paid.
+    const sale = (await cartSale('cart-whole', [{ variantId, quantity: 2 }], 100, 900))!;
+
+    expect(await giveBack(sale.id, sale.items[0], 2)).toBe(900);
+    expect(await drawer()).toBeCloseTo(before, 2);
+  });
+
+  it('shares the cart discount out between lines and adds returns in steps up to exactly what was paid', async () => {
+    const before = await drawer();
+    // 500,00 + 3 x 299,90 = 1399,70 less 100,00: 1299,70 was paid. The shirt carries 35,72 of the discount
+    // (100,00 x 500,00 / 1399,70) and the trousers 64,28, so the shirt cost 464,28 and the trousers 835,42.
+    const sale = (await cartSale('cart-lines', [{ variantId, quantity: 1 }, { variantId: trousersId, quantity: 3 }], 100, 1299.7))!;
+    const shirt = sale.items.find((i) => i.variantId === variantId)!;
+    const trousers = sale.items.find((i) => i.variantId === trousersId)!;
+
+    const refunds = [
+      await giveBack(sale.id, shirt, 1),
+      // 835,42 / 3 = 278,4733: one pair 278,47, then two for the 556,95 left.
+      await giveBack(sale.id, trousers, 1),
+      await giveBack(sale.id, trousers, 2),
+    ];
+
+    expect(refunds).toEqual([464.28, 278.47, 556.95]);
+    expect(await drawer()).toBeCloseTo(before, 2);
   });
 });
