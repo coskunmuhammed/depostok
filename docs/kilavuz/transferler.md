@@ -17,7 +17,7 @@ Transferin türü depoların türünden belirlenir: depodan mağazaya, mağazada
 | Transfer listesini ve detayını görmek, sihirbazı açmak | `STOCK_TRANSFER` |
 | Transferi onaylayıp stoğu taşımak | `STOCK_TRANSFER` |
 
-Varsayılan rollerde `STOCK_TRANSFER` **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** rollerindedir. **Sayım personeli** transfer yapamaz.
+Varsayılan rollerde `STOCK_TRANSFER` **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** rollerindedir. **Sayım personeli** transfer yapamaz: ekran açılır, ama onay sunucuda `403` ile reddedilir.
 
 ## Adım adım kullanım
 

@@ -14,7 +14,7 @@ Bir ürünü bir raftan başka bir rafa, telefonla taşır. Kaynak rafın barkod
 | --- | --- |
 | Transferi onaylayıp stoğu taşımak | `STOCK_TRANSFER` |
 
-Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** bu yetkiye sahiptir. **Sayım personeli** transfer yapamaz.
+Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli** ve **Satış personeli** bu yetkiye sahiptir. **Sayım personeli** transfer yapamaz: ekran açılır, ama onay sunucuda `403` ile reddedilir ve stok taşınmaz.
 
 ## Adım adım kullanım
 

@@ -2,7 +2,7 @@
 
 Bu sayfa depo personelinin ilk vardiyasında yapacağı işleri sırayla anlatır. Her ekranın tam anlatımı ilgili sayfadadır; buradaki bağlantılardan açın.
 
-**Varsayılan rol:** Depo personeli (`WAREHOUSE_STAFF`). Bu rolde ürünleri görme, transfer, sayım okutma ve mobil raf işleri açıktır. Mal kabul ekranı açılır ama sipariş ve tedarikçi yükleme yetkisi bu rolde yoktur; bu yüzden bu rolle mal kabul tamamlanamaz (aşağıdaki uyarıya bakın). Ürün oluşturma, stok düzeltme ve sayım açma ya da onaylama bu rolde yoktur; bunlar için yöneticinize danışın.
+**Varsayılan rol:** Depo personeli (`WAREHOUSE_STAFF`). Bu rolde ürünleri görme, transfer, sayım okutma ve mobil raf işleri açıktır. Mal kabul ekranı açılır ama sipariş ve tedarikçi yükleme yetkisi bu rolde yoktur; bu yüzden bu rolle mal kabul tamamlanamaz (aşağıdaki uyarıya bakın). Ürün oluşturma, stok düzeltme ve sayım açma ya da onaylama bu rolde yoktur; bunlar için yöneticinize danışın. Sayım açma düğmesi bu rolde görünebilir, ama istek sunucuda reddedilir.
 
 > **Önce bilin:** Depo personeli bu rolle hiçbir mal kabulü tamamlayamaz. Masaüstünde sipariş (`PURCHASE_ORDER_VIEW`), telefonda tedarikçi listesi (`SUPPLIER_MANAGE`) bu rolde yoktur; sipariş ve tedarikçi listeleri yüklenmezse kayıt yapılamaz. Mağaza müdürü yalnız telefonda siparişsiz kabul yapabilir; siparişli kabul yalnız Yönetici'dedir. Bu sorun ayrı bir iş olarak takip edilir. Ayrıntı: [Mal Kabul](mal-kabul.md#bilinen-sorunlar), [Mobil mal kabul](mobil-mal-kabul.md#bilinen-sorunlar).
 

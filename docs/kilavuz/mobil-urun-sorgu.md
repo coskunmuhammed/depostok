@@ -21,7 +21,7 @@ Varsayılan rollerde `PRODUCT_VIEW` tüm rollerde vardır. `PRICE_VIEW` **Yönet
 ## Adım adım kullanım
 
 1. **Mobil Terminal**'den **Ürün Sorgula**'yı açın.
-2. **Barkod girin veya okutun…** alanına barkodu okutun ya da yazın.
+2. **Barkod girin veya okutun...** alanına barkodu okutun ya da yazın.
 3. **Sorgula**'ya basın ya da Enter'a basın.
 4. Sonuçta ürün adı, SKU, **Toplam Stok** ve **Depo & Raf Lokasyonları** listesi görünür. Her raf ayrı bir satırdır.
 
