@@ -87,12 +87,26 @@ const customerQuery = (customerId: string | null) => (customerId ? `&customerId=
 
 const NO_BUYER = { taxNumber: '', name: '', taxOffice: '', address: '', district: '', city: '', email: '' };
 
+/**
+ * Call the returned function as a request starts; it gives back a check of whether that request is still the
+ * newest of its kind. Answers do not come back in the order they were asked: one asked for the till selected
+ * before can arrive after the new till's, and only the newest may set the screen.
+ */
+function useNewestRequest() {
+  const newest = useRef(0);
+  return () => {
+    const request = ++newest.current;
+    return () => request === newest.current;
+  };
+}
+
 export default function PosTerminalPage() {
   // Register & Session state
   const [registers, setRegisters] = useState<Register[]>([]);
   const [selectedRegisterId, setSelectedRegisterId] = useState<string>('');
   const [activeSession, setActiveSession] = useState<any>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const startSessionRequest = useNewestRequest();
 
   // Cart state
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -148,6 +162,7 @@ export default function PosTerminalPage() {
 
   // Held sales
   const [heldSales, setHeldSales] = useState<any[]>([]);
+  const startHeldSalesRequest = useNewestRequest();
 
   // Payment State
   const [paymentType, setPaymentType] = useState<'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'BANK_TRANSFER' | 'MIXED'>('CASH');
@@ -234,19 +249,21 @@ export default function PosTerminalPage() {
   };
 
   const fetchActiveSession = async (regId: string) => {
+    const isNewest = startSessionRequest();
     setIsLoadingSession(true);
     try {
       const res = await fetch(`/api/v1/registers/${regId}/sessions/active`);
       const data = await res.json();
+      if (!isNewest()) return;
       if (data.success) {
         setActiveSession(data.data);
       } else {
         setActiveSession(null);
       }
     } catch (err) {
-      setActiveSession(null);
+      if (isNewest()) setActiveSession(null);
     } finally {
-      setIsLoadingSession(false);
+      if (isNewest()) setIsLoadingSession(false);
     }
   };
 
@@ -282,17 +299,20 @@ export default function PosTerminalPage() {
   const handleRegisterChange = (regId: string) => {
     saleKey.current = null;
     setSelectedRegisterId(regId);
-    // Until the new till's session arrives, the previous till's must not take a sale or a cash movement.
+    // Until the new till's own answers arrive, the previous till's session must not take a sale or a cash
+    // movement, and its held sales must not be resumed here.
     setActiveSession(null);
+    setHeldSales([]);
     fetchActiveSession(regId);
     fetchHeldSales(regId);
   };
 
   const fetchHeldSales = async (regId: string) => {
+    const isNewest = startHeldSalesRequest();
     try {
       const res = await fetch(`/api/v1/sales?held=true&registerId=${regId}`);
       const data = await res.json();
-      if (data.success) {
+      if (isNewest() && data.success) {
         setHeldSales(data.data);
       }
     } catch (err) {
