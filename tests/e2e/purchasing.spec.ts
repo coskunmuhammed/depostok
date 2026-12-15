@@ -117,7 +117,7 @@ const BUYER: PermissionCode[] = [
   'SUPPLIER_MANAGE', 'PURCHASE_ORDER_VIEW', 'PURCHASE_ORDER_CREATE',
 ];
 
-/** A new user of the seeded store holding BUYER only, signed in on a page of their own. */
+/** A new user of the seeded store holding BUYER only, signed in on a page of their own in an English-language browser. */
 async function signedInWithoutCostView(browser: Browser) {
   const db = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
   const email = `satinalma-${unique()}@didimkiyi.com`;
@@ -148,7 +148,7 @@ async function signedInWithoutCostView(browser: Browser) {
   } finally {
     await db.$disconnect();
   }
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const context = await browser.newContext({ locale: 'en-US', storageState: { cookies: [], origins: [] } });
   expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBe(true);
   return context.newPage();
 }
@@ -446,6 +446,7 @@ test('replenishment suggestion becomes a purchase order for what the main wareho
 
 // Intent: a user without COST_VIEW is not shown the purchase price, so the order drafted from a
 // suggestion carries the unit cost they type; the saved order cannot be edited, so a silent 0 would stay.
+// The cost box is a money box, so "162,50" typed key by key in an English-language browser saves 162,50, never 16250.
 test('replenishment order by a user without cost view asks for the unit cost and saves the typed one', async ({ page, browser }) => {
   const f = await fixtures(page.request);
   const variant = await freshVariant(page.request, f, 10);
@@ -466,7 +467,7 @@ test('replenishment order by a user without cost view asks for the unit cost and
     await buyer.getByRole('button', { name: 'Sipariş Taslağını Kaydet' }).click();
     await expect(buyer.getByText(`Birim maliyet girin: ${variant.variantSku}`)).toBeVisible();
 
-    await cost.fill('162.5');
+    await cost.pressSequentially('162,50');
     await buyer.getByRole('button', { name: 'Sipariş Taslağını Kaydet' }).click();
     await expect(buyer.getByRole('status')).toContainText('satın alma siparişi taslağı oluşturuldu');
   } finally {

@@ -7,6 +7,7 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, VariantOption } from './api';
 import { fieldClass } from './wizard';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT, UNIT_PRICE_DECIMALS } from '@/lib/utils/currency-parser';
 
 const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
 
@@ -77,11 +78,7 @@ export function ReplenishmentOrderForm({
   }, []);
 
   const costUnknown = (variantId: string) => variants.find((v) => v.id === variantId)?.cost === null;
-  const typedCost = (variantId: string) => {
-    const typed = (costs[variantId] ?? '').trim();
-    const cost = Number(typed);
-    return typed === '' || !Number.isFinite(cost) || cost < 0 ? null : cost;
-  };
+  const typedCost = (variantId: string) => parseMoneyInput(costs[variantId] ?? '', UNIT_PRICE_DECIMALS);
 
   const submit = async () => {
     const ordered = suggestions.filter((s) => quantities[s.variantId] > 0);
@@ -92,7 +89,11 @@ export function ReplenishmentOrderForm({
     // The order cannot be edited once saved, so an unknown cost is asked for rather than sent as 0.
     const unpriced = ordered.find((s) => costUnknown(s.variantId) && typedCost(s.variantId) === null);
     if (unpriced) {
-      setError(`Birim maliyet girin: ${unpriced.variantSku}`);
+      setError(
+        (costs[unpriced.variantId] ?? '').trim() === ''
+          ? `Birim maliyet girin: ${unpriced.variantSku}`
+          : `Birim maliyet anlaşılmadı: ${unpriced.variantSku}. ${MONEY_INPUT_HINT}`
+      );
       return;
     }
     setSubmitting(true);
@@ -168,9 +169,8 @@ export function ReplenishmentOrderForm({
           />
           {costUnknown(s.variantId) && (
             <input
-              type="number"
-              min={0}
-              step="0.01"
+              type="text"
+              inputMode="decimal"
               placeholder="Birim maliyet ₺"
               aria-label={`Birim Maliyet (₺): ${s.variantSku}`}
               value={costs[s.variantId] ?? ''}
