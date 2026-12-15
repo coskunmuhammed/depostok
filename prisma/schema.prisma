@@ -1359,6 +1359,8 @@ model DraftScanEvent {
   barcode      String
   variantId    String?
   variant      ProductVariant? @relation(fields: [variantId], references: [id])
+  // The shelf sent with the scan, as on its OperationDraftItem line; undo takes the piece off that line.
+  locationId   String?
   scannedAt    DateTime        @default(now())
   isReversed   Boolean         @default(false)
   reversedAt   DateTime?

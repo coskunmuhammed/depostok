@@ -74,6 +74,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
     });
 
     const variantId = barcodeRecord?.variantId || null;
+    const locationId = input.locationId || null;
 
     // Create timestamped scan event
     const scanEvent = await tx.draftScanEvent.create({
@@ -83,6 +84,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
         userId: input.userId,
         barcode: input.barcode.trim(),
         variantId,
+        locationId,
         isReversed: false,
       },
     });
@@ -93,7 +95,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
         where: {
           draftId: draft.id,
           variantId,
-          locationId: input.locationId || null,
+          locationId,
         },
       });
 
@@ -108,7 +110,7 @@ export async function addScanEventToDraft(input: AddScanInput) {
             draftId: draft.id,
             tenantId: input.tenantId,
             variantId,
-            locationId: input.locationId || null,
+            locationId,
             quantity: 1,
           },
         });
@@ -143,19 +145,24 @@ export async function undoLastScanEvent(tenantId: string, userId: string, draftI
 
     // Decrement item quantity
     if (lastScan.variantId) {
+      // The draft keeps one line per product and shelf; the piece comes off the shelf it was scanned on.
       const item = await tx.operationDraftItem.findFirst({
-        where: { draftId, variantId: lastScan.variantId },
+        where: { draftId, variantId: lastScan.variantId, locationId: lastScan.locationId },
       });
 
-      if (item) {
-        if (item.quantity <= 1) {
-          await tx.operationDraftItem.delete({ where: { id: item.id } });
-        } else {
-          await tx.operationDraftItem.update({
-            where: { id: item.id },
-            data: { quantity: item.quantity - 1 },
-          });
-        }
+      if (!item) {
+        // Only a scan made before scans recorded their shelf, of a product scanned on two or more
+        // shelves, has no line here; taking the piece off another shelf would put stock on the wrong one.
+        throw new AppError('Son okutmanın hangi rafta yapıldığı bilinmiyor, geri alınamadı. Taslağı silip yeniden okutun.');
+      }
+
+      if (item.quantity <= 1) {
+        await tx.operationDraftItem.delete({ where: { id: item.id } });
+      } else {
+        await tx.operationDraftItem.update({
+          where: { id: item.id },
+          data: { quantity: item.quantity - 1 },
+        });
       }
     }
 
