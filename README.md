@@ -83,12 +83,12 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 
 ## Ekranda tutar girişi
 
-Ürün alış/satış fiyatı, satın alma siparişinin birim maliyeti ve satır iskontosu, faturanın birim fiyatı ve satır iskontosu, tedarikçi iadesinin ve mobil mal kabulün birim maliyeti, kasadaki satır ve sepet indirimi ve alınan nakit kutuları tutarı yazıldığı gibi okur (`parseMoneyInput`, `src/lib/utils/currency-parser.ts`). Bu kutular sayı kutusu değil metin kutusudur: İngilizce ayarlı bir tarayıcıdaki sayı kutusu virgülü binlik ayırıcı sayar ve `152,50` yazılınca 15250 kaydeder.
+Ürün alış/satış fiyatı, satın alma siparişinin birim maliyeti ve satır iskontosu, faturanın birim fiyatı ve satır iskontosu, tedarikçi iadesinin ve mobil mal kabulün birim maliyeti, kasadaki satır ve sepet indirimi, alınan nakit, **Yazar Kasa** ekranında elle girilen Z çıktısının satış toplamı, nakit ve kart tutarı ve **Ayarlar** ekranındaki kasa farkı eşiği kutuları tutarı yazıldığı gibi okur (`parseMoneyInput`, `src/lib/utils/currency-parser.ts`). Bu kutular sayı kutusu değil metin kutusudur: İngilizce ayarlı bir tarayıcıdaki sayı kutusu virgülü binlik ayırıcı sayar ve `152,50` yazılınca 15250 kaydeder.
 
 - Kuruş virgülle ya da noktayla, en çok iki haneyle yazılır: `152,50`, `152.50` ve `152` kabul edilir.
 - Binlik ayırıcılı ya da başka biçimdeki tutar (`1.234,50`, `1,234.50`, `1.000`) kaydedilmez; ekran örnekli bir uyarı gösterir. Satır indiriminde kutu kırmızı çerçevelenir; kutu düzelene kadar ödeme penceresi açılmaz, satış tamamlanmaz ve beklemeye alınmaz.
 - Siparişin birim maliyeti ve faturanın birim fiyatı virgülden sonra dört haneye kadar kuruş altı fiyat da alır (`2,125`); satırın KDV'si ve toplamı yazılan fiyattan hesaplanır. Noktadan sonra yine en çok iki hane yazılır.
-- Boş satır indirimi ve satır iskontosu kutusu 0 sayılır; boş fiyat ya da maliyet kutusu kaydedilmez.
+- Boş satır indirimi ve satır iskontosu kutusu 0 sayılır; boş fiyat, maliyet, Z tutarı ya da kasa farkı eşiği kutusu kaydedilmez.
 
 ## Dosyadan içe aktarma
 
