@@ -10,7 +10,7 @@ import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import type { InvoiceDetail } from './InvoiceDifferences';
 import { INVOICE_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { FormError } from '@/components/ui/FormError';
-import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT, UNIT_PRICE_DECIMALS } from '@/lib/utils/currency-parser';
 
 interface Line {
   /** The receipt item a new invoice bills, or the invoice item being corrected. */
@@ -29,7 +29,7 @@ interface Line {
 type LineFieldKey = 'quantity' | 'unitPrice' | 'discount' | 'vatRate';
 
 /** An empty discount box is no discount; an empty price box is not a price. */
-const priceOf = (line: Line) => parseMoneyInput(line.unitPrice);
+const priceOf = (line: Line) => parseMoneyInput(line.unitPrice, UNIT_PRICE_DECIMALS);
 const discountOf = (line: Line) => (line.discount.trim() === '' ? 0 : parseMoneyInput(line.discount));
 
 const STEPS: StepItem[] = [

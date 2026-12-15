@@ -438,7 +438,7 @@ test.describe('money boxes typed with a decimal comma in an English-language bro
     await next(page, 1);
     const cost = page.getByLabel(`Birim Maliyet (₺): ${SKU}`);
     await cost.fill('');
-    await cost.pressSequentially('15,250');
+    await cost.pressSequentially('1.234,50');
     await next(page, 2);
     await page.getByRole('button', { name: 'Siparişi Kaydet' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Birim maliyet anlaşılmadı' })).toBeVisible();
@@ -479,6 +479,26 @@ test.describe('money boxes typed with a decimal comma in an English-language bro
     const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
     const { items } = stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber);
     expect(items.map((i: any) => [Number(i.unitPrice), Number(i.discountAmount)])).toEqual([[152.5, 12.5]]);
+  });
+
+  // The project's decision of 13 December 2026: every price on a supplier's invoice can be entered, below a kuruş too.
+  test('invoice wizard works out the line from a unit price below a kuruş, as typed', async ({ page }) => {
+    const f = await fixtures(page.request);
+    const order = await approvedOrder(page.request, f);
+    const receipt = await completedReceipt(page.request, f, order);
+
+    const invoiceNumber = await invoiceWizardAtLines(page, receipt.id);
+    const price = page.getByLabel(/^Birim Fiyat \(₺\):/);
+    await price.fill('');
+    await price.pressSequentially('2,125');
+    await next(page, 1);
+    await page.getByRole('button', { name: 'Kaydet ve Eşleştir' }).click();
+
+    await expect(page.getByRole('row').filter({ hasText: invoiceNumber })).toBeVisible();
+    const stored = await data(await page.request.get(`/api/v1/invoices?supplierId=${f.supplier.id}`));
+    const { items } = stored.find((i: any) => i.supplierInvoiceNumber === invoiceNumber);
+    // 10 received at 2,125 is 21,25 before VAT, 4,25 VAT at 20 %; a price rounded to 2,13 would give 4,26 and 25,56.
+    expect(items.map((i: any) => [Number(i.vatAmount), Number(i.lineTotal)])).toEqual([[4.25, 25.5]]);
   });
 
   test('supplier return wizard saves the unit cost as typed', async ({ page }) => {

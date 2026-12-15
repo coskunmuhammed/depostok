@@ -58,13 +58,22 @@ export function parseCurrencyInput(input: string | number | null | undefined): n
  *
  * Money boxes are text boxes (`type="text" inputMode="decimal"`), never `type="number"`: a number box in a
  * browser whose language groups thousands with a comma reads a typed "152,50" as 15250. One comma or dot
- * with at most two decimals is an amount; anything else, such as "1.234,50" or "15,250", is null, because
+ * with at most two decimals is an amount; anything else, such as "1.234,50" or "1,234.50", is null, because
  * a grouped amount reads one way in Turkish and another in English and must not be saved either way.
+ *
+ * `commaDecimals` lets a box take more decimals after a comma; after a dot it stays two, since "2.125" is
+ * 2125 to a Turkish reader.
  */
-export function parseMoneyInput(value: string): number | null {
-  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
+export function parseMoneyInput(value: string, commaDecimals = 2): number | null {
+  const match = new RegExp(`^(\\d+)(?:,(\\d{1,${commaDecimals}})|\\.(\\d{1,2}))?$`).exec(value.trim());
+  return match ? Number(`${match[1]}.${match[2] ?? match[3] ?? '0'}`) : null;
 }
+
+/**
+ * Decimals a purchase order's unit cost and an invoice's unit price take after a comma (2,125): their line VAT
+ * and totals are worked out from the price as entered, and every price on a supplier's invoice must be enterable.
+ */
+export const UNIT_PRICE_DECIMALS = 4;
 
 /** What a money box that holds no amount tells the user to type. */
 export const MONEY_INPUT_HINT = 'Tutarı rakamla, kuruşu virgülle yazın (ör. 152,50); binlik ayırıcı kullanmayın.';

@@ -9,7 +9,7 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, lineTotal, VariantOption } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import { FormError } from '@/components/ui/FormError';
-import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
+import { parseMoneyInput, MONEY_INPUT_HINT, UNIT_PRICE_DECIMALS } from '@/lib/utils/currency-parser';
 
 interface Line {
   variant: VariantOption;
@@ -21,7 +21,7 @@ interface Line {
 }
 
 /** An empty discount box is no discount; an empty cost box is not a cost. */
-const costOf = (line: Line) => parseMoneyInput(line.unitCost);
+const costOf = (line: Line) => parseMoneyInput(line.unitCost, UNIT_PRICE_DECIMALS);
 const discountOf = (line: Line) => (line.discount.trim() === '' ? 0 : parseMoneyInput(line.discount));
 
 const STEPS: StepItem[] = [
