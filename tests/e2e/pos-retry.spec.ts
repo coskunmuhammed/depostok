@@ -2,6 +2,7 @@
 // the till says which sale was recorded until the cart is cleared.
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
+import { clickAndAwaitResponse } from '../support/await-response';
 
 const prisma = new PrismaClient();
 const run = Date.now().toString(36).toUpperCase();
@@ -32,7 +33,7 @@ test('a changed cart after a lost answer does not sell the first items again', a
   const scanBox = page.getByPlaceholder('Barkod Okutun', { exact: false });
   const scan = async () => {
     await scanBox.fill(barcode.code);
-    await scanBox.press('Enter');
+    await clickAndAwaitResponse(page, 'GET', /^\/api\/v1\/pos\/products\/lookup$/, () => scanBox.press('Enter'));
   };
   const payCash = async () => {
     await page.getByRole('button', { name: 'SATIŞI TAMAMLA' }).click();
