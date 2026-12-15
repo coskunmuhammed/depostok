@@ -107,10 +107,10 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
       }
     }
 
-    // The receipt or invoice of a fiscal sale carries the cart discount, so a return gives back only what was paid:
-    // each line's share of it, to the kuruş, as the invoice splits it.
-    const fiscal = await tx.fiscalJob.count({ where: { saleId: sale.id } });
-    const paidLines = fiscal ? invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null })) : null;
+    // A return gives back only what was paid for a line: its price less its own discount and its share of the cart
+    // discount, to the kuruş, split as the receipt or invoice of a fiscal sale splits it. A till without a fiscal
+    // device pays out the same, so the drawer never hands back more than it took.
+    const paidLines = invoiceLines(receiptRequest({ ...sale, payments: [], eInvoice: null }));
 
     let totalRefundAmount = 0;
     const validatedReturnItems: any[] = [];
@@ -135,21 +135,17 @@ export async function processSalesReturn(auth: AuthContext, input: ProcessSalesR
         );
       }
 
-      const listRefundPrice = Number(saleItem.unitPrice) - Number(saleItem.discountAmount) / saleItem.quantity;
+      const linePaid = Math.round(paidLines[sale.items.indexOf(saleItem)].paid * 100);
+      // Counted cumulatively, so returns in any number of steps add up to exactly what the line cost.
+      const upTo = (pieces: number) => Math.round((linePaid * pieces) / saleItem.quantity);
+      const kurus = upTo(previouslyReturned + itemInput.quantity) - upTo(previouslyReturned);
+      const unit = Math.floor(kurus / itemInput.quantity);
+      const extra = kurus - unit * itemInput.quantity;
       // One [quantity, unit price] per distinct price: a line's kuruş do not always divide evenly by its pieces.
-      let priced: Array<[number, number]> = [[itemInput.quantity, listRefundPrice]];
-      if (paidLines) {
-        const linePaid = Math.round(paidLines[sale.items.indexOf(saleItem)].paid * 100);
-        // Counted cumulatively, so returns in any number of steps add up to exactly what the line cost.
-        const upTo = (pieces: number) => Math.round((linePaid * pieces) / saleItem.quantity);
-        const kurus = upTo(previouslyReturned + itemInput.quantity) - upTo(previouslyReturned);
-        const unit = Math.floor(kurus / itemInput.quantity);
-        const extra = kurus - unit * itemInput.quantity;
-        priced = [
-          [itemInput.quantity - extra, unit / 100],
-          [extra, (unit + 1) / 100],
-        ];
-      }
+      const priced: Array<[number, number]> = [
+        [itemInput.quantity - extra, unit / 100],
+        [extra, (unit + 1) / 100],
+      ];
 
       const targetLocationId = itemInput.isDamaged ? targetQuarantineLocationId : targetSellableLocationId;
 
