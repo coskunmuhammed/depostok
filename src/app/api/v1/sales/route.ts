@@ -19,6 +19,7 @@ export const GET = apiRoute('RETAIL_SALE_VIEW', async (req, auth) => {
   const paymentType = searchParams.get('paymentType') || undefined;
   const saleNumber = searchParams.get('saleNumber') || undefined;
   const barcode = searchParams.get('barcode') || undefined;
+  const withoutDevice = searchParams.get('withoutDevice') === 'true';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const limit = parseInt(searchParams.get('limit') || '20', 10);
 
@@ -30,6 +31,7 @@ export const GET = apiRoute('RETAIL_SALE_VIEW', async (req, auth) => {
     paymentType,
     saleNumber,
     barcode,
+    withoutDevice,
     page,
     limit,
   });

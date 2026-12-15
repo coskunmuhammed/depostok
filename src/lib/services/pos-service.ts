@@ -14,7 +14,7 @@ import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
 import { einvoiceProvider } from '@/lib/einvoice';
 import type { InvoiceCustomer } from '@/lib/einvoice/types';
-import { assertInvoiceable, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
+import { assertInvoiceable, assertNoWaitingSale, assertSellableOnDevice, findActiveDevice, isBusinessBuyer, refuseEInvoiceUser } from '@/lib/services/fiscal-service';
 import { NAMED_PERSON } from '@/lib/person-fields';
 
 const DISCOUNT_APPROVAL_TTL_MS = 15 * 60 * 1000;
@@ -47,7 +47,13 @@ export interface CompleteSaleInput {
   managerApprovalId?: string;
   /** The customer asked for an invoice: an e-Arşiv is issued before the money is recorded on the device. */
   invoice?: InvoiceCustomer;
+  /** Saved on a register with a fiscal device without being sent to it; needs RETAIL_SALE_WITHOUT_DEVICE. */
+  withoutDevice?: boolean;
+  /** The number of the receipt or invoice written elsewhere for a sale saved without the device. */
+  externalDocumentNo?: string;
 }
+
+const EXTERNAL_DOCUMENT_NO_MAX = 64;
 
 export interface HoldSaleInput {
   registerId: string;
@@ -243,9 +249,37 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
     throw new AppError('İşlem için Idempotency Key zorunludur.');
   }
 
+  // Refused before anything is read or written, whatever the register is.
+  if (input.withoutDevice !== undefined && typeof input.withoutDevice !== 'boolean') {
+    throw new AppError('Yazar kasaya göndermeden kaydetme seçimi anlaşılmadı.');
+  }
+  const withoutDevice = input.withoutDevice === true;
+  const externalDocumentNo = String(input.externalDocumentNo ?? '').trim() || null;
+  if (withoutDevice) {
+    if (!auth.roles.includes('ADMIN') && !auth.permissions.includes('RETAIL_SALE_WITHOUT_DEVICE')) {
+      throw new AppError("Satışı yazar kasaya göndermeden kaydetmek için 'RETAIL_SALE_WITHOUT_DEVICE' yetkisi gereklidir.", 403);
+    }
+    // The e-Arşiv collection goes through the device, so the two cannot be asked together.
+    if (input.invoice) throw new AppError('Yazar kasaya göndermeden kaydedilen satışa e-Arşiv faturası kesilemez.');
+    if (externalDocumentNo && externalDocumentNo.length > EXTERNAL_DOCUMENT_NO_MAX) {
+      throw new AppError(`Belge no en çok ${EXTERNAL_DOCUMENT_NO_MAX} karakter olabilir.`);
+    }
+  } else if (externalDocumentNo) {
+    throw new AppError('Belge no yalnız yazar kasaya göndermeden kaydedilen satışta girilir.');
+  }
+
+  // The flags join the hash only when set, so a retry of an ordinary sale keeps the hash it was stored with.
   const payloadHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify({ tenantId: auth.tenantId, items: input.items, payments: input.payments, invoice: input.invoice }))
+    .update(
+      JSON.stringify({
+        tenantId: auth.tenantId,
+        items: input.items,
+        payments: input.payments,
+        invoice: input.invoice,
+        ...(withoutDevice ? { withoutDevice, externalDocumentNo } : {}),
+      })
+    )
     .digest('hex');
 
   // Outside the transaction: the integrator can take longer than one may stay open.
@@ -478,7 +512,15 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       }
     }
 
-    const fiscalDevice = await findActiveDevice(tx, register.id);
+    const registeredDevice = await findActiveDevice(tx, register.id);
+    if (withoutDevice && !registeredDevice) {
+      throw new AppError('Bu kasada yazar kasa yok; satış zaten cihaza gönderilmeden tamamlanır.');
+    }
+    // Skipping the device makes this an ordinary sale from here on: no receipt job, no waiting status, the
+    // customer's points at once and the payment types of a register without a device.
+    const fiscalDevice = withoutDevice ? null : registeredDevice;
+    // The same products could otherwise be saved again while the waiting sale's receipt is still to come out.
+    if (withoutDevice) await assertNoWaitingSale(tx, register.id);
     if (fiscalDevice) {
       await assertSellableOnDevice(tx, register.id, input.payments, validatedItems.map((i) => i.vatRate), !!input.invoice);
     }
@@ -512,6 +554,8 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
         notes: input.notes || null,
         idempotencyKey: input.idempotencyKey,
         payloadHash,
+        withoutDevice,
+        externalDocumentNo,
         status: SaleStatus.DRAFT,
       },
     });
@@ -653,7 +697,11 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
       {
         tenantId: auth.tenantId,
         userId: auth.userId,
-        action: fiscalDevice ? 'RETAIL_SALE_AWAITING_FISCAL' : 'RETAIL_SALE_COMPLETE',
+        action: withoutDevice
+          ? 'RETAIL_SALE_COMPLETE_WITHOUT_DEVICE'
+          : fiscalDevice
+            ? 'RETAIL_SALE_AWAITING_FISCAL'
+            : 'RETAIL_SALE_COMPLETE',
         entity: 'Sale',
         entityId: sale.id,
         details: {
@@ -661,6 +709,7 @@ export async function completeSale(auth: AuthContext, input: CompleteSaleInput) 
           grandTotal: calculatedGrandTotal,
           itemCount: validatedItems.length,
           registerCode: register.code,
+          ...(withoutDevice ? { externalDocumentNo } : {}),
         },
       },
       tx
@@ -866,6 +915,8 @@ export async function getSalesHistory(
     paymentType?: string;
     saleNumber?: string;
     barcode?: string;
+    /** true: only the sales saved without the fiscal device. */
+    withoutDevice?: boolean;
     page?: number;
     limit?: number;
   }
@@ -879,6 +930,7 @@ export async function getSalesHistory(
 
     if (params.registerId) where.registerId = params.registerId;
     if (params.userId) where.userId = params.userId;
+    if (params.withoutDevice) where.withoutDevice = true;
     if (params.saleNumber) where.saleNumber = { contains: params.saleNumber, mode: 'insensitive' };
 
     if (params.paymentType) {
@@ -1033,6 +1085,8 @@ export async function getPosDashboardStats(
     let cashSalesTotal = 0;
     let cardSalesTotal = 0;
     let returnTotal = 0;
+    let withoutDeviceSaleCount = 0;
+    let withoutDeviceSalesAmount = 0;
 
     const productSalesMap: Record<string, { name: string; size: string; color: string; qty: number; total: number }> = {};
     const hourlySalesMap: Record<number, number> = {};
@@ -1042,6 +1096,10 @@ export async function getPosDashboardStats(
     for (const sale of sales) {
       totalSalesAmount += Number(sale.finalAmount);
       totalDiscountAmount += Number(sale.discount);
+      if (sale.withoutDevice) {
+        withoutDeviceSaleCount += 1;
+        withoutDeviceSalesAmount += Number(sale.finalAmount);
+      }
 
       const hour = new Date(sale.createdAt).getHours();
       hourlySalesMap[hour] = (hourlySalesMap[hour] || 0) + Number(sale.finalAmount);
@@ -1082,6 +1140,8 @@ export async function getPosDashboardStats(
     return {
       totalSalesAmount,
       saleCount,
+      withoutDeviceSaleCount,
+      withoutDeviceSalesAmount,
       averageCartAmount,
       totalItemsSold,
       cashSalesTotal,

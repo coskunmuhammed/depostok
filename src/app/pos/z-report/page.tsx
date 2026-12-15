@@ -90,6 +90,9 @@ export default function ZReportPage() {
               <Line label="Toplam satış" value={money(f.totalSalesAmount)} />
               <Line label="İadeler" value={money(f.totalReturnsAmount)} />
               <Line label="Net satış" value={money(f.netSalesAmount)} strong />
+              {f.withoutDeviceSalesCount > 0 && (
+                <Line label="Yazar kasaya gitmeyen satış" value={`${f.withoutDeviceSalesCount} adet · ${money(f.withoutDeviceSalesAmount)}`} />
+              )}
             </section>
 
             <section>

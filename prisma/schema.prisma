@@ -840,6 +840,10 @@ model Sale {
   payloadHash       String?
   status            SaleStatus       @default(COMPLETED)
   isTestSale        Boolean          @default(false)
+  // Saved on a register with a fiscal device without being sent to it; any receipt or invoice is elsewhere.
+  withoutDevice     Boolean          @default(false)
+  // The number of that receipt or invoice, when the cashier has it.
+  externalDocumentNo String?
   completedAt       DateTime?
   cancelledAt       DateTime?
   createdAt         DateTime         @default(now())

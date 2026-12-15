@@ -58,6 +58,7 @@ export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   RETAIL_SALE_VIEW: ['Kasa ve satış', 'Satış geçmişini görme'],
   RETAIL_SALE_CANCEL: ['Kasa ve satış', 'Satış iptali'],
   RETAIL_SALE_RETURN: ['Kasa ve satış', 'Kasada iade'],
+  RETAIL_SALE_WITHOUT_DEVICE: ['Kasa ve satış', 'Yazar kasaya göndermeden satış'],
   RETAIL_DISCOUNT_LINE: ['Kasa ve satış', 'Satır indirimi'],
   RETAIL_DISCOUNT_CART: ['Kasa ve satış', 'Sepet indirimi'],
   RETAIL_PRICE_OVERRIDE: ['Kasa ve satış', 'Satışta fiyat değiştirme'],
