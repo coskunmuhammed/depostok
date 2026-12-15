@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import { createStockRequest, approveStockRequest } from '@/lib/services/stock-request-service';
+import { NAMED_PERSON } from '@/lib/person-fields';
 
 export const GET = apiRoute('STOCK_VIEW', async (req, auth) => {
   const { tenantId } = auth;
@@ -10,7 +11,7 @@ export const GET = apiRoute('STOCK_VIEW', async (req, auth) => {
     include: {
       sourceBranch: { select: { name: true, code: true } },
       destinationBranch: { select: { name: true, code: true } },
-      requestedBy: { select: { name: true, email: true } },
+      requestedBy: NAMED_PERSON,
       items: { include: { variant: { include: { product: true } } } },
     },
     orderBy: { createdAt: 'desc' },

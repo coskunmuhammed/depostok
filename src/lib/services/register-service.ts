@@ -8,6 +8,7 @@ import { isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 import { AppError } from '@/lib/errors/app-error';
 import { calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
+import { NAMED_PERSON } from '@/lib/person-fields';
 
 export interface CreateRegisterInput {
   branchId: string;
@@ -32,7 +33,7 @@ export async function getRegisters(auth: AuthContext, branchId?: string) {
         sessions: {
           where: { status: RegisterSessionStatus.OPEN },
           include: {
-            user: { select: { id: true, name: true, email: true } },
+            user: NAMED_PERSON,
           },
           take: 1,
           orderBy: { openedAt: 'desc' },
@@ -112,7 +113,7 @@ export async function getActiveRegisterSession(auth: AuthContext, registerId: st
             defaultLocation: true,
           },
         },
-        user: { select: { id: true, name: true, email: true } },
+        user: NAMED_PERSON,
       },
     });
     if (!session) return null;
@@ -178,7 +179,7 @@ export async function openRegisterSession(
       },
       include: {
         register: true,
-        user: { select: { id: true, name: true, email: true } },
+        user: NAMED_PERSON,
       },
     });
 
@@ -340,7 +341,7 @@ export async function closeRegisterSession(
       },
       include: {
         register: true,
-        user: { select: { id: true, name: true, email: true } },
+        user: NAMED_PERSON,
       },
     });
 
