@@ -55,10 +55,14 @@ function spreadsheetCell(value: unknown): string {
 }
 
 /**
- * The tables' CSV: what Excel on a Turkish computer opens into columns when the file is double-clicked. Its
- * list separator there is ";", its decimal mark ","; the UTF-8 BOM lets it read Turkish letters.
+ * A CSV file Excel on a Turkish computer opens into columns when it is double-clicked: its list separator
+ * there is ";", and the UTF-8 BOM lets it read Turkish letters.
  */
+export function csvFile(rows: unknown[][], cell: (value: unknown) => string): string {
+  return '\uFEFF' + rows.map((row) => row.map(cell).join(';')).join('\r\n');
+}
+
+/** The tables' CSV, its numbers and long digit codes written as Excel with Turkish settings reads them. */
 export function generateCsvString(headers: string[], rows: unknown[][]): string {
-  const lines = [headers, ...rows].map((row) => row.map(spreadsheetCell).join(';'));
-  return '\uFEFF' + lines.join('\r\n');
+  return csvFile([headers, ...rows], spreadsheetCell);
 }
