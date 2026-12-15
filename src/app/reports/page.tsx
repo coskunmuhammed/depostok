@@ -216,7 +216,9 @@ function PerformanceReport() {
       <MetricCard title="Satış Adedi" value={formatNumber(data.transactionCount)} icon={ShoppingCart} variant="info" />
       <MetricCard title="Satılan Ürün" value={formatNumber(data.unitsSold)} icon={Package} variant="info" />
       <MetricCard title="Ortalama Sepet" value={formatCurrency(data.averageBasketValue)} icon={TrendingUp} variant="success" />
-      <MetricCard title="Brüt Marj" value={`%${data.grossMarginPercent.toFixed(1)}`} icon={TrendingUp} variant="success" />
+      {data.grossMarginPercent !== undefined && (
+        <MetricCard title="Brüt Marj" value={`%${data.grossMarginPercent.toFixed(1)}`} icon={TrendingUp} variant="success" />
+      )}
       <MetricCard title="İade Oranı" value={`%${data.returnRatePercent.toFixed(1)}`} icon={RefreshCw} variant="warning" />
     </div>
   );

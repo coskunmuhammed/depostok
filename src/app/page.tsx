@@ -6,6 +6,7 @@ import { ActivityTimeline } from '@/components/ui/ActivityTimeline';
 import { formatCurrency, formatNumber } from '@/lib/formatters';
 import { getDashboardSummary } from '@/lib/services/dashboard-service';
 import { getPageSession } from '@/lib/page-auth';
+import { canViewCost } from '@/lib/cost-visibility';
 import { runAsTenant } from '@/lib/prisma';
 import { 
   Package, 
@@ -33,17 +34,18 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardPage() {
   const session = await getPageSession();
   const { tenantId } = session;
+  const costVisible = canViewCost(session);
 
   let kpiData;
   try {
-    kpiData = await runAsTenant(tenantId, () => getDashboardSummary({ tenantId }));
+    kpiData = await runAsTenant(tenantId, () => getDashboardSummary({ tenantId, costVisible }));
   } catch (e) {
     kpiData = {
       totalPhysicalStock: 0,
       totalSellableStock: 0,
       totalReservedStock: 0,
       totalQuarantineStock: 0,
-      totalStockCost: 0,
+      totalStockCost: costVisible ? 0 : undefined,
       potentialSalesValue: 0,
       criticalStockCount: 0,
       outOfStockCount: 0,
@@ -54,11 +56,12 @@ export default async function DashboardPage() {
       pendingGoodsReceipts: 0,
       pendingCountSessions: 0,
       invoiceMatchErrors: 0,
-      categoryDistribution: [],
-      brandDistribution: [],
+      categoryDistribution: costVisible ? [] : undefined,
+      brandDistribution: costVisible ? [] : undefined,
       activityStream: [],
     };
   }
+  const totalStockCost = kpiData.totalStockCost ?? 0;
 
   return (
     <AppShell tenantId={session.tenantCode} tenantName={session.tenantName} userEmail={session.email} roles={session.roles}>
@@ -95,14 +98,25 @@ export default async function DashboardPage() {
           variant="info"
           href="/stock-control"
         />
-        <MetricCard
-          title="Toplam Stok Maliyeti"
-          value={formatCurrency(kpiData.totalStockCost)}
-          subtext="Ortalama Alış Maliyeti ile"
-          icon={Layers}
-          variant="success"
-          href="/reports"
-        />
+        {costVisible ? (
+          <MetricCard
+            title="Toplam Stok Maliyeti"
+            value={formatCurrency(totalStockCost)}
+            subtext="Ortalama Alış Maliyeti ile"
+            icon={Layers}
+            variant="success"
+            href="/reports"
+          />
+        ) : (
+          <MetricCard
+            title="Potansiyel Satış Değeri"
+            value={formatCurrency(kpiData.potentialSalesValue)}
+            subtext="Stok, Satış Fiyatı ile"
+            icon={Layers}
+            variant="success"
+            href="/reports"
+          />
+        )}
         <MetricCard
           title="Satılabilir Stok"
           value={formatNumber(kpiData.totalSellableStock)}
@@ -175,12 +189,14 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            {kpiData.categoryDistribution.length === 0 ? (
+            {!kpiData.categoryDistribution ? (
+              <div className="p-8 text-center text-xs text-slate-400">Kategori bazlı stok maliyeti yalnızca &quot;Maliyet görme&quot; yetkisi olan kullanıcıya görünür.</div>
+            ) : kpiData.categoryDistribution.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-400">Veritabanında kategori bazlı stok kaydı henüz oluşmadı.</div>
             ) : (
               <div className="space-y-3 text-xs">
                 {kpiData.categoryDistribution.map((cat: any, i: number) => {
-                  const pct = kpiData.totalStockCost > 0 ? (cat.value / kpiData.totalStockCost) * 100 : 0;
+                  const pct = totalStockCost > 0 ? (cat.value / totalStockCost) * 100 : 0;
                   return (
                     <div key={i} className="space-y-1">
                       <div className="flex justify-between font-semibold">

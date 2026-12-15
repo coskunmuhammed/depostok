@@ -77,15 +77,17 @@ export default function RetailDashboardPage() {
           <span className="text-[10px] text-slate-500">İadeler düşülmüş net tutar</span>
         </div>
 
-        {/* Gross Margin */}
-        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
-          <div className="flex justify-between items-start text-slate-400 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Brüt Kar Marjı</span>
-            <TrendingUp className="w-4 h-4 text-indigo-400" />
+        {/* Gross Margin: the server leaves it out without COST_VIEW. */}
+        {metrics?.grossMarginPercent !== undefined && (
+          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+            <div className="flex justify-between items-start text-slate-400 mb-2">
+              <span className="text-xs font-bold uppercase tracking-wider">Brüt Kar Marjı</span>
+              <TrendingUp className="w-4 h-4 text-indigo-400" />
+            </div>
+            <p className="text-2xl font-black text-indigo-400">%{metrics.grossMarginPercent}</p>
+            <span className="text-[10px] text-slate-500">Tutar: {metrics.grossMarginAmount} ₺</span>
           </div>
-          <p className="text-2xl font-black text-indigo-400">%{metrics?.grossMarginPercent || 0}</p>
-          <span className="text-[10px] text-slate-500">Tutar: {metrics?.grossMarginAmount || 0} ₺</span>
-        </div>
+        )}
 
         {/* ABV */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">

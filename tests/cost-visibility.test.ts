@@ -2,7 +2,8 @@
 // cost price, cashiers included, while a user holding COST_VIEW still gets them. Before this, a cashier read both
 // from the product list, stock, stock request and sale answers, and the CSV export and the import preview wrote
 // them out to anyone allowed to use those. Goods receipt and supplier return stock movement lines price the goods at
-// what the store paid, so they count as a cost too.
+// what the store paid, so they count as a cost too. The home page summary's stock cost totals and the retail figures'
+// gross profit are worked out from those costs, so they are left out too (decided 15 December 2026, see docs/KARARLAR.md).
 import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
@@ -16,6 +17,8 @@ import { GET as productDetails } from '../src/app/api/v1/products/[id]/details/r
 import { POST as completeSale } from '../src/app/api/v1/sales/complete/route';
 import { POST as exportReport } from '../src/app/api/v1/reports/export/route';
 import { POST as importProducts } from '../src/app/api/v1/import/products/route';
+import { GET as dashboardSummary } from '../src/app/api/v1/dashboard/summary/route';
+import { GET as retailFigures } from '../src/app/api/v1/analytics/retail/route';
 import { signJWTToken } from '../src/lib/auth';
 import { createGoodsReceipt, completeGoodsReceipt } from '../src/lib/services/goods-receipt-service';
 import { createSupplierReturn, completeSupplierReturn } from '../src/lib/services/supplier-return-service';
@@ -90,8 +93,8 @@ describe('Purchase and cost prices in answers', () => {
       return db.role.create({ data: { tenantId, name, rolePermissions: { create: permissions.map((p) => ({ permissionId: p.id })) } } });
     };
     const cashierRole = await role('CASHIER', DEFAULT_ROLE_PERMISSIONS.CASHIER);
-    // Exports and imports, as a back-office role may be given them, without COST_VIEW.
-    const officeRole = await role('BACK_OFFICE', ['REPORT_EXPORT', 'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRICE_UPDATE']);
+    // Exports, imports and the retail figures, as a back-office role may be given them, without COST_VIEW.
+    const officeRole = await role('BACK_OFFICE', ['REPORT_EXPORT', 'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRICE_UPDATE', 'RETAIL_ANALYTICS_VIEW']);
     const costView = await permission('COST_VIEW');
 
     const person = async (name: string, roleId: string, roleName: string, withCost: boolean) => {
@@ -282,5 +285,35 @@ describe('Purchase and cost prices in answers', () => {
     expect(await preview(tokens.costClerk)).toEqual([['Alış fiyatı: 200 → 210']]);
     const kept = await db.productVariant.findFirstOrThrow({ where: { tenantId, variantSku: `${sku}-L-BEJ` } });
     expect(kept.costPrice).toBeNull();
+  });
+
+  it('leaves the stock cost totals out of the home page summary without COST_VIEW', async () => {
+    const summary = async (token: string) =>
+      (await (await dashboardSummary(get(token, '/api/v1/dashboard/summary'), noParams)).json()).data;
+
+    // 13 M left (10, 6 received, 2 sent back, 1 sold) and 4 L, all on sale at 500.
+    const without = await summary(tokens.cashier);
+    expect(without.potentialSalesValue).toBe(8500);
+    for (const key of ['totalStockCost', 'categoryDistribution', 'brandDistribution']) expect(without).not.toHaveProperty(key);
+
+    // 13 M at the variant's own cost of 190 and 4 L at the product's purchase price of 200.
+    const withCost = await summary(tokens.costCashier);
+    expect(withCost.totalStockCost).toBe(3270);
+    expect(withCost.categoryDistribution).toEqual([{ name: 'Diğer / Kategorisiz', value: 3270 }]);
+    expect(withCost.brandDistribution).toEqual([{ name: 'Markasız', value: 3270 }]);
+  });
+
+  it('leaves the gross profit out of the retail figures without COST_VIEW', async () => {
+    const figures = async (token: string) =>
+      (await (await retailFigures(get(token, '/api/v1/analytics/retail'), noParams)).json()).data;
+
+    // The one sale: an M sold at 500 that cost 190.
+    const without = await figures(tokens.clerk);
+    expect(without.netSales).toBe(500);
+    for (const key of ['grossMarginAmount', 'grossMarginPercent']) expect(without).not.toHaveProperty(key);
+
+    const withCost = await figures(tokens.costClerk);
+    expect(withCost.grossMarginAmount).toBe(310);
+    expect(withCost.grossMarginPercent).toBe(62);
   });
 });
