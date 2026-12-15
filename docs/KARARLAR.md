@@ -109,6 +109,10 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | 15 Aralık 2026 | Kılavuzun ekran görüntüleri için örnek satın alma, fatura ve iade verisi `scripts/kilavuz-veri.ts` betiğiyle, uygulamanın kendi servisleriyle eklenir. Betik tekrar çalıştırılınca yeniden veri eklemez. | Seed yalnız yönetici ve mağaza kaydı içerir; satın alma ekranlarının görüntüsü için veri gerekir. Gerçek mağaza verisi kullanılmaz. | Uygulandı |
 | 15 Aralık 2026 | Kılavuz görüntüleri `docs/kilavuz/ekran/` klasörüne yazılır ve bu klasör git dışında tutulur; sayfada kullanılan görüntüler tek tek eklenir. | Ekran görüntüsü her çalıştırmada değişebilir; hepsini depoya koymak deponun boyunu büyütür. | Uygulandı |
 | 15 Aralık 2026 | Fatura eşleştirme kuralları `docs/kurallar.md` dosyasından `docs/kilavuz/faturalar.md` sayfasına taşındı; `kurallar.md` yalnız bağlantı verir. | Kılavuz sayfası ilgili ekranın kuralını tek yerde tutar. | Uygulandı |
+| 15 Aralık 2026 | Kasa kılavuzu sayfaları ekran kurallarını kopyalamaz; ilgili kuralı `docs/kurallar.md` içindeki başlığa bağlantıyla verir. | Aynı kural iki yerde yazılırsa biri eskir; `kurallar.md` tek kaynak olarak kalır. | Uygulandı |
+| 15 Aralık 2026 | Kılavuz sayfalarında «Bilinen sorunlar» bölümü vardır: kodda doğrulanan ama düzeltilmemiş sorunlar orada yazılır ve düzeltilince kaldırılır. | Kullanıcı bir pencerenin neden kapanmadığını ya da fişin neden yanlış kasa adı taşıdığını bilmeli. Düzeltme tarihi henüz kararlaştırılmadı. | Uygulandı |
+| 15 Aralık 2026 | Kampanyalar ekranı menüde gösterilmez; kılavuzda adresiyle (`/campaigns`) yazılır ve kampanya indiriminin bu sürümde kasada uygulanmadığı belirtilir. | Menüye ekleme ayrı bir ürün kararıdır. Kasiyer uygulanmayan indirim beklememeli. | Uygulandı |
+| 15 Aralık 2026 | Kasa kılavuzunun görüntüleri seed verisinden betikle alınır; betik açık kasa ya da satış ekranı çekmediği için bu sayfalarda boş durum görünür. | Açık oturumlu görüntü için betiğin kapsamı genişletilmeli; bu parçanın kapsamı dışında kaldı. | Uygulandı |
 
 ## Bekleyen kararlar
 

@@ -1,0 +1,53 @@
+# Yazar Kasa
+
+**Menü:** Yazar Kasa · **Adres:** `/fiscal` · **Yetki:** `RETAIL_REGISTER_VIEW` (görmek), `RETAIL_FISCAL_DEVICE_MANAGE` (cihaz bağlamak ya da bağlantıyı kapatmak)
+
+Yazar Kasa ekranı, kasaların bağlı yazar kasa cihazlarını, bekleyen fişleri ve gün sonu Z raporunu gösterir. Ekranda her kasa için bir kart vardır. Cihaz sicil numarası girilip **Yazar kasaya bağla** ile bağlanır.
+
+![Yazar Kasa](gorseller/yazar-kasa.png)
+
+*Görüntü seed verisiyle çekildi; kasa 1 için sicil numarası kutusu boş bir bağlantı formu gösterir.*
+
+## Önemli: gerçek cihaz henüz denenmedi
+
+Mağazada yazar kasa **bağlanmadan önce** cihazla deneme yapılmalıdır. Karar kaydında yazılı: Hugin test cihazı ve test anahtarı gelene kadar bu bağlantı yalnızca taklit cihazla denenmiştir. Cihaz gelince 20 deneme satışı, aynı gün kısmi kart iadesi, faturalı tahsilat ve Z raporu denenecektir. O zamana kadar mağazada yazar kasa bağlanmaz ([karar kaydı](../KARARLAR.md), 14 Aralık 2026).
+
+## Hangi yetki neyi açar
+
+| Yetki | Yazar kasa ekranında ne açar |
+| --- | --- |
+| `RETAIL_REGISTER_VIEW` | Ekranı açar ve bağlantı durumunu görür. |
+| `RETAIL_FISCAL_DEVICE_MANAGE` | Sicil numarasını girip cihazı bağlar ya da bağlantıyı kapatır. |
+| `RETAIL_SALE_CREATE` | Satışın cihaza fiş için gönderilmesini sağlar. |
+| `RETAIL_SALE_RETURN` | İadede gider pusulası ya da kart iadesi işlemini başlatır. |
+
+Yetkilerin hangi roller için açık olduğu [roller.md](../roller.md) dosyasındadır.
+
+## Bağlantı
+
+1. Menüden **Yazar Kasa**'yı açın.
+2. Kasanın kartında **Mali sicil numarası** kutusuna cihazın sicil numarasını yazın.
+3. **Yazar kasaya bağla**'ya basın.
+4. Bağlantıyı kapatmak için **Bağlantıyı kapat**'ı kullanın.
+
+Her sicil numarası ayrı bir cihaz kaydıdır. Cihaz değişince yeni sicil numarasını girmek yeterlidir; eski cihazın belgeleri eski cihazda kalır ([karar kaydı](../KARARLAR.md), 14 Aralık 2026).
+
+## Bekleyen işlemler ve gün sonu
+
+- **Bekleyen işlemler** bölümü bekleyen fişleri listeler. Bu satışlar Satış Geçmişi'nde **Fiş Bekliyor** durumunda görünür.
+- **Gün sonu** bölümündeki düğme cihazdan Z raporu alır ve uygulamadaki kayıtla karşılaştırır. Başarılı olunca «Z raporu alındı ve karşılaştırıldı» yazar.
+
+Gün sonu uygulama raporuyla birlikte okunmalıdır: [Gün Sonu Raporu](gun-sonu-raporu.md).
+
+## Sık hatalar
+
+- **Kart bağlı görünmüyor.** Sicil numarasını kontrol edin. Yanlış sicil numarası yeni bir cihaz kaydı oluşturur.
+- **Satış Fiş Bekliyor'da takılı kalıyor.** Cihaz bağlantısı kopmuş olabilir. Satışı kasada sonuçlandırmadan yeni satışa geçmeyin: bekleyen bir fiş varken kasa, yazar kasasız (kutulu) satışı kaydetmez.
+- **Kısmi kart iadesi aynı gün hemen gitmiyor.** Kısmi iade, Z raporu uygulamaya kaydedilince gönderilir. Tamamı aynı gün iade ediliyorsa banka iptali yapılır ([kurallar](../kurallar.md#yazar-kasa-ökc)).
+- **Satışta fatura istendi ama fiş çıkmadı.** Önce fatura Nilvera'da kesilir, sonra tahsilat cihazdan geçer. Entegratöre ulaşılamazsa satış bekler ve tahsilat yapılmaz.
+
+## İlgili kararlar
+
+- Yazar kasa kuralları, iade ve e-Arşiv: [ekran kuralları](../kurallar.md#yazar-kasa-ökc)
+- Yazar kasaya göndermeden kaydetme (15 Aralık 2026): [karar kaydı](../KARARLAR.md)
+- Gerçek cihaz denemesinin beklenmesi ve sicil numarası kaydı (14 Aralık 2026): [karar kaydı](../KARARLAR.md)
