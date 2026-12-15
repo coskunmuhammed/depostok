@@ -81,6 +81,14 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 3. Uygulamayı başlatıp `http://localhost:3000/setup` adresini açın. Mağaza adı, yönetici hesabı ve kurulum anahtarı istenir. Bu sayfa yalnızca veritabanında hiç mağaza yokken çalışır.
 4. Açılan **Kurulum sihirbazı** (`/onboarding`) sırayla firma, şube, depo, raf, kasa, kullanıcı ve yönetici PIN'i, ürünler ve açılış stoğunu tamamlatır. Tanımlar sonradan **Ayarlar** ekranından değiştirilir.
 
+## Ekranda tutar girişi
+
+Ürün alış/satış fiyatı, satın alma siparişinin birim maliyeti ve satır iskontosu, faturanın birim fiyatı ve satır iskontosu, tedarikçi iadesinin birim maliyeti, kasadaki satır ve sepet indirimi ve alınan nakit kutuları tutarı yazıldığı gibi okur (`parseMoneyInput`, `src/lib/utils/currency-parser.ts`). Bu kutular sayı kutusu değil metin kutusudur: İngilizce ayarlı bir tarayıcıdaki sayı kutusu virgülü binlik ayırıcı sayar ve `152,50` yazılınca 15250 kaydeder.
+
+- Kuruş virgülle ya da noktayla, en çok iki haneyle yazılır: `152,50`, `152.50` ve `152` kabul edilir.
+- Binlik ayırıcılı ya da başka biçimdeki tutar (`1.234,50`, `15,250`, `1.000`) kaydedilmez; ekran örnekli bir uyarı gösterir. Satır indiriminde kutu kırmızı çerçevelenir ve satış tamamlanmaz.
+- Boş satır indirimi ve satır iskontosu kutusu 0 sayılır; boş fiyat ya da maliyet kutusu kaydedilmez.
+
 ## Dosyadan içe aktarma
 
 **İçe Aktarma** ekranı (`/import`) Excel (`.xlsx`) ve CSV (UTF-8 ya da Windows-1254; `;`, `,` veya sekme ayraçlı) okur. Dosya önce önizlenir; hatalı satır varsa hiçbir kayıt yazılmaz.
