@@ -106,13 +106,14 @@ describe('Phase 3 Barcode Engine, Thermal Label & Draft Integration Test Suite',
   }, 15000);
 
   it('3. Should create OperationDraft, add scan events, and undo last scan cleanly', async () => {
+    // A transfer draft: a count draft opens only inside a count session, which this suite has no use for.
     const draft = await createOperationDraft({
       tenantId,
       userId,
-      type: DraftType.COUNT,
+      type: DraftType.TRANSFER,
     });
 
-    expect(draft.draftNumber).toContain('DRF-COUNT-');
+    expect(draft.draftNumber).toContain('DRF-TRANSFER-');
 
     // Add scan event
     const scan1 = await addScanEventToDraft({

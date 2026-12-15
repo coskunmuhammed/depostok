@@ -6,6 +6,7 @@ import { useApi } from '@/lib/client/use-api';
 import { Modal } from '@/components/ui/Modal';
 import { Stepper, StepItem, FormSection, FormField } from '@/components/ui/Tabs';
 import { FormError } from '@/components/ui/FormError';
+import { transferMovementType } from '@/lib/transfer-type';
 
 const STEPS: StepItem[] = [
   { id: 1, title: 'Kaynak Depo' },
@@ -23,12 +24,6 @@ interface Warehouse {
   name: string;
   type: string;
   locations: Array<{ id: string; code: string }>;
-}
-
-function movementType(source: Warehouse, target: Warehouse) {
-  if (source.type !== 'STORE' && target.type === 'STORE') return 'DEPO_TO_MAGAZA';
-  if (source.type === 'STORE' && target.type !== 'STORE') return 'MAGAZA_TO_DEPO';
-  return 'INTER_LOCATION_TRANSFER';
 }
 
 export function TransferWizard({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -112,7 +107,7 @@ export function TransferWizard({ onClose, onSaved }: { onClose: () => void; onSa
       await api('/api/v1/stock/movements', {
         method: 'POST',
         body: JSON.stringify({
-          type: movementType(source!, target!),
+          type: transferMovementType(source!.type, target!.type),
           sourceWarehouseId: sourceId,
           targetWarehouseId: targetId,
           idempotencyKey: requestKey,

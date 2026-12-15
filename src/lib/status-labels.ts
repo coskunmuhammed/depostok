@@ -184,6 +184,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   REPLENISHMENT_DRAFT_TRANSFER_CREATED: 'İkmal Transfer Taslağı Oluşturuldu',
   COUNT_SESSION_START: 'Sayım Başlatıldı',
   COUNT_SESSION_APPROVE: 'Sayım Onaylandı',
+  COUNT_DRAFT_RECORD: 'Mobil Sayım Okutmaları İşlendi',
   ADD_SCAN: 'Barkod Okutuldu',
   CREATE_DRAFT: 'Taslak Oluşturuldu',
   DRAFT_CREATE: 'Taslak Oluşturuldu',

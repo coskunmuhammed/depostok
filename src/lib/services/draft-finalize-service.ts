@@ -2,6 +2,7 @@ import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { executeStockMovement, type StockMovementItemCommand } from '@/lib/services/ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { LedgerError } from '@/lib/errors/ledger-errors';
+import { AppError } from '@/lib/errors/app-error';
 import { DraftStatus, DraftType, MovementType, StockMovement } from '@prisma/client';
 
 export interface FinalizeDraftInput {
@@ -39,7 +40,7 @@ function receiptLines(
 }
 
 /**
- * Lines of a transfer or count draft. Each row moves from the source shelf picked when the draft is sent, else the
+ * Lines of a transfer draft. Each row moves from the source shelf picked when the draft is sent, else the
  * shelf it was scanned on, to the picked target shelf, else that same shelf. A draft keeps one row per product and
  * scanned shelf, so rows that end up with the same product, source and target are added up: the ledger then checks
  * the source shelf's stock against everything taken from it, and no row is dropped for sharing a product.
@@ -88,6 +89,11 @@ export async function finalizeOperationDraft(input: FinalizeDraftInput): Promise
 
     if (draft.status === DraftStatus.SYNCED || draft.status === DraftStatus.CANCELLED) {
       throw new LedgerError('DRAFT_ALREADY_FINALIZED', 'Bu taslak zaten kesinleştirilmiş veya iptal edilmiş.');
+    }
+
+    // Count scans belong in a count session (recordCountDraft); booked here they made a movement with no shelf.
+    if (draft.type === DraftType.COUNT) {
+      throw new AppError('Sayım taslağı stok hareketine çevrilmez; sayım oturumuna işlenir.');
     }
 
     if (!draft.items || draft.items.length === 0) {

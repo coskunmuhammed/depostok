@@ -15,6 +15,19 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { MobileBottomNavigation } from '@/components/ui/MobileBottomNavigation';
+import { api, newRequestKey } from '@/lib/client/api';
+
+interface TransferResult {
+  movementNumber: string;
+  productName: string;
+  color: string;
+  size: string;
+  quantity: number;
+  sourceShelf: string;
+  sourceWarehouse: string;
+  targetShelf: string;
+  targetWarehouse: string;
+}
 
 export default function MobileTransferPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -24,6 +37,8 @@ export default function MobileTransferPage() {
   const [barcode, setBarcode] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [targetRack, setTargetRack] = useState('');
+  // Made when the transfer is filled in and kept while it is retried, so a resent confirm moves the stock once.
+  const [requestKey, setRequestKey] = useState('');
 
   // Status & Feedback
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,6 +66,7 @@ export default function MobileTransferPage() {
       return;
     }
     setErrorMsg('');
+    setRequestKey(newRequestKey('MTRF'));
     setStep(3);
   };
 
@@ -70,30 +86,21 @@ export default function MobileTransferPage() {
     setErrorMsg('');
 
     try {
-      // POST to stock movement API
-      const res = await fetch('/api/v1/stock/movements', {
+      const done = await api<TransferResult>('/api/v1/mobile/transfer', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          type: 'INTER_LOCATION_TRANSFER',
-          notes: `Mobil Terminal Seri Transfer: ${sourceRack} -> ${targetRack}`,
-          items: [
-            {
-              barcode: barcode.trim(),
-              quantity: Number(quantity),
-              sourceLocationCode: sourceRack.trim().toUpperCase(),
-              targetLocationCode: targetRack.trim().toUpperCase(),
-            },
-          ],
+          barcode: barcode.trim(),
+          quantity: Number(quantity),
+          sourceShelf: sourceRack.trim(),
+          targetShelf: targetRack.trim(),
+          idempotencyKey: requestKey,
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Transfer gerçekleştirilemedi.');
-      }
-
-      setSuccessMsg(`Transfer Başarılı! ${quantity} adet ürün ${sourceRack} -> ${targetRack} rafına taşındı.`);
+      setSuccessMsg(
+        `${done.movementNumber}: ${done.productName} (${done.color} - ${done.size}) ${done.quantity} adet ` +
+          `${done.sourceShelf} (${done.sourceWarehouse}) rafından ${done.targetShelf} (${done.targetWarehouse}) rafına taşındı.`
+      );
       setStep(4);
     } catch (err: any) {
       setErrorMsg(err.message || 'Transfer sırasında bir hata oluştu.');
@@ -108,6 +115,7 @@ export default function MobileTransferPage() {
     setBarcode('');
     setQuantity(1);
     setTargetRack('');
+    setRequestKey('');
     setSuccessMsg('');
     setErrorMsg('');
   };

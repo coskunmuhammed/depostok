@@ -237,26 +237,127 @@ test('notifications: database notifications are listed and stay read', async ({ 
 });
 
 test('mobile drafts: sending and deleting a draft changes it on the server', async ({ page, request }) => {
-  const stock = await makeStock(request, 'DRF', (await makeWarehouse('TASLAK', ['T-01-01-01'])).locations[0].id, 1);
-  const makeDraft = async () => {
-    const draft = await (await request.post('/api/v1/mobile/drafts', { data: { action: 'CREATE_DRAFT', type: 'COUNT' } })).json();
+  const warehouse = await makeWarehouse('TASLAK', ['T-01-01-01', 'T-01-01-02']);
+  const stock = await makeStock(request, 'DRF', warehouse.locations[0].id, 1);
+  const session = (await (await request.post('/api/v1/count-sessions', { data: { warehouseId: warehouse.id } })).json()).data;
+  // A count draft holds one shelf of a running count session.
+  const makeDraft = async (shelf: string) => {
+    const draft = await (await request.post('/api/v1/mobile/drafts', {
+      data: { action: 'CREATE_DRAFT', type: 'COUNT', countSessionId: session.id, shelf },
+    })).json();
     await request.post('/api/v1/mobile/drafts', { data: { action: 'ADD_SCAN', draftId: draft.data.id, barcode: stock.barcode } });
     return draft.data as { id: string; draftNumber: string };
   };
-  const sent = await makeDraft();
-  const deleted = await makeDraft();
+  const sent = await makeDraft('T-01-01-01');
+  const deleted = await makeDraft('T-01-01-02');
   const status = async (id: string) => (await prisma.operationDraft.findUniqueOrThrow({ where: { id } })).status;
   const card = (number: string) => page.locator('div.rounded-2xl').filter({ has: page.getByRole('heading', { name: number }) });
 
   await page.goto('/mobile/drafts');
+  await expect(card(sent.draftNumber)).toContainText(`Sayım ${session.sessionNumber} · Raf T-01-01-01`);
   await card(sent.draftNumber).getByRole('button', { name: 'Eşitle' }).click();
-  await expect(page.getByText('Sayım taslağı sunucuya kaydedildi')).toBeVisible();
+  await expect(page.getByText(`T-01-01-01 rafındaki 1 okutma ${session.sessionNumber} sayımına işlendi`)).toBeVisible();
   await expect(card(sent.draftNumber)).toHaveCount(0);
   expect(await status(sent.id)).toBe('SYNCED');
+  const line = await prisma.countItem.findFirstOrThrow({
+    where: { sessionId: session.id, locationId: warehouse.locations[0].id, variantId: stock.variant.id },
+  });
+  expect(line.countedQuantity).toBe(1);
 
   await card(deleted.draftNumber).getByTitle('Sil').click();
   await expect(card(deleted.draftNumber)).toHaveCount(0);
   expect(await status(deleted.id)).toBe('CANCELLED');
+});
+
+// Intent: a transfer made on the handheld terminal moves the stock between the two shelves it names;
+// before, the server refused the request the screen sent and nothing moved.
+test('mobile transfer: a shelf transfer on the handheld moves the stock', async ({ page, request }) => {
+  const source = await makeWarehouse('MOBKAYNAK', ['A-01-01-01']);
+  const target = await makeWarehouse('MOBHEDEF', ['B-01-01-01']);
+  const stock = await makeStock(request, 'MTR', source.locations[0].id, 8);
+
+  await page.goto('/mobile/transfer');
+  await page.getByPlaceholder('Raf barkodunu okutun veya yazın...').fill(source.locations[0].barcode!);
+  await page.getByRole('button', { name: /Sonraki Adım/ }).click();
+  await page.getByPlaceholder('Ürün barkodunu okutun...').fill('8690000000000');
+  await page.getByRole('spinbutton').fill('3');
+  await page.getByRole('button', { name: /Hedef Raf Okut/ }).click();
+  await page.getByPlaceholder('Hedef raf okutun...').fill(target.locations[0].barcode!);
+  await page.getByRole('button', { name: /Transferi Onayla/ }).click();
+  await expect(page.getByText("'8690000000000' barkodlu ürün bulunamadı.")).toBeVisible();
+  expect(await stockAt(stock.variant.id, source.locations[0].id)).toBe(8);
+
+  await page.getByRole('button', { name: '← Geri' }).click();
+  await page.getByPlaceholder('Ürün barkodunu okutun...').fill(stock.barcode);
+  await page.getByRole('button', { name: /Hedef Raf Okut/ }).click();
+  await page.getByRole('button', { name: /Transferi Onayla/ }).click();
+  await expect(page.getByText('TRANSFER TAMAMLANDI!')).toBeVisible();
+  await expect(page.getByText(/3 adet A-01-01-01 \(MOBKAYNAK .*\) rafından B-01-01-01 \(MOBHEDEF .*\) rafına taşındı/)).toBeVisible();
+  expect(await stockAt(stock.variant.id, source.locations[0].id)).toBe(5);
+  expect(await stockAt(stock.variant.id, target.locations[0].id)).toBe(3);
+});
+
+// Intent: count scans made on the handheld terminal are recorded into a count session, and its undo
+// takes back the last scan on the server. Before, saved scans reached no session and undo only
+// changed the list on screen, removing the wrong line.
+test('mobile count: a counter\'s shelf scans are recorded into the count session, less the undone scan', async ({ browser, baseURL, request }) => {
+  const warehouse = await makeWarehouse('MOBSAYIM', ['S-01-01-01']);
+  const shelf = warehouse.locations[0];
+  const shirt = await makeStock(request, 'MSG', shelf.id, 5);
+  const trousers = await makeStock(request, 'MSP', shelf.id, 3);
+  const session = (await (await request.post('/api/v1/count-sessions', { data: { warehouseId: warehouse.id } })).json()).data;
+
+  // A counter, whose role may scan for a count but not receive stock.
+  const tenant = await tenantId();
+  const email = `sayim-${run.toLowerCase()}@example.com`;
+  const password = requireEnv('ADMIN_SEED_PASSWORD');
+  const role = await prisma.role.findUniqueOrThrow({ where: { tenantId_name: { tenantId: tenant, name: 'COUNT_STAFF' } } });
+  const counter = await prisma.user.create({
+    data: {
+      tenantId: tenant,
+      name: 'Ece Demir',
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: false,
+      userRoles: { create: { roleId: role.id } },
+    },
+  });
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    expect((await context.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+    const page = await context.newPage();
+    const scan = async (code: string) => {
+      await page.keyboard.type(code);
+      await page.keyboard.press('Enter');
+    };
+
+    await page.goto('/mobile/count');
+    await page.getByLabel('Sayım oturumu').selectOption(session.id);
+    await page.getByLabel('Raf', { exact: true }).fill(shelf.barcode!);
+    await page.getByRole('button', { name: 'Rafı Aç' }).click();
+    await expect(page.getByText(`${session.sessionNumber} · Raf S-01-01-01`)).toBeVisible();
+
+    await scan(shirt.barcode);
+    await scan(shirt.barcode);
+    await scan(trousers.barcode);
+    const lines = page.getByText(/^869/);
+    await expect(lines).toHaveText([trousers.barcode, shirt.barcode]);
+    await page.getByRole('button', { name: 'Geri Al' }).click();
+    await expect(page.getByText(`Son okutma geri alındı: ${trousers.barcode}`)).toBeVisible();
+    await expect(lines).toHaveText([shirt.barcode]);
+
+    await page.getByRole('button', { name: 'Rafı Kaydet' }).click();
+    await expect(page.getByText(`S-01-01-01 rafındaki 2 okutma ${session.sessionNumber} sayımına işlendi`)).toBeVisible();
+  } finally {
+    await context.close();
+    await prisma.user.update({ where: { id: counter.id }, data: { status: 'INACTIVE' } });
+  }
+
+  const line = (variantId: string) =>
+    prisma.countItem.findFirstOrThrow({ where: { sessionId: session.id, locationId: shelf.id, variantId } });
+  expect(await line(shirt.variant.id)).toMatchObject({ expectedQuantity: 5, countedQuantity: 2, scannedByUserId: counter.id });
+  expect(await line(trousers.variant.id)).toMatchObject({ countedQuantity: 0, scannedByUserId: null });
+  expect(await stockAt(shirt.variant.id, shelf.id)).toBe(5);
 });
 
 // Intent: the panel is in Turkish, so the dashboard names recent stock movements by their Turkish type.

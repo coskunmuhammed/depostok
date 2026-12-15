@@ -211,6 +211,7 @@ model Location {
   sourceItems          StockMovementItem[]  @relation("SourceLocationItem")
   targetItems         StockMovementItem[]  @relation("TargetLocationItem")
   countItems          CountItem[]
+  operationDrafts     OperationDraft[]
   goodsReceiptItems   GoodsReceiptItem[]
   supplierReturnItems SupplierReturnItem[]
 
@@ -1123,7 +1124,8 @@ model CountSession {
   approvedAt    DateTime?
   createdAt     DateTime    @default(now())
 
-  items CountItem[]
+  items  CountItem[]
+  drafts OperationDraft[]
 
   @@unique([tenantId, sessionNumber])
   @@index([tenantId])
@@ -1304,8 +1306,13 @@ model OperationDraft {
   idempotencyKey String?
   notes          String?
   metadata       Json?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  // A count draft holds one shelf's scans for one count session; saving it adds them to that session.
+  countSessionId String?
+  countSession   CountSession? @relation(fields: [countSessionId], references: [id])
+  locationId     String?
+  location       Location?     @relation(fields: [locationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   items      OperationDraftItem[]
   scanEvents DraftScanEvent[]
@@ -1313,6 +1320,7 @@ model OperationDraft {
   @@unique([tenantId, draftNumber])
   @@index([tenantId])
   @@index([tenantId, type, status])
+  @@index([countSessionId])
 }
 
 enum DraftType {
