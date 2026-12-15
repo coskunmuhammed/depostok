@@ -4,7 +4,9 @@ Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne
 
 Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Kasa ve satış, stok ve depo ile satın alma ve yönetim ekranlarının sayfaları ilgili satırda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır. Kararlar [karar kaydında](../KARARLAR.md) tarihleriyle yazılıdır.
 
-Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır. Sayfalardaki «Bilinen sorunlar» bölümü, kodda doğrulanan ama düzeltilmemiş sorunları listeler; düzeltilince ilgili madde kaldırılır. Bu düzenin düzeltme tarihi henüz kararlaştırılmadı.
+Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır. Sayfalardaki «Bilinen sorunlar» bölümü, kodda doğrulanan ama düzeltilmemiş sorunları listeler; düzeltilince ilgili madde kaldırılır.
+
+Stok ve depo ekranlarının sayfaları bu sürümde henüz yazılmadı; aşağıdaki tabloda bağlantı yoktur. Kasa ve satış ile satın alma ve yönetim ekranlarının sayfaları yazılmıştır.
 
 Yeni kullanıcı için: [kasiyer hızlı başlangıcı](kasiyer-hizli-baslangic.md) tek sayfalık özettir.
 
@@ -67,4 +69,4 @@ Yeni kullanıcı için: [kasiyer hızlı başlangıcı](kasiyer-hizli-baslangic.
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Bu yüzden görüntülerin çoğu boş durumu gösterir: betik açık bir kasa ya da satış ekranı çekmez. Açık oturumlu görüntüler için betiğin kapsamı bu sürümde genişletilmedi; kılavuzun üç parçası birleşince bütün görüntüler örnek veriyle dolu ekranlarla yeniden çekilir ve bu, basılı el kitabından önce yapılır. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır; bu klasör depoya girmez (`.gitignore`). Sayfalarda kullanılan görüntüler `git add -f` ile tek tek eklenir. Sayfalara alınan görüntüler `docs/kilavuz/gorseller` klasöründe tutulur ve sayfalarla birlikte eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Bu yüzden görüntülerin çoğu boş durumu gösterir: betik açık bir kasa ya da satış ekranı çekmez. Açık oturumlu görüntüler için betiğin kapsamı bu sürümde genişletilmedi; kılavuzun üç parçası birleşince bütün görüntüler örnek veriyle dolu ekranlarla yeniden çekilir ve bu, basılı el kitabından önce yapılır. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Betik görüntüleri `docs/kilavuz/ekran` klasörüne yazar; git bu klasörü yok sayar (`.gitignore`). Satın alma ve yönetim sayfalarının görüntüleri bu klasörden `git add -f` ile tek tek eklenir. Kasa ve satış sayfalarının görüntüleri `docs/kilavuz/gorseller` klasöründe durur ve sayfalarla birlikte eklenir.

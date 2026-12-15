@@ -50,7 +50,7 @@ Her sicil numarası ayrı bir cihaz kaydıdır. Cihaz değişince yeni sicil num
 2. Cihazdan alınamıyorsa **Z çıktısını elle gir**'e basın. Z no, toplam, nakit ve kart tutarlarını yazıp **Karşılaştır ve kaydet**'e basın.
 3. Sonuç satırında **tuttu** ya da **tutmuyor** yazar. «Tutmuyor» ise [Gün Sonu Raporu](gun-sonu-raporu.md) ile birlikte inceleyin.
 
-Bekleyen satış varken Z raporu alınamaz; uygulama «Fiş bekleyen satış sonuçlandırılmadan Z raporu alınamaz.» yazar. Önce bekleyen satırı sonuçlandırın. Aynı durum kasa kapatmada da geçerlidir: fiş bekleyen satış varken «Yazar kasada fiş bekleyen satış varken kasa kapatılamaz. Önce satışı sonuçlandırın.» uyarısı çıkar ve [Kasa](kasa.md#kasa-oturumunu-kapat) kapanmaz.
+Bekleyen satış varken Z raporu alınamaz; uygulama «Fiş bekleyen satış sonuçlanmadan Z raporu alınamaz.» yazar. Önce bekleyen satırı sonuçlandırın. Aynı durum kasa kapatmada da geçerlidir: fiş bekleyen satış varken «Yazar kasada fiş bekleyen satış varken kasa kapatılamaz. Önce satışı sonuçlandırın.» uyarısı çıkar ve [Kasa](kasa.md#kasa-oturumunu-kapat) kapanmaz.
 
 Z raporu, uygulama raporuyla birlikte okunmalıdır: [Gün Sonu Raporu](gun-sonu-raporu.md).
 
