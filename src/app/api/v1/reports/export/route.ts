@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
-import { generateCsvString, createReportJob } from '@/lib/services/export-service';
+import { createReportJob } from '@/lib/services/export-service';
+import { generateCsvString } from '@/lib/csv';
 import { prisma } from '@/lib/prisma';
 
 export const POST = apiRoute('REPORT_EXPORT', async (req, authCtx) => {

@@ -88,6 +88,12 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 - **Ürünler:** bir satır bir çeşittir (ürün kodu, beden, renk). Aynı dosyayı yeniden yüklemek çift kayıt açmaz; değişen ad, marka, kategori, KDV ve fiyatlar güncellenir. Boş barkoda mağaza içi bir EAN-13 verilir. Ürün oluşturma, ürün güncelleme ve fiyat güncelleme yetkileri gerekir.
 - **Açılış stoğu:** indirilen sayım listesine adetler yazılıp yüklenir. Yalnızca hareketi ve stoğu olmayan raf-ürün çiftine yazılır; sonrası sayım veya stok düzeltmeyle yapılır. Stok düzeltme yetkisi gerekir.
 
+## Tablolardan CSV dışa aktarma
+
+Tabloların **CSV Dışa Aktar** düğmesi, tabloda o an listelenen satırları virgülle ayrılmış UTF-8 (BOM'lu) bir dosyaya yazar. `=`, `+`, `-`, `@`, sekme ya da satır sonu ile başlayan metnin başına kesme işareti (`'`) eklenir; Excel dosyayı açınca bu metni formül olarak çalıştırmaz, kesme işareti hücrede görünür. Sayılar ve tek başına `-` olduğu gibi kalır. Tırnak işaretleri ikilenir, metin kendi hücresinde kalır.
+
+**Stok Değerleme CSV İndir** ve içe aktarma şablonları da aynı kuralla yazılır (`src/lib/csv.ts`). İçe aktarma, `=`, `+`, `-` ve `@` önündeki kesme işaretini yeniden siler.
+
 ## Ortam değişkenleri
 
 | Değişken | Açıklama |

@@ -1,7 +1,7 @@
 // Downloadable templates. The XLSX is written by hand (four XML parts) with text cells, so Excel
 // keeps barcodes as typed instead of turning them into 8,69E+12.
 import { strToU8, zipSync } from 'fflate';
-import { escapeCsvCell } from '@/lib/services/export-service';
+import { escapeCsvCell } from '@/lib/csv';
 
 // XML 1.0 has no way to carry most control characters, escaped or not.
 const printable = (value: string) =>
