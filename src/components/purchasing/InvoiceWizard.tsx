@@ -10,6 +10,7 @@ import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import type { InvoiceDetail } from './InvoiceDifferences';
 import { INVOICE_STATUS_LABELS, labelFor } from '@/lib/status-labels';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 interface Line {
   /** The receipt item a new invoice bills, or the invoice item being corrected. */
@@ -19,12 +20,17 @@ interface Line {
   variantId: string;
   label: string;
   quantity: number;
-  unitPrice: number;
+  /** The money boxes' text as typed; read with parseMoneyInput. */
+  unitPrice: string;
   vatRate: number;
-  discount: number;
+  discount: string;
 }
 
-type LineNumber = 'quantity' | 'unitPrice' | 'discount' | 'vatRate';
+type LineFieldKey = 'quantity' | 'unitPrice' | 'discount' | 'vatRate';
+
+/** An empty discount box is no discount; an empty price box is not a price. */
+const priceOf = (line: Line) => parseMoneyInput(line.unitPrice);
+const discountOf = (line: Line) => (line.discount.trim() === '' ? 0 : parseMoneyInput(line.discount));
 
 const STEPS: StepItem[] = [
   { id: 1, title: 'Mal Kabul' },
@@ -43,9 +49,9 @@ function recordedLines(invoice: InvoiceDetail): Line[] {
     variantId: i.variantId,
     label: `${i.variant.product.name} (${i.variant.color} - ${i.variant.size}) · ${i.variant.variantSku}`,
     quantity: i.invoicedQuantity,
-    unitPrice: Number(i.unitPrice),
+    unitPrice: String(Number(i.unitPrice)),
     vatRate: Number(i.vatRate),
-    discount: Number(i.discountAmount),
+    discount: String(Number(i.discountAmount)),
   }));
 }
 
@@ -109,9 +115,9 @@ export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceD
             variantId: i.variantId,
             label: `${i.variant.product.name} (${i.variant.color} - ${i.variant.size}) · ${i.variant.variantSku}`,
             quantity,
-            unitPrice: Number(i.unitCostSnapshot),
+            unitPrice: String(Number(i.unitCostSnapshot)),
             vatRate: Number(orderItem?.vatRate ?? i.variant.product.vatRate),
-            discount: orderItem ? discountShare(Number(orderItem.discountAmount), orderItem.orderedQuantity, quantity) : 0,
+            discount: String(orderItem ? discountShare(Number(orderItem.discountAmount), orderItem.orderedQuantity, quantity) : 0),
           };
         })
         .filter((l: Line) => l.quantity > 0)
@@ -121,7 +127,7 @@ export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceD
   const update = (id: string, patch: Partial<Line>) =>
     setLines((prev) => prev.map((l) => (l.key === id ? { ...l, ...patch } : l)));
 
-  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, l.unitPrice, l.vatRate, l.discount), 0);
+  const total = lines.reduce((sum, l) => sum + lineTotal(l.quantity, priceOf(l) ?? 0, l.vatRate, discountOf(l) ?? 0), 0);
 
   const submit = async () => {
     if ((!edited && !receipt) || !number.trim() || !date || lines.length === 0) {
@@ -130,6 +136,12 @@ export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceD
     }
     if (lines.some((l) => l.quantity < 1)) {
       setError('Fatura miktarı en az 1 olmalıdır.');
+      return;
+    }
+    const unreadable = lines.find((l) => priceOf(l) === null || discountOf(l) === null);
+    if (unreadable) {
+      const field = priceOf(unreadable) === null ? 'Birim fiyat' : 'Satır iskontosu';
+      setError(`${field} anlaşılmadı: ${unreadable.label}. ${MONEY_INPUT_HINT}`);
       return;
     }
     setSubmitting(true);
@@ -145,8 +157,8 @@ export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceD
             items: lines.map((l) => ({
               id: l.key,
               invoicedQuantity: l.quantity,
-              unitPrice: l.unitPrice,
-              discountAmount: l.discount,
+              unitPrice: priceOf(l),
+              discountAmount: discountOf(l),
               vatRate: l.vatRate,
             })),
           }),
@@ -166,8 +178,8 @@ export function InvoiceWizard({ invoice: edited, onSaved }: { invoice?: InvoiceD
           purchaseOrderItemId: l.purchaseOrderItemId,
           variantId: l.variantId,
           invoicedQuantity: l.quantity,
-          unitPrice: l.unitPrice,
-          discountAmount: l.discount,
+          unitPrice: priceOf(l),
+          discountAmount: discountOf(l),
           vatRate: l.vatRate,
         })),
       });
@@ -284,22 +296,25 @@ function LineField({
   ref,
 }: {
   line: Line;
-  field: LineNumber;
+  field: LineFieldKey;
   label: string;
   onChange: (patch: Partial<Line>) => void;
   ref?: React.Ref<HTMLInputElement>;
 }) {
+  const money = field === 'unitPrice' || field === 'discount';
   return (
     <label className="block">
       <span className="text-[10px] font-semibold">{label}</span>
       <input
         ref={ref}
-        type="number"
-        min={0}
-        step={field === 'quantity' ? 1 : 0.01}
+        {...(money ? { type: 'text', inputMode: 'decimal' as const } : { type: 'number', min: 0, step: field === 'quantity' ? 1 : 0.01 })}
         aria-label={`${label}: ${line.label}`}
         value={line[field]}
-        onChange={(e) => onChange({ [field]: field === 'quantity' ? parseInt(e.target.value) || 0 : parseFloat(e.target.value) || 0 })}
+        onChange={(e) =>
+          onChange({
+            [field]: money ? e.target.value : field === 'quantity' ? parseInt(e.target.value) || 0 : parseFloat(e.target.value) || 0,
+          })
+        }
         className={fieldClass}
       />
     </label>
@@ -309,7 +324,7 @@ function LineField({
 // A line that arrives with a discount, such as one brought from the order, shows its field from the start, so that
 // discount is never out of sight; any other line keeps the field behind a button until it is pressed.
 function LineDiscount({ line, onChange }: { line: Line; onChange: (patch: Partial<Line>) => void }) {
-  const [shownOnArrival] = useState(line.discount !== 0);
+  const [shownOnArrival] = useState(discountOf(line) !== 0);
   const [open, setOpen] = useState(shownOnArrival);
   const input = useRef<HTMLInputElement>(null);
 

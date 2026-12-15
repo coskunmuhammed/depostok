@@ -54,6 +54,22 @@ export function parseCurrencyInput(input: string | number | null | undefined): n
 }
 
 /**
+ * The amount typed into a money box, or null when the text is not an amount.
+ *
+ * Money boxes are text boxes (`type="text" inputMode="decimal"`), never `type="number"`: a number box in a
+ * browser whose language groups thousands with a comma reads a typed "152,50" as 15250. One comma or dot
+ * with at most two decimals is an amount; anything else, such as "1.234,50" or "15,250", is null, because
+ * a grouped amount reads one way in Turkish and another in English and must not be saved either way.
+ */
+export function parseMoneyInput(value: string): number | null {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  return match ? Number(`${match[1]}.${match[2] ?? '0'}`) : null;
+}
+
+/** What a money box that holds no amount tells the user to type. */
+export const MONEY_INPUT_HINT = 'Tutarı rakamla, kuruşu virgülle yazın (ör. 152,50); binlik ayırıcı kullanmayın.';
+
+/**
  * Format number to Turkish Lira currency string (e.g., 6.600,00 ₺)
  */
 export function formatCurrency(value: number): string {
