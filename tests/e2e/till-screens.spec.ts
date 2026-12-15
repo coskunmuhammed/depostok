@@ -65,7 +65,7 @@ async function makeTill(request: APIRequestContext, name: string, salePrice = 50
 
 type Till = Awaited<ReturnType<typeof makeTill>>;
 
-async function openTill(page: Page, till: Till) {
+async function openTill(page: Page, till: Pick<Till, 'register'>) {
   await page.goto('/pos');
   await page.waitForLoadState('networkidle');
   await clickAndAwaitResponse(page, 'GET', new RegExp(`^/api/v1/registers/${till.register.id}/sessions/active$`), () =>
@@ -726,5 +726,90 @@ test.describe('money boxes given an amount with a thousands separator', () => {
     expect(openRequests).toHaveLength(1);
     const sessions = await prisma.registerSession.findMany({ where: { registerId: register.id } });
     expect(sessions.map((s) => [s.status, Number(s.openingCash)])).toEqual([['OPEN', 1000]]);
+  });
+});
+
+// Intent (the defect): the day-close window asked for a manager above a fixed 250 ₺ while the close itself
+// applies the threshold saved in Settings, so a till short by more than a lower threshold could not be closed,
+// and one short by less than a higher threshold was asked for a manager the close did not need.
+test.describe('the day-close window asks for a manager above the threshold saved in Settings', () => {
+  const THRESHOLD_KEY = 'cashDifferenceManagerApprovalThreshold';
+  let saved: string | null = null;
+
+  test.beforeAll(async () => {
+    const setting = await prisma.systemSetting.findUnique({ where: { tenantId_key: { tenantId: await tenantId(), key: THRESHOLD_KEY } } });
+    saved = setting?.value ?? null;
+  });
+
+  test.afterEach(async () => {
+    const tenant = await tenantId();
+    if (saved === null) await prisma.systemSetting.deleteMany({ where: { tenantId: tenant, key: THRESHOLD_KEY } });
+    else await setThreshold(saved);
+  });
+
+  /** Stores the threshold as the Settings screen saves "Kasa farkında yönetici onayı eşiği (₺)": the amount as a plain number. */
+  async function setThreshold(value: string) {
+    const tenant = await tenantId();
+    await prisma.systemSetting.upsert({
+      where: { tenantId_key: { tenantId: tenant, key: THRESHOLD_KEY } },
+      update: { value },
+      create: { tenantId: tenant, key: THRESHOLD_KEY, value },
+    });
+  }
+
+  /** A till of the test's own with 500 ₺ in the drawer, so 500 is the expected cash. */
+  async function openDrawer(request: APIRequestContext, name: string) {
+    const { register } = await makeRegister(name);
+    const opened = await (await request.post(`/api/v1/registers/${register.id}/open`, { data: { openingCash: 500 } })).json();
+    expect(opened.success).toBeTruthy();
+    return { register, sessionId: opened.data.id as string };
+  }
+
+  /** Opens the close window, waiting for the session answer it asks for on opening, and types the count. */
+  async function countAtClose(page: Page, till: Pick<Till, 'register'>, counted: string) {
+    await clickAndAwaitResponse(page, 'GET', new RegExp(`^/api/v1/registers/${till.register.id}/sessions/active$`), () =>
+      page.getByRole('button', { name: 'Kasa Kapat' }).click()
+    );
+    await page.getByLabel('Sayın Kasa Nakit Tutarı (₺)').fill(counted);
+  }
+
+  const closeButton = (page: Page) => page.getByRole('button', { name: 'Oturumu Kapat ve Mutabakat Yap' });
+  const closePath = (till: Pick<Till, 'register'>) => new RegExp(`^/api/v1/registers/${till.register.id}/close$`);
+
+  test('below 250: 150 short over a threshold of 100 asks for a manager and closes with one', async ({ page, request }) => {
+    const till = await openDrawer(request, 'ESIK100');
+    const password = `Kiyi-${run}-Sifre7!`;
+    const managerEmail = await makeUser('MANAGER', 'kapanis', { password });
+    // Already on screen with the till chosen when the threshold changes: opening the window reads it again.
+    await openTill(page, till);
+    await setThreshold('100');
+    await countAtClose(page, till, '350');
+
+    await expect(page.getByText('Kasa Farkı (₺150,00) ₺100,00 Eşiğini Aştı — YÖNETİCİ ONAYI GEREKLİDİR')).toBeVisible();
+    await page.locator('input[type="email"]').fill(managerEmail);
+    await page.getByPlaceholder('Yönetici hesabının şifresi...').fill(password);
+    await page.getByPlaceholder('Kasa farkının sebebi ve onay açıklaması...').fill('Sayımda bozuk para eksik çıktı');
+    await clickAndAwaitResponse(page, 'POST', closePath(till), () => closeButton(page).click());
+
+    const session = await prisma.registerSession.findUniqueOrThrow({ where: { id: till.sessionId } });
+    expect([session.status, Number(session.difference)]).toEqual(['CLOSED', -150]);
+    const approvals = await prisma.managerApproval.findMany({ where: { targetEntityId: till.sessionId } });
+    expect(approvals.map((a) => (a.metadata as { threshold: number }).threshold)).toEqual([100]);
+  });
+
+  test('above 250: 400 short under a threshold of 1000 closes without a manager', async ({ page, request }) => {
+    const till = await openDrawer(request, 'ESIK1000');
+    await setThreshold('1000');
+    await openTill(page, till);
+    await countAtClose(page, till, '100');
+
+    await expect(page.getByText('Canlı Kasa Farkı:').locator('..')).toContainText('-₺400,00');
+    await expect(page.getByText(/Eşiğini Aştı/)).toBeHidden();
+    await expect(page.getByPlaceholder('Yönetici hesabının şifresi...')).toBeHidden();
+    await clickAndAwaitResponse(page, 'POST', closePath(till), () => closeButton(page).click());
+
+    const session = await prisma.registerSession.findUniqueOrThrow({ where: { id: till.sessionId } });
+    expect([session.status, Number(session.difference)]).toEqual(['CLOSED', -400]);
+    expect(await prisma.managerApproval.count({ where: { targetEntityId: till.sessionId } })).toBe(0);
   });
 });

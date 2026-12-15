@@ -95,7 +95,7 @@ Bu davranışlardaki seçimlerin tarihi ve gerekçesi [KARARLAR.md](KARARLAR.md)
 
 Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kullanıcıdır.
 
-- Eşiği aşan kasa farkında yöneticinin kendi e-postası ve şifresi istenir.
+- Gün sonu kapanışında kasa farkı **Ayarlar** > **Kasa ve Satış** ekranındaki **Kasa farkında yönetici onayı eşiği**ni aşarsa yöneticinin kendi e-postası, şifresi ve onay sebebi istenir. Eşik yazılmamışsa 250 ₺'dir. Kapatma penceresi uyarıda bu eşiği gösterir ve sunucunun kapanışta uyguladığı eşikle aynı değeri kullanır; pencere her açılışta eşiği yeniden okur.
 - Kasiyerin indirim sınırını (%10) aşan satışta kasa ekranı yönetici PIN'i ve onay sebebi ister. Onay `POST /api/v1/pos/manager-override` ile alınır, 15 dakika geçerlidir, bir kez ve onaylanan yüzdeye kadar kullanılır.
 - PIN ile onayda PIN, kullanıcının `pinHash` alanında bcrypt özeti olarak saklanır. PIN, **Kullanıcılar** ekranından yalnızca yöneticilere atanır (4-8 rakam) ve iki kullanıcı aynı PIN'i alamaz.
 
