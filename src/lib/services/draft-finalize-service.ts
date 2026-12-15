@@ -38,6 +38,31 @@ function receiptLines(
   return Array.from(lines.values());
 }
 
+/**
+ * Lines of a transfer or count draft. Each row moves from the source shelf picked when the draft is sent, else the
+ * shelf it was scanned on, to the picked target shelf, else that same shelf. A draft keeps one row per product and
+ * scanned shelf, so rows that end up with the same product, source and target are added up: the ledger then checks
+ * the source shelf's stock against everything taken from it, and no row is dropped for sharing a product.
+ */
+function scannedShelfLines(
+  items: Array<{ variantId: string; quantity: number; locationId: string | null }>,
+  input: FinalizeDraftInput
+): StockMovementItemCommand[] {
+  const lines = new Map<string, StockMovementItemCommand>();
+  for (const item of items) {
+    const sourceLocationId = input.sourceLocationId || item.locationId || undefined;
+    const targetLocationId = input.targetLocationId || item.locationId || undefined;
+    const key = `${item.variantId}|${sourceLocationId ?? ''}|${targetLocationId ?? ''}`;
+    const line = lines.get(key);
+    if (line) {
+      line.quantity += item.quantity;
+    } else {
+      lines.set(key, { variantId: item.variantId, sourceLocationId, targetLocationId, quantity: item.quantity });
+    }
+  }
+  return Array.from(lines.values());
+}
+
 export async function finalizeOperationDraft(input: FinalizeDraftInput): Promise<StockMovement> {
   return withTenantTransaction(input.tenantId, async (tx) => {
     // 1. Fetch Draft with items & scan events
@@ -84,22 +109,7 @@ export async function finalizeOperationDraft(input: FinalizeDraftInput): Promise
     if (draft.type === DraftType.RECEIPT) {
       commandItems = receiptLines(draft.items, input);
     } else {
-      const itemsMap = new Map<string, { variantId: string; quantity: number; locationId?: string }>();
-
-      for (const item of draft.items) {
-        itemsMap.set(item.variantId, {
-          variantId: item.variantId,
-          quantity: item.quantity,
-          locationId: item.locationId || undefined,
-        });
-      }
-
-      commandItems = Array.from(itemsMap.values()).map((i) => ({
-        variantId: i.variantId,
-        sourceLocationId: input.sourceLocationId || i.locationId,
-        targetLocationId: input.targetLocationId || i.locationId,
-        quantity: i.quantity,
-      }));
+      commandItems = scannedShelfLines(draft.items, input);
     }
 
     // 4. Generate Idempotency Key
