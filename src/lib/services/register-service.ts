@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { createAuditLog } from '@/lib/audit';
-import { RegisterStatus, RegisterSessionStatus } from '@prisma/client';
+import { Prisma, RegisterStatus, RegisterSessionStatus } from '@prisma/client';
 import { userAccessInclude } from '@/lib/auth-context';
 import { isManagerUser } from '@/lib/manager';
 import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
@@ -17,6 +17,20 @@ export interface CreateRegisterInput {
   code: string;
   name: string;
   receiptPrinterName?: string;
+}
+
+/**
+ * The cash difference above which closing a session needs a manager's approval, from the store settings.
+ * The close window receives this same reading and compares its live difference against this amount.
+ * A stored value that is not a number falls back to the default: the window receives it as JSON, where it
+ * would arrive as null.
+ */
+async function readManagerApprovalThreshold(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
+  const setting = await tx.systemSetting.findFirst({
+    where: { tenantId, key: 'cashDifferenceManagerApprovalThreshold' },
+  });
+  const threshold = setting ? Number(setting.value) : NaN;
+  return Number.isFinite(threshold) ? threshold : 250;
 }
 
 export async function getRegisters(auth: AuthContext, branchId?: string) {
@@ -119,7 +133,8 @@ export async function getActiveRegisterSession(auth: AuthContext, registerId: st
     if (!session) return null;
 
     const { expectedCash } = await calculateExpectedSessionCash(auth.tenantId, session.id);
-    return { ...session, expectedCash };
+    const managerApprovalThreshold = await readManagerApprovalThreshold(tx, auth.tenantId);
+    return { ...session, expectedCash, managerApprovalThreshold };
   });
 }
 
@@ -253,10 +268,7 @@ export async function closeRegisterSession(
     const absDifference = Math.abs(difference);
 
     // Manager Override Threshold Check
-    const thresholdSetting = await tx.systemSetting.findFirst({
-      where: { tenantId: auth.tenantId, key: 'cashDifferenceManagerApprovalThreshold' },
-    });
-    const managerThreshold = thresholdSetting ? Number(thresholdSetting.value) : 250;
+    const managerThreshold = await readManagerApprovalThreshold(tx, auth.tenantId);
 
     if (absDifference > managerThreshold) {
       if (!managerOverride || !managerOverride.managerEmail || !managerOverride.managerPassword) {

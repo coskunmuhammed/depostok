@@ -2028,8 +2028,10 @@ export default function PosTerminalPage() {
                 const liveCountedCash = parseMoneyInput(closingCashInput) ?? 0;
                 const liveDiff = Math.round((liveCountedCash - liveExpectedCash) * 100) / 100;
                 const absLiveDiff = Math.abs(liveDiff);
+                // The store's threshold as the close itself reads it; until the session answer brings it, no warning is drawn.
+                const approvalThreshold = Number(activeSession.managerApprovalThreshold);
                 // A count that is not an amount has no difference to approve; the close is refused until it is fixed.
-                const requiresManagerOverride = !countUnreadable && absLiveDiff > 250;
+                const requiresManagerOverride = !countUnreadable && absLiveDiff > approvalThreshold;
 
                 // Dynamic closing presets around expectedCash
                 const presets = [
@@ -2195,7 +2197,7 @@ export default function PosTerminalPage() {
                       <div className="bg-rose-950/60 border border-rose-800 rounded-2xl p-4 space-y-3">
                         <div className="flex items-center gap-2 text-rose-300 text-xs font-bold">
                           <AlertTriangle className="w-5 h-5 text-rose-400 animate-bounce" />
-                          <span>Kasa Farkı ({formatCurrency(absLiveDiff)}) 250,00 ₺ Eşiğini Aştı — YÖNETİCİ ONAYI GEREKLİDİR</span>
+                          <span>Kasa Farkı ({formatCurrency(absLiveDiff)}) {formatCurrency(approvalThreshold)} Eşiğini Aştı — YÖNETİCİ ONAYI GEREKLİDİR</span>
                         </div>
 
                         <div className="space-y-2 text-xs">
