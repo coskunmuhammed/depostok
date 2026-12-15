@@ -357,7 +357,7 @@ export default function MobileCountPage() {
       )}
       {error && (
         <div role="alert" className="bg-rose-950/80 border border-rose-800/60 text-rose-300 p-3 rounded-xl text-xs text-center font-semibold flex items-center justify-center gap-2 animate-fade-in">
-          <AlertCircle className="w-4 h-4 text-rose-400" />
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
       )}
