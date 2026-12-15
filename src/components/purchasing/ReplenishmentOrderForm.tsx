@@ -42,6 +42,9 @@ export function ReplenishmentOrderForm({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    // Only the mounted run sets the defaults. In development React runs this effect twice; if both runs
+    // set them, the run answering second would overwrite quantities typed after the first answered.
+    let current = true;
     Promise.all([
       api<any[]>('/api/supplier'),
       api<any[]>('/api/v1/warehouses'),
@@ -49,6 +52,7 @@ export function ReplenishmentOrderForm({
       api<any[]>('/api/v1/purchase-orders'),
     ])
       .then(([s, w, v, orders]) => {
+        if (!current) return;
         const open = openOrderQuantities(orders);
         setOnOrder(open);
         // What the store is short of after open orders and what the main warehouse can transfer.
@@ -72,7 +76,12 @@ export function ReplenishmentOrderForm({
         setVariants(v);
         setWarehouseId(w.find((x) => x.type === 'MAIN_WAREHOUSE')?.id ?? '');
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (current) setError(e.message);
+      });
+    return () => {
+      current = false;
+    };
     // Defaults are computed once, so a parent re-render cannot overwrite typed quantities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
