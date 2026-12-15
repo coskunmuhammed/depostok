@@ -1,8 +1,8 @@
 // Intent: no answer gives a user without COST_VIEW ("Maliyet görme") a product's purchase price or a variant's
 // cost price, cashiers included, while a user holding COST_VIEW still gets them. Before this, a cashier read both
 // from the product list, stock, stock request and sale answers, and the CSV export and the import preview wrote
-// them out to anyone allowed to use those. A goods receipt's stock movement lines price the goods at what the store
-// paid, so they count as a cost too.
+// them out to anyone allowed to use those. Goods receipt and supplier return stock movement lines price the goods at
+// what the store paid, so they count as a cost too.
 import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
@@ -18,6 +18,7 @@ import { POST as exportReport } from '../src/app/api/v1/reports/export/route';
 import { POST as importProducts } from '../src/app/api/v1/import/products/route';
 import { signJWTToken } from '../src/lib/auth';
 import { createGoodsReceipt, completeGoodsReceipt } from '../src/lib/services/goods-receipt-service';
+import { createSupplierReturn, completeSupplierReturn } from '../src/lib/services/supplier-return-service';
 import { runAsTenant } from '../src/lib/prisma';
 import { DEFAULT_ROLE_PERMISSIONS } from '../src/lib/permissions';
 
@@ -130,7 +131,8 @@ describe('Purchase and cost prices in answers', () => {
       },
     });
 
-    // Six more M bought at 185 a piece; the receipt's stock movement line carries that price.
+    // Six more M bought at 185 a piece, two of them sent back at the same price; the receipt's and the return's
+    // stock movement lines carry that price.
     const supplier = await db.supplier.create({ data: { tenantId, company: 'Ege Tekstil' } });
     await runAsTenant(tenantId, async () => {
       const receipt = await createGoodsReceipt(tenantId, opener.id, {
@@ -140,18 +142,26 @@ describe('Purchase and cost prices in answers', () => {
         items: [{ variantId: sold.id, targetLocationId: shelf.id, deliveredQuantity: 6, acceptedQuantity: 6, unitCostSnapshot: 185 }],
       });
       await completeGoodsReceipt(tenantId, opener.id, { receiptId: receipt.id, idempotencyKey: `IRS-${stamp}` });
+      const sentBack = await createSupplierReturn(tenantId, opener.id, {
+        supplierId: supplier.id,
+        goodsReceiptId: receipt.id,
+        warehouseId: warehouse.id,
+        reason: 'Dikiş hatası',
+        items: [{ variantId: sold.id, sourceLocationId: shelf.id, quantity: 2, unitCostSnapshot: 185 }],
+      });
+      await completeSupplierReturn(tenantId, opener.id, sentBack.id);
     });
   });
 
   const history = async (token: string) =>
     (await (await productDetails(get(token, `/api/v1/products/${productId}/details?tab=history`), { params: Promise.resolve({ id: productId }) })).json())
       .data.movements;
-  /** The goods receipt's stock movement lines, in the movement list and in the product's history tab. */
-  const receiptLines = async (token: string) => [
+  /** One movement type's stock movement lines, in the movement list and in the product's history tab. */
+  const linesOf = async (token: string, type: 'MAL_KABUL' | 'TEDARIKCI_IADE') => [
     ...(await (await listMovements(get(token, '/api/v1/stock/movements'), noParams)).json()).data
-      .filter((movement: { type: string }) => movement.type === 'MAL_KABUL')
+      .filter((movement: { type: string }) => movement.type === type)
       .flatMap((movement: { items: object[] }) => movement.items),
-    ...(await history(token)).filter((line: { movement: { type: string } }) => line.movement.type === 'MAL_KABUL'),
+    ...(await history(token)).filter((line: { movement: { type: string } }) => line.movement.type === type),
   ];
 
   afterAll(async () => {
@@ -198,11 +208,13 @@ describe('Purchase and cost prices in answers', () => {
     const line = await db.saleItem.findFirstOrThrow({ where: { saleId } });
     expect(line.costPriceSnapshot?.toString()).toBe('190');
 
-    const received = await receiptLines(tokens.cashier);
-    expect(received).toHaveLength(2);
-    for (const line of received) {
-      expect(line).not.toHaveProperty('unitPrice');
-      expect(line).not.toHaveProperty('lineTotal');
+    for (const type of ['MAL_KABUL', 'TEDARIKCI_IADE'] as const) {
+      const lines = await linesOf(tokens.cashier, type);
+      expect(lines, type).toHaveLength(2);
+      for (const line of lines) {
+        expect(line, type).not.toHaveProperty('unitPrice');
+        expect(line, type).not.toHaveProperty('lineTotal');
+      }
     }
   });
 
@@ -219,12 +231,18 @@ describe('Purchase and cost prices in answers', () => {
     const detail = await (await saleDetail(get(tokens.costCashier, `/api/v1/sales/${saleId}`), { params: Promise.resolve({ id: saleId }) })).json();
     expect(detail.data.items[0].costPriceSnapshot).toBe('190');
 
-    // 6 pieces at 185.
-    const received = await receiptLines(tokens.costCashier);
+    // 6 pieces received at 185, 2 sent back at 185.
+    const received = await linesOf(tokens.costCashier, 'MAL_KABUL');
     expect(received).toHaveLength(2);
     for (const line of received) {
       expect(line.unitPrice).toBe('185');
       expect(line.lineTotal).toBe('1110');
+    }
+    const returned = await linesOf(tokens.costCashier, 'TEDARIKCI_IADE');
+    expect(returned).toHaveLength(2);
+    for (const line of returned) {
+      expect(line.unitPrice).toBe('185');
+      expect(line.lineTotal).toBe('370');
     }
   });
 
