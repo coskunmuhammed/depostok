@@ -37,7 +37,8 @@ export default function MobileDraftsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  // Target and source shelf per draft: receipt and transfer drafts cannot be booked without them.
+  // Shelves picked per draft. A receipt is booked onto the picked target shelf, else onto the shelf each
+  // piece was scanned on, and never off a shelf; a transfer also sends its source shelf.
   const [shelves, setShelves] = useState<Record<string, { source?: string; target?: string }>>({});
 
   const drafts = data || [];
