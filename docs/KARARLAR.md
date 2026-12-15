@@ -80,6 +80,12 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. Sonradan eklenen bir yetki de kimseye sorulmadan bir role verilmesin. | Uygulandı |
 | 14 Aralık 2026 | Kasaya nakit giriş-çıkışı yetkisi yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; diğer rollere "Rol yetkileri" ekranından verilir. | Çekmece parası müdürde kalır ve müdür için ek ayar gerekmez. Bedeli: kasiyer bu hareketi kendisi kaydedemez. | Uygulandı |
 
+## Mobil sayım
+
+| Tarih | Karar | Gerekçe | Durum |
+| --- | --- | --- | --- |
+| 15 Aralık 2026 | Sayım taslağı eşitlenince okutmaların kaydedildiğini ve stoğun değişmediğini bekleyen test (`tests/draft-finalize-transfer.test.ts`) silinir. | Mobil sayım taslakları artık bir sayım oturumuna işleniyor; o test gerçek davranışı anlatmıyordu. | Uygulandı |
+
 ## Bekleyen kararlar
 
 Bunlar henüz karara bağlanmadı:
