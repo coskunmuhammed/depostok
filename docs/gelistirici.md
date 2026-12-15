@@ -18,6 +18,7 @@ Bu belge depostok'u geliştiren kişiye yöneliktir: proje yapısı, veri güven
 - PostgreSQL yabancı anahtarı RLS'i atlayarak denetler: başka kiracının bir kimliği yazılırsa veritabanı kabul eder. Bu yüzden istekten gelip bir yabancı anahtara yazılan her kimlik (müşteri, şube, depo, raf, varyant, tedarikçi, sipariş, mal kabul vb.) yazmadan önce oturumdaki kiracıda aranır; yoksa istek reddedilir (çoğunlukla 404) ve hiçbir satır yazılmaz. Servisler bunun için `src/lib/tenant-references.ts` içindeki `requireTenantRows` işlevini kullanır; yeni bir yazma ucu da kullanmalıdır.
 - RLS'i olmayan alt tablolara yalnızca ana kayıt üzerinden yazılır: stok talebi onayı yalnızca o talebin kalemlerini değiştirir. Mal kabul satırındaki sipariş kalemi mal kabulün siparişine, fatura satırındaki sipariş ve mal kabul kalemleri faturanın siparişine ve mal kabulüne ait olmalıdır.
 - API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
+- `apiRoute`, `COST_VIEW` yetkisi olmayan kullanıcının JSON yanıtından `purchasePrice`, `costPrice` ve `costPriceSnapshot` alanlarını her derinlikte çıkarır (`src/lib/cost-visibility.ts`). JSON dışında yanıt veren (CSV, PDF, HTML) bir uç bu alanları kendisi çıkarmalıdır. Kural [roller.md](roller.md) belgesindeki «Maliyet görme» bölümündedir.
 
 ## Rol ve yetki denetimi
 
