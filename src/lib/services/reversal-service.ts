@@ -1,9 +1,10 @@
-import { prisma, withTenantTransaction } from '@/lib/prisma';
+import { withTenantTransaction } from '@/lib/prisma';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { createAuditLog } from '@/lib/audit';
 import { LedgerError } from '@/lib/errors/ledger-errors';
+import { reversalRefusal } from '@/lib/movement-reversal';
 import { MOVEMENT_STATUS_LABELS } from '@/lib/status-labels';
-import { MovementStatus, MovementType, StockMovement } from '@prisma/client';
+import { MovementStatus, StockMovement } from '@prisma/client';
 
 export interface ReverseMovementInput {
   tenantId: string;
@@ -17,7 +18,13 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
     throw new LedgerError('MOVEMENT_NOT_REVERSIBLE', 'Ters hareket (reversal) için en az 5 karakterlik açıklama gereklidir.');
   }
 
+  // The checks, the reversal and its audit record share one transaction. Concurrent requests for one
+  // movement queue on its row lock, so a later one sees the earlier reversal and is told so.
   return withTenantTransaction(input.tenantId, async (tx) => {
+    await tx.$queryRaw`
+      SELECT id FROM "StockMovement" WHERE id = ${input.movementId} AND "tenantId" = ${input.tenantId} FOR UPDATE
+    `;
+
     // 1. Fetch Original Stock Movement with items
     const originalMovement = await tx.stockMovement.findFirst({
       where: { id: input.movementId, tenantId: input.tenantId },
@@ -33,6 +40,11 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
         'MOVEMENT_NOT_REVERSIBLE',
         `Yalnızca ${MOVEMENT_STATUS_LABELS.COMPLETED} durumundaki stok hareketleri ters çevrilebilir.`
       );
+    }
+
+    const refusal = reversalRefusal(originalMovement);
+    if (refusal) {
+      throw new LedgerError('MOVEMENT_NOT_REVERSIBLE', refusal, 409);
     }
 
     // 2. Check if already reversed
@@ -61,7 +73,7 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
     const idempotencyKey = `REVERSAL-${originalMovement.id}-${Date.now()}`;
 
     // 5. Execute Reversal via Central Ledger Service
-    const reversalMovement = await executeStockMovement({
+    const reversalMovement = await executeStockMovement(tx, {
       tenantId: input.tenantId,
       userId: input.userId,
       type: originalMovement.type,
@@ -89,7 +101,7 @@ export async function reverseStockMovement(input: ReverseMovementInput): Promise
         reversalMovementNumber: reversalMovement.movementNumber,
         reason: input.reason,
       },
-    });
+    }, tx);
 
     return reversalMovement;
   });

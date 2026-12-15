@@ -28,6 +28,7 @@ import * as saleCancel from '@/app/api/v1/sales/[id]/cancel/route';
 import * as saleReturn from '@/app/api/v1/sales/[id]/return/route';
 import * as saleReceipt from '@/app/api/v1/sales/[id]/receipt/route';
 import * as stockMovements from '@/app/api/v1/stock/movements/route';
+import * as reverseMovement from '@/app/api/v1/stock/movements/[id]/reverse/route';
 import * as notificationRead from '@/app/api/v1/notifications/[id]/read/route';
 import * as testLabSeed from '@/app/api/v1/pos-test-lab/seed/route';
 import * as mobileDrafts from '@/app/api/v1/mobile/drafts/route';
@@ -748,5 +749,36 @@ describe("a write takes only its own tenant's ids", () => {
     expect([invoice.status, invoice.body.error]).toEqual([404, 'Fatura kalemi bu faturanın siparişine ya da mal kabulüne ait değil.']);
     expect(await delivery.rows(own.tenantId)).toBe(receiptsBefore);
     expect(await supplierInvoice.rows(own.tenantId)).toBe(invoicesBefore);
+  });
+});
+
+// Intent: the reverse endpoint lets only a holder of STOCK_REVERSE undo a stock movement.
+describe('undoing a stock movement', () => {
+  it('needs STOCK_REVERSE: a manager who may adjust stock is refused and nothing is written', async () => {
+    const quantity = async () =>
+      (await owner.stockBalance.findFirstOrThrow({ where: { tenantId: own.tenantId, locationId: own.location.id, variantId: own.variant.id } })).quantity;
+    const before = await quantity();
+    const increase = await call(stockMovements.POST, {
+      cookie: manager.cookie,
+      body: {
+        type: 'MANUAL_INCREASE',
+        targetWarehouseId: own.warehouse.id,
+        idempotencyKey: `acc-reverse-${run}`,
+        items: [{ variantId: own.variant.id, targetLocationId: own.location.id, quantity: 4 }],
+      },
+    });
+    expect(increase.status).toBe(200);
+    const movementId = increase.body.data.id;
+    const undo = (cookie: string) =>
+      call(reverseMovement.POST, { cookie, id: movementId, body: { reason: 'Yanlış rafa sayılmış' } });
+
+    const refused = await undo(manager.cookie);
+    expect([refused.status, refused.body.error]).toEqual([403, "Bu işlem için 'STOCK_REVERSE' yetkisi gereklidir."]);
+    expect(await owner.stockMovement.count({ where: { reversalOfMovementId: movementId } })).toBe(0);
+    expect(await quantity()).toBe(before + 4);
+
+    expect((await undo(admin.cookie)).status).toBe(200);
+    expect(await owner.stockMovement.count({ where: { reversalOfMovementId: movementId } })).toBe(1);
+    expect(await quantity()).toBe(before);
   });
 });
