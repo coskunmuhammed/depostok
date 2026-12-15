@@ -21,7 +21,7 @@ Ayrıntılı masaüstü akışı için [mal kabul](mal-kabul.md) sayfasına bak�
 | Tedarikçi listesini yüklemek | `SUPPLIER_MANAGE` |
 | Siparişli kabul için onaylı sipariş listesini görmek | `PURCHASE_ORDER_VIEW` |
 
-`COST_VIEW` yoksa birim maliyet kutusu boş gelir ve siz irsaliyedeki birim fiyatı yazarsınız. Varsayılan rollerde `COST_VIEW` yalnızca **Yönetici** rolündedir. Tedarikçi listesi `SUPPLIER_MANAGE` ile, onaylı sipariş listesi `PURCHASE_ORDER_VIEW` ile yüklenir. `SUPPLIER_MANAGE` **Yönetici** ve **Mağaza müdürü** rollerindedir; `PURCHASE_ORDER_VIEW` yalnız **Yönetici** rolündedir. Bugün telefonda **Depo personeli** tedarikçi seçemez, çünkü tedarikçi listesi `SUPPLIER_MANAGE` ister ve bu rol bu yetkiyi görmez. Bu yüzden Depo personeli telefonda tedarikçi seçemez ve kabulü bu ekranda tamamlayamaz. **Mağaza müdürü** yalnız siparişsiz kabul yapabilir; siparişli kabul yalnız **Yönetici** tarafından yapılır. Bu sorun ayrı bir iş olarak takip edilir.
+`COST_VIEW` yoksa birim maliyet kutusu boş gelir ve siz irsaliyedeki birim fiyatı yazarsınız. Varsayılan rollerde `COST_VIEW` yalnızca **Yönetici** rolündedir. Tedarikçi listesi `SUPPLIER_MANAGE` ile, onaylı sipariş listesi `PURCHASE_ORDER_VIEW` ile yüklenir. `SUPPLIER_MANAGE` **Yönetici** ve **Mağaza müdürü** rollerindedir; `PURCHASE_ORDER_VIEW` yalnız **Yönetici** rolündedir. Bu yüzden Depo personeli telefonda tedarikçi seçemez ve kabulü bu ekranda tamamlayamaz. **Mağaza müdürü** yalnız siparişsiz kabul yapabilir; siparişli kabul yalnız **Yönetici** tarafından yapılır. Bu sorun ayrı bir iş olarak takip edilir.
 
 ## Adım adım kullanım
 
