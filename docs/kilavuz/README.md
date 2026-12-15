@@ -65,4 +65,4 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Klasörün tamamı depoya eklenmez; yalnızca bir kılavuz sayfasının kullandığı görüntüler `git add -f` ile sayfayla birlikte eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Klasörün tamamı depoya eklenmez; yalnızca bir kılavuz sayfasının kullandığı görüntüler `git add -f` ile sayfayla birlikte eklenir.

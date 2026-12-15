@@ -53,10 +53,6 @@ Bu davranışlardaki seçimlerin tarihi ve gerekçesi [KARARLAR.md](../KARARLAR.
 
 Tablonun CSV dışa aktarma kuralları (Excel'de açılış, barkod ve sayı biçimleri) [İçe Aktarma](ice-aktarma.md#dosya-biçimleri-ve-kurallar) sayfasındadır.
 
-## Bilinen sorunlar
-
-- **Geri alma kuralları yalnızca ekranda uygulanır.** Satış, mal kabul ya da sayım düzeltmesi hareketi ekranda geri alınamaz; ama sunucu bu türleri ayırt etmez. `STOCK_REVERSE` yetkisi olan biri bu hareketlerin kimliğiyle geri alma isteği gönderirse işlem kabul edilir. Bu sorun ayrı bir iş olarak takip edilir; düzelene kadar bu hareketleri belgelerinden düzeltin.
-
 ## İlgili kararlar
 
 - [Stok bildirimleri](../KARARLAR.md#stok-bildirimleri): uyarı kuralları, öneri miktarı ve depodan mağazaya taşımanın satış hızına sayılmaması.

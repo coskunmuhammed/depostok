@@ -31,7 +31,7 @@ Varsayılan rollerde `STOCK_TRANSFER` **Yönetici**, **Mağaza müdürü**, **De
 
 Onayda transfer hemen yazılır; taslak adımı yoktur. Liste yenilenir ve yeni kayıt en üstte görünür. Satıra tıklayınca **Transfer Detayı** çekmecesi açılır: hareket türü, kaynak, hedef ve kalemler.
 
-Transfer kaydını düzeltmek için bir düzenleme ya da iptal düğmesi yoktur. Yanlış bir transferi, stok ekranındaki hareket geçmişinden geri alın ([stok](stok.md#bilinen-sorunlar) sayfasındaki uyarıya bakın) ya da ters yönde yeni bir transfer açın.
+Transfer kaydını düzeltmek için bir düzenleme ya da iptal düğmesi yoktur. Yanlış bir transferi, stok ekranındaki hareket geçmişinden geri alın ([stok](stok.md#adım-adım-kullanım) sayfasındaki 5. adıma bakın) ya da ters yönde yeni bir transfer açın.
 
 ## Sık hatalar
 
