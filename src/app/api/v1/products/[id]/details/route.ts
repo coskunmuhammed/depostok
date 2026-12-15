@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import type { PermissionCode } from '@/lib/permissions';
-import { canViewCost } from '@/lib/cost-visibility';
+import { canViewCost, movementLineFor } from '@/lib/cost-visibility';
 
 export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
@@ -91,7 +91,10 @@ export const GET = apiRoute('PRODUCT_VIEW', async (req, authCtx, { params }: { p
       orderBy: { movement: { createdAt: 'desc' } },
       take: 50,
     });
-    return NextResponse.json({ success: true, data: { movements } });
+    return NextResponse.json({
+      success: true,
+      data: { movements: movements.map((line) => movementLineFor(authCtx, line.movement.type, line)) },
+    });
   }
 
   if (tab === 'audit') {

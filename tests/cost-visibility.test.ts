@@ -1,7 +1,8 @@
 // Intent: no answer gives a user without COST_VIEW ("Maliyet görme") a product's purchase price or a variant's
 // cost price, cashiers included, while a user holding COST_VIEW still gets them. Before this, a cashier read both
 // from the product list, stock, stock request and sale answers, and the CSV export and the import preview wrote
-// them out to anyone allowed to use those.
+// them out to anyone allowed to use those. A goods receipt's stock movement lines price the goods at what the store
+// paid, so they count as a cost too.
 import { requireEnv } from './support/env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PrismaClient } from '@prisma/client';
@@ -11,10 +12,13 @@ import { GET as listBalances } from '../src/app/api/v1/stock/balances/route';
 import { GET as listMovements } from '../src/app/api/v1/stock/movements/route';
 import { GET as listStockRequests } from '../src/app/api/v1/stock-requests/route';
 import { GET as saleDetail } from '../src/app/api/v1/sales/[id]/route';
+import { GET as productDetails } from '../src/app/api/v1/products/[id]/details/route';
 import { POST as completeSale } from '../src/app/api/v1/sales/complete/route';
 import { POST as exportReport } from '../src/app/api/v1/reports/export/route';
 import { POST as importProducts } from '../src/app/api/v1/import/products/route';
 import { signJWTToken } from '../src/lib/auth';
+import { createGoodsReceipt, completeGoodsReceipt } from '../src/lib/services/goods-receipt-service';
+import { runAsTenant } from '../src/lib/prisma';
 import { DEFAULT_ROLE_PERMISSIONS } from '../src/lib/permissions';
 
 const db = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
@@ -40,6 +44,7 @@ describe('Purchase and cost prices in answers', () => {
   let registerId: string;
   let sessionId: string;
   let soldVariantId: string;
+  let productId: string;
   let tokens: Record<'cashier' | 'costCashier' | 'clerk' | 'costClerk', string>;
   let saleId: string;
 
@@ -61,6 +66,7 @@ describe('Purchase and cost prices in answers', () => {
     const product = await db.product.create({
       data: { tenantId, name: 'Kanvas Pantolon', mainSku: sku, purchasePrice: 200, salePrice: 500, vatRate: 20 },
     });
+    productId = product.id;
     // One variant with a cost of its own, one priced by the product's purchase price.
     const sold = await db.productVariant.create({
       data: { tenantId, productId: product.id, variantSku: `${sku}-M-BEJ`, size: 'M', color: 'Bej', costPrice: 190 },
@@ -123,7 +129,30 @@ describe('Purchase and cost prices in answers', () => {
         items: { create: [{ variantId: sold.id, requestedQty: 5 }] },
       },
     });
+
+    // Six more M bought at 185 a piece; the receipt's stock movement line carries that price.
+    const supplier = await db.supplier.create({ data: { tenantId, company: 'Ege Tekstil' } });
+    await runAsTenant(tenantId, async () => {
+      const receipt = await createGoodsReceipt(tenantId, opener.id, {
+        supplierId: supplier.id,
+        warehouseId: warehouse.id,
+        deliveryNoteNumber: `IRS-${stamp}`,
+        items: [{ variantId: sold.id, targetLocationId: shelf.id, deliveredQuantity: 6, acceptedQuantity: 6, unitCostSnapshot: 185 }],
+      });
+      await completeGoodsReceipt(tenantId, opener.id, { receiptId: receipt.id, idempotencyKey: `IRS-${stamp}` });
+    });
   });
+
+  const history = async (token: string) =>
+    (await (await productDetails(get(token, `/api/v1/products/${productId}/details?tab=history`), { params: Promise.resolve({ id: productId }) })).json())
+      .data.movements;
+  /** The goods receipt's stock movement lines, in the movement list and in the product's history tab. */
+  const receiptLines = async (token: string) => [
+    ...(await (await listMovements(get(token, '/api/v1/stock/movements'), noParams)).json()).data
+      .filter((movement: { type: string }) => movement.type === 'MAL_KABUL')
+      .flatMap((movement: { items: object[] }) => movement.items),
+    ...(await history(token)).filter((line: { movement: { type: string } }) => line.movement.type === 'MAL_KABUL'),
+  ];
 
   afterAll(async () => {
     await db.$disconnect();
@@ -158,6 +187,7 @@ describe('Purchase and cost prices in answers', () => {
       movements: await (await listMovements(get(tokens.cashier, '/api/v1/stock/movements'), noParams)).json(),
       'stock requests': await (await listStockRequests(get(tokens.cashier, '/api/v1/stock-requests'), noParams)).json(),
       'sale detail': await (await saleDetail(get(tokens.cashier, `/api/v1/sales/${saleId}`), { params: Promise.resolve({ id: saleId }) })).json(),
+      'product history': await history(tokens.cashier),
     };
     for (const [name, body] of Object.entries(answers)) {
       expect(JSON.stringify(body), name).toContain(`${sku}-M-BEJ`);
@@ -167,6 +197,13 @@ describe('Purchase and cost prices in answers', () => {
     // Leaving the price out of the answer does not stop the sale from recording it.
     const line = await db.saleItem.findFirstOrThrow({ where: { saleId } });
     expect(line.costPriceSnapshot?.toString()).toBe('190');
+
+    const received = await receiptLines(tokens.cashier);
+    expect(received).toHaveLength(2);
+    for (const line of received) {
+      expect(line).not.toHaveProperty('unitPrice');
+      expect(line).not.toHaveProperty('lineTotal');
+    }
   });
 
   it('gives a user granted COST_VIEW the same answers with the prices', async () => {
@@ -181,6 +218,14 @@ describe('Purchase and cost prices in answers', () => {
 
     const detail = await (await saleDetail(get(tokens.costCashier, `/api/v1/sales/${saleId}`), { params: Promise.resolve({ id: saleId }) })).json();
     expect(detail.data.items[0].costPriceSnapshot).toBe('190');
+
+    // 6 pieces at 185.
+    const received = await receiptLines(tokens.costCashier);
+    expect(received).toHaveLength(2);
+    for (const line of received) {
+      expect(line.unitPrice).toBe('185');
+      expect(line.lineTotal).toBe('1110');
+    }
   });
 
   it('writes the stock valuation CSV with its cost columns only for COST_VIEW', async () => {
@@ -215,7 +260,7 @@ describe('Purchase and cost prices in answers', () => {
       return (await response.json()).data.rows.map((row: { messages: string[] }) => row.messages);
     };
 
-    expect(await preview(tokens.clerk)).toEqual([['Alış fiyatı değişecek: 210']]);
+    expect(await preview(tokens.clerk)).toEqual([['Yeni alış fiyatı: 210']]);
     expect(await preview(tokens.costClerk)).toEqual([['Alış fiyatı: 200 → 210']]);
     const kept = await db.productVariant.findFirstOrThrow({ where: { tenantId, variantSku: `${sku}-L-BEJ` } });
     expect(kept.costPrice).toBeNull();

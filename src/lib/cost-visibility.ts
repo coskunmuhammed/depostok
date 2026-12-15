@@ -10,6 +10,19 @@ export function canViewCost(auth: Pick<AuthContext, 'roles' | 'permissions'>): b
   return auth.roles.includes('ADMIN') || auth.permissions.includes('COST_VIEW');
 }
 
+/** Movements whose lines carry the unit cost the goods were bought at as `unitPrice`: goods receipts and supplier returns. */
+const BOUGHT_AT_COST_MOVEMENTS: ReadonlySet<string> = new Set(['MAL_KABUL', 'TEDARIKCI_IADE']);
+
+/**
+ * A stock movement line as `auth` may see it. A goods receipt or supplier return line keeps its unit cost under the
+ * names a sale line uses for its sale price, which apiRoute's filter lets through, so it is left out here.
+ */
+export function movementLineFor<T extends object>(auth: Pick<AuthContext, 'roles' | 'permissions'>, movementType: string, line: T) {
+  if (canViewCost(auth) || !BOUGHT_AT_COST_MOVEMENTS.has(movementType)) return line;
+  const { unitPrice: _unitPrice, lineTotal: _lineTotal, ...rest } = line as T & { unitPrice?: unknown; lineTotal?: unknown };
+  return rest;
+}
+
 /** A copy of a parsed JSON value with every cost field left out, at any depth. */
 export function withoutCost(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutCost);

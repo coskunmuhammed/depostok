@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { PermissionCode } from '@/lib/permissions';
 import { executeStockMovement } from '@/lib/services/ledger-service';
 import { prisma } from '@/lib/prisma';
+import { movementLineFor } from '@/lib/cost-visibility';
 
 const MOVEMENT_PERMISSION: Record<MovementType, PermissionCode> = {
   MAL_KABUL: 'STOCK_RECEIVE',
@@ -105,7 +106,10 @@ export const GET = apiRoute('STOCK_VIEW', async (request, auth) => {
 
   return NextResponse.json({
     success: true,
-    data: movements,
+    data: movements.map((movement) => ({
+      ...movement,
+      items: movement.items.map((item) => movementLineFor(auth, movement.type, item)),
+    })),
     pagination: {
       page,
       limit,

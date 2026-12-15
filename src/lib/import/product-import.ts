@@ -366,7 +366,8 @@ async function planAndApply(db: Prisma.TransactionClient, auth: AuthContext, row
       if (before.price !== row.price) changes.push(`Satış fiyatı: ${before.price} → ${row.price}`);
       if (before.cost !== row.cost) {
         // The preview reaches the user as text, past apiRoute's filter, so the stored price is named only to COST_VIEW.
-        changes.push(canViewCost(auth) ? `Alış fiyatı: ${before.cost} → ${row.cost}` : `Alış fiyatı değişecek: ${row.cost}`);
+        // Worded without a tense: the same line reports the change after it is applied.
+        changes.push(canViewCost(auth) ? `Alış fiyatı: ${before.cost} → ${row.cost}` : `Yeni alış fiyatı: ${row.cost}`);
       }
 
       const salePrice = override(row.price, basePrice);
