@@ -175,29 +175,51 @@ export async function redeemPointsInTx(
   return { transaction, updatedAccount: account };
 }
 
+/** Puts spent points back on an account and takes them off what it has spent. */
+async function putBackPoints(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  loyaltyAccountId: string,
+  points: Prisma.Decimal | number,
+  transaction: { type: 'ADJUSTMENT' | 'REFUND'; referenceType: 'Sale' | 'SalesReturn'; referenceId: string; notes: string }
+) {
+  await tx.loyaltyAccount.update({
+    where: { id: loyaltyAccountId },
+    data: { pointsBalance: { increment: points }, lifetimeSpent: { decrement: points } },
+  });
+  await tx.loyaltyTransaction.create({ data: { tenantId, loyaltyAccountId, points, ...transaction } });
+}
+
 /** Puts back the points a sale spent when that sale is taken back before it completes. */
 export async function restorePointsInTx(tx: Prisma.TransactionClient, tenantId: string, saleId: string) {
   const spent = await tx.loyaltyTransaction.findMany({
     where: { tenantId, type: 'REDEEM', referenceType: 'Sale', referenceId: saleId },
   });
   for (const { loyaltyAccountId, points } of spent) {
-    const back = points.negated();
-    await tx.loyaltyAccount.update({
-      where: { id: loyaltyAccountId },
-      data: { pointsBalance: { increment: back }, lifetimeSpent: { decrement: back } },
-    });
-    await tx.loyaltyTransaction.create({
-      data: {
-        tenantId,
-        loyaltyAccountId,
-        type: 'ADJUSTMENT',
-        points: back,
-        referenceType: 'Sale',
-        referenceId: saleId,
-        notes: 'Fişi kesilmeyen satışın iptali',
-      },
+    await putBackPoints(tx, tenantId, loyaltyAccountId, points.negated(), {
+      type: 'ADJUSTMENT',
+      referenceType: 'Sale',
+      referenceId: saleId,
+      notes: 'Fişi kesilmeyen satışın iptali',
     });
   }
+}
+
+/** Puts a return's share of the points the sale spent back on the account. */
+export async function refundPointsInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  loyaltyAccountId: string,
+  points: number,
+  salesReturnId: string,
+  notes: string
+) {
+  await putBackPoints(tx, tenantId, loyaltyAccountId, points, {
+    type: 'REFUND',
+    referenceType: 'SalesReturn',
+    referenceId: salesReturnId,
+    notes,
+  });
 }
 
 /**
@@ -212,6 +234,27 @@ export async function redeemLoyaltyPoints(
   return prisma.$transaction((tx) => redeemPointsInTx(tx, auth.tenantId, customerId, pointsToRedeem, saleId));
 }
 
+/** What a return of `returnedAmount` takes back of the points the sale earned, and from which account. */
+export async function earnedPointsToReverse(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sale: { id: string; customerId: string | null; finalAmount: Prisma.Decimal | number },
+  returnedAmount: number
+) {
+  if (!sale.customerId) return null;
+
+  const earned = await tx.loyaltyTransaction.findFirst({
+    where: { tenantId, type: 'EARN', referenceType: 'Sale', referenceId: sale.id },
+  });
+  const total = Number(sale.finalAmount);
+  if (!earned || total <= 0) return null;
+
+  const share = Math.min(1, returnedAmount / total);
+  // The small addition keeps a whole share such as 0.29 * 100 from flooring one hundredth short.
+  const points = Math.floor(Number(earned.points) * share * 100 + 1e-6) / 100;
+  return points > 0 ? { loyaltyAccountId: earned.loyaltyAccountId, points } : null;
+}
+
 /** On a return, takes back the returned share of the points that sale earned. */
 export async function reversePointsInTx(
   tx: Prisma.TransactionClient,
@@ -223,26 +266,17 @@ export async function reversePointsInTx(
     where: { id: salesReturnId, tenantId },
     include: { sale: true },
   });
+  if (!salesReturn) return null;
 
-  if (!salesReturn || !salesReturn.sale.customerId) return null;
-
-  const earned = await tx.loyaltyTransaction.findFirst({
-    where: { tenantId, type: 'EARN', referenceType: 'Sale', referenceId: salesReturn.saleId },
-  });
-  const total = Number(salesReturn.sale.finalAmount);
-  if (!earned || total <= 0) return null;
-
-  const share = Math.min(1, returnedAmount / total);
-  // The small addition keeps a whole share such as 0.29 * 100 from flooring one hundredth short.
-  const pointsToReverse = Math.floor(Number(earned.points) * share * 100 + 1e-6) / 100;
-  if (pointsToReverse <= 0) return null;
+  const reversal = await earnedPointsToReverse(tx, tenantId, salesReturn.sale, returnedAmount);
+  if (!reversal) return null;
 
   const transaction = await tx.loyaltyTransaction.create({
     data: {
       tenantId,
-      loyaltyAccountId: earned.loyaltyAccountId,
+      loyaltyAccountId: reversal.loyaltyAccountId,
       type: 'RETURN_REVERSAL',
-      points: -pointsToReverse,
+      points: -reversal.points,
       referenceType: 'SalesReturn',
       referenceId: salesReturnId,
       notes: `İade işlemi puan geri alma (${salesReturn.returnNumber})`,
@@ -250,8 +284,8 @@ export async function reversePointsInTx(
   });
 
   const updatedAccount = await tx.loyaltyAccount.update({
-    where: { id: earned.loyaltyAccountId },
-    data: { pointsBalance: { decrement: pointsToReverse } },
+    where: { id: reversal.loyaltyAccountId },
+    data: { pointsBalance: { decrement: reversal.points } },
   });
 
   return { transaction, updatedAccount };

@@ -133,28 +133,42 @@ export async function redeemGiftCardInTx(
   return { updatedGiftCard, transaction };
 }
 
+/** Puts money back on a card. A card emptied by spending is usable again; one cancelled or expired stays so. */
+async function putBackOnCard(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  giftCardId: string,
+  amount: Prisma.Decimal | number,
+  reference: { type: 'Sale' | 'SalesReturn'; id: string },
+  notes: string
+) {
+  await tx.giftCard.update({ where: { id: giftCardId }, data: { currentBalance: { increment: amount } } });
+  await tx.giftCard.updateMany({ where: { id: giftCardId, status: 'FULLY_REDEEMED' }, data: { status: 'ACTIVE' } });
+  await tx.giftCardTransaction.create({
+    data: { tenantId, giftCardId, type: 'REFUND', amount, referenceType: reference.type, referenceId: reference.id, notes },
+  });
+}
+
 /** Puts back what a sale spent from gift cards when that sale is taken back before it completes. */
 export async function restoreGiftCardsInTx(tx: Prisma.TransactionClient, tenantId: string, saleId: string) {
   const spent = await tx.giftCardTransaction.findMany({
     where: { tenantId, type: 'REDEEM', referenceType: 'Sale', referenceId: saleId },
   });
   for (const { giftCardId, amount } of spent) {
-    const back = amount.negated();
-    await tx.giftCard.update({ where: { id: giftCardId }, data: { currentBalance: { increment: back } } });
-    // A card cancelled or expired meanwhile stays so.
-    await tx.giftCard.updateMany({ where: { id: giftCardId, status: 'FULLY_REDEEMED' }, data: { status: 'ACTIVE' } });
-    await tx.giftCardTransaction.create({
-      data: {
-        tenantId,
-        giftCardId,
-        type: 'REFUND',
-        amount: back,
-        referenceType: 'Sale',
-        referenceId: saleId,
-        notes: 'Fişi kesilmeyen satışın iptali',
-      },
-    });
+    await putBackOnCard(tx, tenantId, giftCardId, amount.negated(), { type: 'Sale', id: saleId }, 'Fişi kesilmeyen satışın iptali');
   }
+}
+
+/** Puts a return's share of what the sale spent from a card back on that card. */
+export async function refundGiftCardInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  giftCardId: string,
+  amount: number,
+  salesReturnId: string,
+  notes: string
+) {
+  await putBackOnCard(tx, tenantId, giftCardId, amount, { type: 'SalesReturn', id: salesReturnId }, notes);
 }
 
 /**
