@@ -1,0 +1,105 @@
+// Kullanım kılavuzu için ekran görüntülerini çeker. Yalnız yerel bir uygulama ve seed ile kurulmuş
+// veritabanına karşı çalışır; gerçek mağaza verisi kullanılmaz. Çıktı docs/kilavuz/ekran klasörüne yazılır.
+// Çalıştırma (.env dosyası ile, uygulama ayakta iken):
+//   node --env-file-if-exists=.env ./node_modules/ts-node/dist/bin.js --compiler-options '{"module":"CommonJS"}' scripts/kilavuz-ekran.ts
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { chromium } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+
+const TABAN_ADRES = process.env.KILAVUZ_TABAN_ADRES ?? 'http://localhost:3000';
+const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
+const SIFRE = process.env.KILAVUZ_SIFRE ?? process.env.ADMIN_SEED_PASSWORD;
+
+// Kılavuz içindekiler sayfasındaki (docs/kilavuz/README.md) her ekran: dosya adı ve adres.
+const EKRANLAR: Array<{ dosya: string; adres: string }> = [
+  { dosya: 'genel-bakis', adres: '/' },
+  { dosya: 'kasa', adres: '/pos' },
+  { dosya: 'kasa-paneli', adres: '/pos/dashboard' },
+  { dosya: 'yazar-kasa', adres: '/fiscal' },
+  { dosya: 'satis-gecmisi', adres: '/sales' },
+  { dosya: 'gun-sonu-raporu', adres: '/pos/z-report' },
+  { dosya: 'musteriler', adres: '/customers' },
+  { dosya: 'fiyat-listeleri', adres: '/price-lists' },
+  { dosya: 'hediye-kartlari', adres: '/gift-cards' },
+  { dosya: 'kampanyalar', adres: '/campaigns' },
+  { dosya: 'perakende-paneli', adres: '/retail-dashboard' },
+  { dosya: 'urunler', adres: '/products' },
+  { dosya: 'ice-aktarma', adres: '/import' },
+  { dosya: 'barkod-ve-etiket', adres: '/labels' },
+  { dosya: 'stok', adres: '/stock-control' },
+  { dosya: 'mal-kabul', adres: '/goods-receipts' },
+  { dosya: 'transferler', adres: '/transfers' },
+  { dosya: 'sayim', adres: '/counts' },
+  { dosya: 'ikmal', adres: '/replenishment' },
+  { dosya: 'mobil-terminal', adres: '/mobile' },
+  { dosya: 'mobil-mal-kabul', adres: '/mobile/receive' },
+  { dosya: 'mobil-raf-transferi', adres: '/mobile/transfer' },
+  { dosya: 'mobil-sayim', adres: '/mobile/count' },
+  { dosya: 'mobil-bekleyen-taslaklar', adres: '/mobile/drafts' },
+  { dosya: 'mobil-urun-sorgu', adres: '/mobile/lookup' },
+  { dosya: 'satin-alma', adres: '/purchase-orders' },
+  { dosya: 'tedarikciler', adres: '/suppliers' },
+  { dosya: 'tedarikci-iadeleri', adres: '/supplier-returns' },
+  { dosya: 'faturalar', adres: '/invoices' },
+  { dosya: 'raporlar', adres: '/reports' },
+  { dosya: 'bildirimler', adres: '/notifications' },
+  { dosya: 'kullanicilar', adres: '/users' },
+  { dosya: 'rol-yetkileri', adres: '/users/roles' },
+  { dosya: 'ayarlar', adres: '/settings' },
+  { dosya: 'denetim-kayitlari', adres: '/audit-logs' },
+  { dosya: 'kasa-test-laboratuvari', adres: '/pos/test-lab' },
+];
+
+async function main(): Promise<void> {
+  if (!SIFRE) {
+    throw new Error('KILAVUZ_SIFRE ya da ADMIN_SEED_PASSWORD tanımlı değil. Seed ile kurulmuş yerel bir veritabanı gerekir.');
+  }
+  const cikti = path.resolve(__dirname, '..', 'docs', 'kilavuz', 'ekran');
+  fs.mkdirSync(cikti, { recursive: true });
+
+  const tarayici = await chromium.launch();
+  try {
+    const baglam = await tarayici.newContext({
+      baseURL: TABAN_ADRES,
+      viewport: { width: 1280, height: 800 },
+      locale: 'tr-TR',
+    });
+
+    const giris = await baglam.request.post('/api/auth/login', { data: { email: E_POSTA, password: SIFRE } });
+    if (!giris.ok()) {
+      throw new Error(`Giriş başarısız (HTTP ${giris.status()}). Uygulama ayakta mı ve seed çalıştı mı?`);
+    }
+    // Seed ile açılan hesap ilk girişte şifre değiştirir. Kılavuz için bayrak temizlenir; şifre değişmez.
+    if ((await giris.json()).user.mustChangePassword) {
+      const db = new PrismaClient();
+      await db.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: false } });
+      await db.$disconnect();
+      const yeniden = await baglam.request.post('/api/auth/login', { data: { email: E_POSTA, password: SIFRE } });
+      if (!yeniden.ok()) throw new Error(`Giriş yenilenemedi (HTTP ${yeniden.status()}).`);
+    }
+
+    const sayfa = await baglam.newPage();
+    for (const ekran of EKRANLAR) {
+      const yanit = await sayfa.goto(ekran.adres, { waitUntil: 'networkidle' });
+      if (!yanit || !yanit.ok()) {
+        throw new Error(`${ekran.adres} açılmadı (HTTP ${yanit?.status() ?? 'yok'}).`);
+      }
+      if (new URL(sayfa.url()).pathname === '/login') {
+        throw new Error(`${ekran.adres} giriş sayfasına yönlendirdi; oturum geçerli değil.`);
+      }
+      // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
+      await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+      const dosya = path.join(cikti, `${ekran.dosya}.png`);
+      await sayfa.screenshot({ path: dosya });
+      console.log(`${ekran.adres} -> ${path.relative(process.cwd(), dosya)}`);
+    }
+  } finally {
+    await tarayici.close();
+  }
+}
+
+main().catch((hata: unknown) => {
+  console.error(hata);
+  process.exit(1);
+});

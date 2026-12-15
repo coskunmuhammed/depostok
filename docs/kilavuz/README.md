@@ -1,0 +1,61 @@
+# Kullanım kılavuzu: içindekiler
+
+Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne işe yaradığını, hangi yetkiyi istediğini, adım adım nasıl kullanıldığını, sık yapılan hataları ve ilgili kararları anlatır. Ekran adları panelde göründüğü gibi yazılır.
+
+Kılavuzda henüz sayfa yok; aşağıdaki liste, yazılacak sayfaların sırasını ve kapsamını verir. Sayfalar üç parça hâlinde eklenir: kasa ve satış, stok ve depo, satın alma ve yönetim. Ekran kuralları bugün [ekran kuralları](../kurallar.md) belgesindedir ve sayfalar yazıldıkça oraya taşınır.
+
+Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
+
+## Kasa ve satış
+
+| Ekran | Adres | Menü |
+| --- | --- | --- |
+| Kasa (POS Terminali) | `/pos` | Evet |
+| Kasa Paneli | `/pos/dashboard` | Evet |
+| Yazar Kasa | `/fiscal` | Evet |
+| Satış Geçmişi | `/sales` | Evet |
+| Gün Sonu Raporu | `/pos/z-report` | Evet |
+| Müşteriler | `/customers` | Evet |
+| Fiyat Listeleri | `/price-lists` | Evet |
+| Hediye Kartları | `/gift-cards` | Evet |
+| Kampanyalar | `/campaigns` | Menüde yok |
+| Perakende paneli | `/retail-dashboard` | Menüde yok |
+
+## Stok ve depo
+
+| Ekran | Adres | Menü |
+| --- | --- | --- |
+| Ürünler | `/products` | Evet |
+| İçe Aktarma | `/import` | Evet |
+| Barkod ve Etiket | `/labels` | Evet |
+| Stok | `/stock-control` | Evet |
+| Mal Kabul | `/goods-receipts` | Evet |
+| Transferler | `/transfers` | Evet |
+| Sayım | `/counts` | Evet |
+| İkmal | `/replenishment` | Menüde yok |
+| Mobil Terminal (giriş) | `/mobile` | Evet |
+| El terminali: mal kabul | `/mobile/receive` | Mobil Terminal'den |
+| El terminali: raf transferi | `/mobile/transfer` | Mobil Terminal'den |
+| El terminali: sayım | `/mobile/count` | Mobil Terminal'den |
+| El terminali: bekleyen taslaklar | `/mobile/drafts` | Mobil Terminal'den |
+| El terminali: ürün sorgu | `/mobile/lookup` | Mobil Terminal'den |
+
+## Satın alma ve yönetim
+
+| Ekran | Adres | Menü |
+| --- | --- | --- |
+| Genel Bakış | `/` | Evet |
+| Satın Alma | `/purchase-orders` | Evet |
+| Tedarikçiler | `/suppliers` | Evet |
+| Tedarikçi İadeleri | `/supplier-returns` | Evet |
+| Faturalar | `/invoices` | Evet |
+| Raporlar | `/reports` | Evet |
+| Bildirimler | `/notifications` | Evet |
+| Kullanıcılar ve Rol yetkileri | `/users`, `/users/roles` | Evet |
+| Ayarlar | `/settings` | Evet |
+| Denetim Kayıtları | `/audit-logs` | Menüde yok (ana sayfadan açılır) |
+| Kasa Test Lab | `/pos/test-lab` | Menüde yok |
+
+## Ekran görüntüleri
+
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır; bu klasör bu parçada depoya eklenmez, kılavuz sayfalarına alınan görüntüler sayfalarla birlikte eklenir.

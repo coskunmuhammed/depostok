@@ -43,3 +43,6 @@ tests/e2e/.auth/
 tests/e2e/screenshots/
 playwright-report/
 test-results/
+
+# Kılavuz betiğinin ham ekran görüntüleri; sayfalara alınanlar ayrıca eklenir.
+docs/kilavuz/ekran/
