@@ -154,6 +154,13 @@ Bu davranışlardaki seçimlerin tarihi ve gerekçesi [docs/KARARLAR.md](docs/KA
 - Birim maliyet virgülle ya da noktayla, en çok iki ondalıkla yazılır (`152,50`). Binlik ayraçlı (`1.234,50`) ya da başka biçimde yazılan değer kabul edilmez ve kalem hatalı sayılır.
 - Siparişten gelen kalemin birim maliyeti siparişteki fiyattır ve ekranda değiştirilmez.
 
+## Mobil el terminali
+
+- **Raf transferi (`/mobile/transfer`):** kaynak raf, ürün ve adet, sonra hedef raf okutulur; onayda stok hareketi yazılır ve ekran hareket numarasını gösterir. Raf barkoduyla ya da koduyla bulunur (büyük-küçük harf fark etmez); aynı raf kodu birden çok depoda varsa rafın barkodu okutulmalıdır. Ürün barkoduyla ya da varyant stok koduyla bulunur. Hareket türü depoların türünden gelir (depodan mağazaya, mağazadan depoya ya da raflar arası); masaüstü transfer sihirbazı da aynı kuralı kullanır. Aynı onay yeniden gönderilirse stok bir kez taşınır. `STOCK_TRANSFER` yetkisi gerekir.
+- **Sayım (`/mobile/count`):** devam eden bir sayım oturumu ve o oturumun deposundan bir raf seçilir, sonra ürünler okutulur. Her okutma sunucudaki raf taslağına yazılır; tanınmayan barkod reddedilir. **Geri Al** sunucudaki son okutmayı geri alır. **Rafı Kaydet** okutmaları oturumun o raftaki satırlarına ekler: sayılan miktar okutma kadar artar, satırın beklenen miktarı kaydetme anındaki raf stoğu olur, oturum listesinde olmayan ürün için yeni satır açılır. Stok, sayım masaüstünde tamamlanıp onaylandığında düzelir. Kaydedilmemiş raf, aynı kişi aynı rafı yeniden açtığında kaldığı yerden sürer. Okutma ve kaydetme `COUNT_SCAN` yetkisi ister.
+- Kaydedilen okutmalar toplanır: aynı raf iki kez ya da iki kişi tarafından kaydedilirse sayılanlar eklenir. Masaüstü sayım ekranında bir satıra yazılan miktar ise o satırın toplamının yerine geçer.
+- **Bekleyen taslaklar (`/mobile/drafts`):** kaydedilmemiş sayım taslağı buradan da sayıma işlenir. Bir sayım oturumuna bağlı olmayan eski sayım taslakları işlenemez; silinip Mobil Sayım ekranında yeniden okutulur. Oturumu artık devam etmeyen taslak işlenmez ve listede kalır.
+
 ## Yetki ve satır düzeyi güvenlik
 
 - Uygulama `RUNTIME_DATABASE_URL` ile `didim_app_user` rolüne bağlanır. Satır düzeyi güvenlik `tenantId` sütunu olan tabloları kapsar: bu tablolarda her sorgu oturumdaki kiracıyla sınırlanır ve kiracı bilinmiyorsa hiçbir satır dönmez. `tenantId` sütunu olmayan `Tenant`, `Permission`, `RolePermission`, `UserRole`, `UserPermission`, `UserLocationAccess`, `ProductImage`, `PriceListItem`, `StockRequestItem` ve `PosTestResult` tablolarında RLS yoktur; bunlarda kiracı ayrımı uygulama koduna bağlıdır. Göçler ve seed `DATABASE_URL` ile çalışır; bu hesap süper kullanıcı olmalıdır.
@@ -243,6 +250,7 @@ Yazar kasa bağlantısı gerçek cihazda, Nilvera bağlantısı gerçek hesapla 
 - `prisma/migrations/20261214120000_invoice_approval`: faturayı giren kişi ve onay ya da ret kararı alanları; onaylanmış ya da reddedilmiş fatura ile eşleştirme kaydı değiştirilemez.
 - `prisma/migrations/20261214150000_invoice_cancelled_status` ve `20261214150100_invoice_correction`: İptal Edildi durumu, yerine geçilen fatura alanı, iptal edilen faturanın numarasını serbest bırakan kısmi benzersizlik indeksi `InvoiceRecord_live_number_key` (yalnızca migration'da durur; `schema.prisma` bunu ifade edemez, `migrate dev` onun için bir `DROP INDEX` yazarsa o satırı silin) ve iptal edilmiş faturanın değiştirilemezliği.
 - `prisma/migrations/20261215120000_hash_plaintext_passwords`: Kullanıcılar ekranının düz metin olarak kaydettiği şifreleri bcrypt özetine çevirir ve o kullanıcılardan ilk girişte yeni şifre ister. `$2` ile başlayan değerleri bcrypt özeti (ya da POS test laboratuvarı kasiyerinin yer tutucusu) sayar ve dokunmaz; `$2` ile başlayan bir düz metin şifre de bu yüzden olduğu gibi kalır.
+- `prisma/migrations/20261215150000_count_draft_shelf`: el terminalindeki sayım taslağının bağlı olduğu sayım oturumu ve raf alanları.
 
 Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 

@@ -500,8 +500,9 @@ describe("a write takes only its own tenant's ids", () => {
     const session = await owner.registerSession.create({
       data: { tenantId, registerId: register.id, userId, openingCash: 0 },
     });
+    // Receipt drafts: a count draft opens only on a count session's shelf and refuses a barcode no product has.
     const draft = await owner.operationDraft.create({
-      data: { tenantId, userId, type: 'COUNT', draftNumber: `DRF-${unique()}` },
+      data: { tenantId, userId, type: 'RECEIPT', draftNumber: `DRF-${unique()}` },
     });
     const request = await owner.stockRequest.create({
       data: {
@@ -580,7 +581,7 @@ describe("a write takes only its own tenant's ids", () => {
     },
     'start a mobile draft': {
       handler: mobileDrafts.POST, succeeds: 200,
-      body: (r) => ({ action: 'CREATE_DRAFT', type: 'COUNT', branchId: r.branch, warehouseId: r.warehouse }),
+      body: (r) => ({ action: 'CREATE_DRAFT', type: 'RECEIPT', branchId: r.branch, warehouseId: r.warehouse }),
       refuses: [['branch', 'Şube bulunamadı.'], ['warehouse', 'Depo bulunamadı.']],
       rows: (tenantId) => owner.operationDraft.count({ where: { tenantId } }),
     },

@@ -26,6 +26,10 @@ export const POST = apiRoute('STOCK_VIEW', async (request, auth) => {
   const action = body.action || 'CREATE_DRAFT';
 
   if (action === 'CREATE_DRAFT') {
+    // Every scan of a count draft ends up in a count session, so opening one is counting work.
+    if (body.type === 'COUNT' && !auth.roles.includes('ADMIN') && !auth.permissions.includes('COUNT_SCAN')) {
+      return NextResponse.json({ error: "Bu işlem için 'COUNT_SCAN' yetkisi gereklidir." }, { status: 403 });
+    }
     const draft = await createOperationDraft({
       tenantId: auth.tenantId,
       userId: auth.userId,
@@ -34,6 +38,8 @@ export const POST = apiRoute('STOCK_VIEW', async (request, auth) => {
       warehouseId: body.warehouseId,
       notes: body.notes,
       idempotencyKey: body.idempotencyKey,
+      countSessionId: typeof body.countSessionId === 'string' ? body.countSessionId : undefined,
+      shelf: typeof body.shelf === 'string' ? body.shelf : undefined,
     });
     return NextResponse.json({ success: true, data: draft });
   }

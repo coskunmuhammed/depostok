@@ -1,4 +1,4 @@
-// Intent: when a transfer or count draft is finalized, every row of a product scanned on more than one shelf
+// Intent: when a transfer draft is finalized, every row of a product scanned on more than one shelf
 // reaches the stock movement with its quantity added up.
 import './support/owner-connection';
 import { requireEnv } from './support/env';
@@ -13,7 +13,7 @@ import { createWarehouse, createShelfLocation } from '../src/lib/services/locati
 const superuserPrisma = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
 const run = Date.now();
 
-describe('Finalizing a transfer or count draft', () => {
+describe('Finalizing a transfer draft', () => {
   let tenantId: string;
   let userId: string;
   let shelfA: string;
@@ -142,21 +142,5 @@ describe('Finalizing a transfer or count draft', () => {
     expect(await balances(variantId)).toEqual({ [shelfA]: 4 });
     expect((await superuserPrisma.operationDraft.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe('LOCAL_DRAFT');
     expect(await superuserPrisma.stockMovement.count({ where: { tenantId, documentNo: draft.draftNumber } })).toBe(0);
-  });
-
-  it('records the pieces of every scanned shelf in a count draft and leaves the stock as it was', async () => {
-    const { variantId, barcode } = await newVariant();
-    await stockOnHand(variantId, shelfA, 5);
-    await stockOnHand(variantId, shelfC, 5);
-    const draft = await scannedDraft(DraftType.COUNT, barcode, [shelfA, shelfA, shelfC, shelfC, shelfC]);
-
-    const movement = await finalizeOperationDraft({ tenantId, userId, draftId: draft.id });
-
-    expect(movement.type).toBe(MovementType.SAYIM_DUZELTME);
-    expect((await lines(movement.id)).map((l) => ({ shelf: l.target, quantity: l.quantity }))).toEqual([
-      { shelf: shelfA, quantity: 2 },
-      { shelf: shelfC, quantity: 3 },
-    ]);
-    expect(await balances(variantId)).toEqual({ [shelfA]: 5, [shelfC]: 5 });
   });
 });

@@ -27,6 +27,14 @@ interface Draft {
   createdAt: string;
   notes?: string;
   items: Array<{ quantity: number }>;
+  countSession: { sessionNumber: string } | null;
+  location: { code: string } | null;
+}
+
+interface CountRecorded {
+  sessionNumber: string;
+  locationCode: string;
+  quantity: number;
 }
 
 const TYPE_LABELS = { RECEIPT: 'Mal Kabul', TRANSFER: 'Transfer', COUNT: 'Sayım' };
@@ -46,13 +54,12 @@ export default function MobileDraftsPage() {
     w.locations.map((l: any) => ({ id: l.id, label: `${w.name} · ${l.code}` }))
   );
 
-  const run = async (draft: Draft, action: () => Promise<unknown>, done: string) => {
+  const run = async <T,>(draft: Draft, action: () => Promise<T>, done: (result: T) => string) => {
     setBusyId(draft.id);
     setMessage('');
     setError('');
     try {
-      await action();
-      setMessage(done);
+      setMessage(done(await action()));
       reload();
     } catch (err: any) {
       setError(`${draft.draftNumber}: ${err.message}`);
@@ -72,13 +79,15 @@ export default function MobileDraftsPage() {
             targetLocationId: shelves[draft.id]?.target,
           }),
         }),
-      draft.type === 'COUNT'
-        ? 'Sayım taslağı sunucuya kaydedildi. Stok miktarı değişmedi; stok için Sayım ekranından oturum açın.'
-        : 'Taslak sunucuya gönderildi ve stok hareketi oluşturuldu.'
+      (result) => {
+        if (draft.type !== 'COUNT') return 'Taslak sunucuya gönderildi ve stok hareketi oluşturuldu.';
+        const counted = result as CountRecorded;
+        return `${counted.locationCode} rafındaki ${counted.quantity} okutma ${counted.sessionNumber} sayımına işlendi. Stok, sayım onaylanınca düzelir.`;
+      }
     );
 
   const remove = (draft: Draft) =>
-    run(draft, () => api(`/api/v1/mobile/drafts?id=${draft.id}`, { method: 'DELETE' }), 'Taslak silindi.');
+    run(draft, () => api(`/api/v1/mobile/drafts?id=${draft.id}`, { method: 'DELETE' }), () => 'Taslak silindi.');
 
   const shelfSelect = (draft: Draft, side: 'source' | 'target', label: string) => (
     <select
@@ -154,6 +163,13 @@ export default function MobileDraftsPage() {
                 <p className="text-xs text-slate-300 leading-snug">{draft.notes}</p>
               )}
 
+              {draft.type === 'COUNT' && (
+                <p className="text-[11px] text-slate-300 font-mono">
+                  {draft.countSession && draft.location
+                    ? `Sayım ${draft.countSession.sessionNumber} · Raf ${draft.location.code}`
+                    : 'Bir sayım oturumuna bağlı değil'}
+                </p>
+              )}
               {draft.type === 'TRANSFER' && shelfSelect(draft, 'source', 'Kaynak raf seçin')}
               {draft.type !== 'COUNT' && shelfSelect(draft, 'target', 'Hedef raf seçin')}
 

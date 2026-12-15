@@ -1,8 +1,9 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
-import { DraftType, DraftStatus } from '@prisma/client';
+import { CountStatus, DraftType, DraftStatus, Prisma } from '@prisma/client';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
+import { resolveShelf, resolveVariant } from '@/lib/services/scan-resolver';
 
 export interface CreateDraftInput {
   tenantId: string;
@@ -12,6 +13,9 @@ export interface CreateDraftInput {
   warehouseId?: string;
   notes?: string;
   idempotencyKey?: string;
+  /** Count drafts only: the count session and the shelf (code or barcode) whose scans the draft holds. */
+  countSessionId?: string;
+  shelf?: string;
 }
 
 export interface AddScanInput {
@@ -22,11 +26,53 @@ export interface AddScanInput {
   locationId?: string;
 }
 
+const CLOSED_STATUSES: DraftStatus[] = [DraftStatus.SYNCED, DraftStatus.CANCELLED];
+
+const COUNT_DRAFT_INCLUDE = {
+  countSession: { select: { id: true, sessionNumber: true, status: true } },
+  location: { select: { id: true, code: true } },
+} satisfies Prisma.OperationDraftInclude;
+
+/**
+ * Opens the count draft of one shelf in a running count session, or returns the one this person
+ * already has open there, so scans made before a reload are kept rather than split across drafts.
+ */
+async function openCountDraft(tx: Prisma.TransactionClient, input: CreateDraftInput) {
+  if (!input.countSessionId || !input.shelf) {
+    throw new AppError('Sayım taslağı bir sayım oturumu ve raf seçilerek açılır.');
+  }
+  const session = await tx.countSession.findFirst({
+    where: { id: input.countSessionId, tenantId: input.tenantId },
+  });
+  if (!session) throw new AppError('Sayım oturumu bulunamadı.', 404);
+  if (session.status !== CountStatus.IN_PROGRESS) {
+    throw new AppError(`${session.sessionNumber} sayımı devam etmiyor; okutma yapılamaz.`);
+  }
+  const shelf = await resolveShelf(tx, input.tenantId, input.shelf, session.warehouseId);
+
+  const open = await tx.operationDraft.findFirst({
+    where: {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      type: DraftType.COUNT,
+      countSessionId: session.id,
+      locationId: shelf.id,
+      status: { notIn: CLOSED_STATUSES },
+    },
+    include: COUNT_DRAFT_INCLUDE,
+    orderBy: { createdAt: 'desc' },
+  });
+  return { session, shelf, open };
+}
+
 export async function createOperationDraft(input: CreateDraftInput) {
   return withTenantTransaction(input.tenantId, async (tx) => {
     // Neither column has a foreign key, but finalizing moves stock in the draft's warehouse.
     await requireTenantRows(tx, input.tenantId, 'branch', input.branchId);
     await requireTenantRows(tx, input.tenantId, 'warehouse', input.warehouseId);
+
+    const counting = input.type === DraftType.COUNT ? await openCountDraft(tx, input) : null;
+    if (counting?.open) return counting.open;
 
     // Generate sequential draft number: DRAFT-RECEIPT-0001
     const count = await tx.operationDraft.count({
@@ -44,10 +90,13 @@ export async function createOperationDraft(input: CreateDraftInput) {
         status: DraftStatus.LOCAL_DRAFT,
         draftNumber,
         branchId: input.branchId,
-        warehouseId: input.warehouseId,
+        warehouseId: counting ? counting.session.warehouseId : input.warehouseId,
+        countSessionId: counting?.session.id,
+        locationId: counting?.shelf.id,
         notes: input.notes,
         idempotencyKey: input.idempotencyKey || `IDEM-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       },
+      include: COUNT_DRAFT_INCLUDE,
     });
 
     await createAuditLog({
@@ -72,15 +121,23 @@ export async function addScanEventToDraft(input: AddScanInput) {
     if (!draft) {
       throw new AppError('Taslak bulunamadı veya yetkisiz tenant erişimi.');
     }
+    if (CLOSED_STATUSES.includes(draft.status)) {
+      throw new AppError('Bu taslak kapanmış; okutma eklenemez.');
+    }
     await requireTenantRows(tx, input.tenantId, 'location', input.locationId);
 
-    // Find Barcode and ProductVariant
-    const barcodeRecord = await tx.barcode.findFirst({
-      where: { tenantId: input.tenantId, code: input.barcode.trim() },
-    });
-
-    const variantId = barcodeRecord?.variantId || null;
-    const locationId = input.locationId || null;
+    let variantId: string | null;
+    if (draft.type === DraftType.COUNT) {
+      // A count line needs a product: an unknown barcode is refused here rather than counted as nothing.
+      variantId = (await resolveVariant(tx, input.tenantId, input.barcode)).id;
+    } else {
+      const barcodeRecord = await tx.barcode.findFirst({
+        where: { tenantId: input.tenantId, code: input.barcode.trim() },
+      });
+      variantId = barcodeRecord?.variantId || null;
+    }
+    // A count draft belongs to one shelf, whatever shelf the request names.
+    const locationId = draft.locationId ?? input.locationId ?? null;
 
     // Create timestamped scan event
     const scanEvent = await tx.draftScanEvent.create({
@@ -129,6 +186,14 @@ export async function addScanEventToDraft(input: AddScanInput) {
 
 export async function undoLastScanEvent(tenantId: string, userId: string, draftId: string) {
   return withTenantTransaction(tenantId, async (tx) => {
+    const draft = await tx.operationDraft.findFirst({ where: { id: draftId, tenantId } });
+    if (!draft) {
+      throw new AppError('Taslak bulunamadı.', 404);
+    }
+    if (CLOSED_STATUSES.includes(draft.status)) {
+      throw new AppError('Bu taslak kapanmış; okutma geri alınamaz.');
+    }
+
     // Find last unreversed scan event
     const lastScan = await tx.draftScanEvent.findFirst({
       where: { draftId, tenantId, isReversed: false },
@@ -194,19 +259,18 @@ export async function getDraftDetails(tenantId: string, draftId: string) {
         scanEvents: {
           orderBy: { scannedAt: 'desc' },
         },
+        ...COUNT_DRAFT_INCLUDE,
       },
     });
   });
 }
 
-const CLOSED_STATUSES = [DraftStatus.SYNCED, DraftStatus.CANCELLED];
-
 export async function listOpenDrafts(tenantId: string, userId: string) {
   return withTenantTransaction(tenantId, async (tx) => {
     return tx.operationDraft.findMany({
-      // The count screen opens a draft on every visit; only drafts holding a scan are work to send.
+      // The count screen opens a draft as soon as a shelf is chosen; only drafts holding a scan are work to send.
       where: { tenantId, userId, status: { notIn: CLOSED_STATUSES }, scanEvents: { some: { isReversed: false } } },
-      include: { items: { select: { quantity: true } } },
+      include: { items: { select: { quantity: true } }, ...COUNT_DRAFT_INCLUDE },
       orderBy: { createdAt: 'desc' },
     });
   });
