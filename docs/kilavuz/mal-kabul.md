@@ -4,7 +4,7 @@ Menü: **Mal Kabul** · Adres: `/goods-receipts` · Ekranı açan yetki: `STOCK_
 
 ## Ne işe yarar
 
-Tedarikçiden gelen irsaliyeyi depoya kaydeder. Sihirbaz, onaylı bir satın alma siparişini seçer, irsaliyedeki her ürünü barkodla okutur, sağlam, hasarlı ve reddedilen adetleri ayırır ve sağlam ürünleri bir rafa, hasarlıları karantina rafına yerleştirir. Kesinleşince stok artar ve kayıt **Teslim Alındı** ya da kısmi durumuna geçer. Telefondan aynı işin kısa hâli için [el terminali mal kabul](mobil-mal-kabul.md) ekranı vardır.
+Tedarikçiden gelen irsaliyeyi depoya kaydeder. Sihirbaz, onaylı bir satın alma siparişini seçer, irsaliyedeki her ürünü barkodla okutur, sağlam, hasarlı ve reddedilen adetleri ayırır ve sağlam ürünleri bir rafa, hasarlıları karantina rafına yerleştirir. Kesinleşince stok artar, irsaliye kaydı **Tamamlandı** durumuna geçer ve siparişin teslim durumu (**Teslim Alındı** ya da kısmi) satın alma siparişinde görünür. Telefondan aynı işin kısa hâli için [el terminali mal kabul](mobil-mal-kabul.md) ekranı vardır.
 
 ![Mal Kabul ekranının seed verisiyle görünümü](ekran/mal-kabul.png)
 
@@ -15,6 +15,8 @@ Tedarikçiden gelen irsaliyeyi depoya kaydeder. Sihirbaz, onaylı bir satın alm
 | Mal kabul listesini görmek ve sihirbazı açmak | `STOCK_RECEIVE` |
 | İrsaliyeyi kaydetmek ve stoğa aktarmak (**Kesinleştir**) | `STOCK_RECEIVE` |
 | Siparişin kalanından fazla teslimat kabul etmek | `PURCHASE_OVER_RECEIVE` |
+
+> **Eksik yetki:** sihirbaz siparişleri `PURCHASE_ORDER_VIEW` ile yükler; bu yetki varsayılan olarak yalnızca **Yönetici** rolündedir. Bu yüzden **Depo personeli** ve **Mağaza müdürü** sihirbazda sipariş göremez ve sipariş bağlı kabulü tamamlayamaz (DEPO-135). Bu roller için kabul yalnızca yönetici yetkisiyle yapılır.
 
 Varsayılan rollerde `STOCK_RECEIVE` **Yönetici**, **Mağaza müdürü** ve **Depo personeli** rollerindedir. `PURCHASE_OVER_RECEIVE` varsayılan olarak yalnızca **Yönetici** rolündedir; **Mağaza müdürü** ve **Depo personeli** siparişin kalanından fazlasını kabul edemez. Roller ve yetkiler [roller.md](../roller.md) dosyasında listelenir.
 
@@ -38,7 +40,7 @@ Kesinleşince liste yenilenir ve kayıt listeye düşer. Kayıt **Durum** sütun
 Sihirbaz ayrı bir **Taslak Kaydet** düğmesi sunmaz. Kayıt iki adımda yazılır: önce taslak oluşturulur, hemen ardından stoğa aktarılır. Stoğa aktarma başarısız olursa taslak kalır ve ekranda şu uyarı çıkar: *'İrsaliye taslak olarak kaydedildi ama stoklara aktarılamadı'*. Bu durumda:
 
 1. Listede aynı kaydı bulun. Durumu **Taslak** olur.
-2. Hatayı giderin (örneğin raf seçimi ya da karantina rafı eksikti).
+2. Ekranda yazan hatayı okuyup nedenini giderin.
 3. **Kesinleştir**'e basın. Aynı irsaliye numarası ikinci kez girilmez.
 
 Taslak kayıtta stok değişmez.
@@ -56,6 +58,7 @@ Taslak kayıtta stok değişmez.
 
 ## Bilinen sorunlar
 
+- **Karantina rafı gönderilmezse hasarlı adet normal rafa girer.** Sihirbaz hasarlı adet için karantina rafı zorunlu tutar, ama listedeki **Kesinleştir** düğmesi bu rafı göndermez; hasarlı adet sağlam rafa girer (DEPO-22).
 - **Stok ekranındaki «Mal Kabul Yap» düğmesi sihirbazı açmaz**; yalnızca bu listeyi açar. Sihirbaz için **Yeni Mal Kabul Başlat**'ı kullanın.
 - **Listedeki göz simgesi** kayıt ayrıntısı açmaz; yalnızca irsaliye numarasını gösteren bir uyarı çıkarır. Ayrıntı için kaydın durumunu ve stok hareketlerini [stok](stok.md) ekranından izleyin.
 

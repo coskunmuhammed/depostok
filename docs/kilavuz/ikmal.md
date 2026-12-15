@@ -8,7 +8,7 @@ Bu ekran kenar çubuğunda ve üst menülerde bağlantısı olmayan bir ekrandı
 
 ## Ne işe yarar
 
-Mağaza deposunda stok azaldığında ana depodan ne kadar transfer edilmesi gerektiğini önerir. Öneri, son 30 günün satış hızına ve mağaza için tanımlı hedef stok seviyesine göre hesaplanır. Seçilen satırlardan iki şey üretilebilir: ana depodan mağazaya bir **transfer taslağı** ya da bir **satın alma siparişi taslağı**.
+Mağaza deposunda stok azaldığında ana depodan ne kadar transfer edilmesi gerektiğini önerir. Mağaza için tanımlı hedef stok (varsayılan 30) ile mağazanın kullanılabilir stoku ve yoldaki transferler arasındaki farka göre hesaplanır. Öneri yalnızca mağaza stoku yeniden sipariş noktasında (varsayılan 10) ya da altındaysa oluşur ve ana depoda kullanılabilir stokla sınırlanır. Son 30 günün satış hızı yalnızca tükenme süresine girer. Seçilen satırlardan iki şey üretilebilir: ana depodan mağazaya bir **transfer taslağı** ya da bir **satın alma siparişi taslağı**.
 
 Her satırda şu durumlardan biri görünür:
 
@@ -24,9 +24,10 @@ Her satırda şu durumlardan biri görünür:
 | İşlem | Yetki |
 | --- | --- |
 | Öneri listesini görmek | `REPLENISHMENT_VIEW` |
-| Transfer taslağı ve satın alma siparişi taslağı oluşturmak | `REPLENISHMENT_CREATE` |
+| Transfer taslağı oluşturmak | `REPLENISHMENT_CREATE` |
+| Satın alma siparişi taslağı oluşturmak (form) | `PURCHASE_ORDER_VIEW` ve `PURCHASE_ORDER_CREATE` |
 
-Varsayılan rollerde iki yetki de **Yönetici** ve **Mağaza müdürü** rolündedir. **Depo personeli** ve **Sayım personeli** bu ekranı kullanamaz.
+Varsayılan rollerde `REPLENISHMENT_VIEW` ve `REPLENISHMENT_CREATE` **Yönetici** ve **Mağaza müdürü** rolündedir. Satın alma siparişi formu ek olarak `PURCHASE_ORDER_VIEW` ve `PURCHASE_ORDER_CREATE` ister; bu yetkiler varsayılan olarak yalnızca **Yönetici** rolündedir, bu yüzden **Mağaza müdürü** sipariş taslağını kaydedemez (DEPO-129). **Depo personeli** ve **Sayım personeli** bu ekranı kullanamaz.
 
 ## Adım adım kullanım
 
@@ -36,7 +37,7 @@ Varsayılan rollerde iki yetki de **Yönetici** ve **Mağaza müdürü** rolünd
 4. Transfer önerilecek satırları işaretleyin (**Seç** kutusu, satırdaki SKU'ya göre adlandırılmıştır).
 5. Ya **Seçilenlerden Transfer Taslağı Oluştur (n)** ya da **Satın Alma Siparişi Oluştur**'a basın.
    - Transfer taslağı için ekran bir **Evrak No** gösterir; taslak stok hareketi olarak kaydedilir.
-   - Satın alma siparişi için açılan formda **Tedarikçi Firma** ve **Teslim Edilecek Depo** seçilir, her satırda **Sipariş Miktarı** girilir ve **Sipariş Taslağını Kaydet**'e basılır.
+   - Satın alma siparişi için açılan formda **Tedarikçi Firma** ve **Teslim Edilecek Depo** seçilir, her satırda **Sipariş Miktarı** girilir ve **Sipariş Taslağını Kaydet**'e basılır. Yukarıdaki yetki notu geçerlidir.
 
 Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bir stok hareketi olarak yazılır. Bu ekranda taslağı stoğa geçiren bir düğme yoktur.
 
@@ -45,14 +46,15 @@ Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bi
 - **Ekranı menüde bulamıyorum.** Bu ekranın menü bağlantısı yoktur; adresini doğrudan açın.
 - **"Lütfen ana depoda stoğu olan en az bir ürün seçiniz."** Seçilen satırların ana depoda kullanılabilir stoku yok; önce ana depoya mal girin.
 - **"Transfer için bir ana depo ve şubeye bağlı bir mağaza deposu gereklidir."** Seçilen şubede mağaza deposu tanımlı değil ya da ana depo yok. Depo tanımlarını kontrol edin.
-- **Yetki hatası.** Ekran açılıyor ama düğmeler çalışmıyorsa rolünüzde `REPLENISHMENT_CREATE` yoktur.
+- **Yetki hatası.** Ekran açılıyor ama düğmeler çalışmıyorsa rolünüzde `REPLENISHMENT_CREATE` yoktur. Sipariş formunda hata alıyorsanız `PURCHASE_ORDER_CREATE` yetkinizi kontrol edin.
 
 ## Bilinen sorunlar
 
 - **Ana depo tanımlı değilse öneri mağaza deposunu kendisi kaynak sayar.** Bu durumda öneri, mağazanın kendi stokuna göre hesaplanır ve yanıltıcı olabilir. Ana depoyu tanımlamadan bu ekranı kullanmayın.
+- **Ana depo birden çok olduğunda kaynak rastgele seçilir.** Birden fazla ana depo tanımlıysa öneri hangisinden gösterileceğini seçmez (DEPO-66).
 - **Bekleyen taslak öneriyi azaltır.** `Bekliyor` durumundaki taslak transfer, o mağaza için hesaplanan ikmal miktarından düşülür. Taslağı stoğa geçirecek bir adım olmadığı için bu taslaklar öneriyi uzun süre gölgeleyebilir.
 
 ## İlgili kararlar
 
-- [Stok bildirimleri](../KARARLAR.md#stok-bildirimleri): yeniden sipariş uyarısının formülü (son 30 günün günlük çıkışı × 7 gün + kritik seviye) ve önerilen miktar. İkmal öneri motoru aynı mantığı mağaza bazında kullanır.
+- [Stok bildirimleri](../KARARLAR.md#stok-bildirimleri): yeniden sipariş uyarısının formülü (son 30 günün günlük çıkışı × 7 gün + kritik seviye). Bu formül ikmal önerisinin hesabında kullanılmaz.
 - [Depodan mağazaya taşıma](../KARARLAR.md#stok-bildirimleri): taşınan ürünün satış hızına sayılmaması.

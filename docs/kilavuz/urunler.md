@@ -19,7 +19,7 @@ Mağazanın ürün kartlarını tutar. Bir ürün bir **ana ürün** kartıdır 
 | **Detay** içindeki fiyat bilgisi | `PRICE_VIEW` |
 | **Detay** içindeki **Denetim Kayıtları** sekmesi | `AUDIT_LOG_VIEW` |
 
-Varsayılan rollerde `PRODUCT_VIEW` ve `PRODUCT_CREATE` **Yönetici** ve **Mağaza müdürü** rollerindedir; **Depo personeli** yalnızca görür. Roller [roller.md](../roller.md) dosyasında listelenir.
+`PRODUCT_VIEW` altı varsayılan rolün hepsinde vardır. `PRODUCT_CREATE` yalnızca **Yönetici** ve **Mağaza müdürü** rollerindedir; **Depo personeli** ve **Sayım personeli** ürün oluşturamaz. Roller [roller.md](../roller.md) dosyasında listelenir.
 
 ## Adım adım kullanım
 

@@ -42,28 +42,20 @@ Yetkisi olmayan kullanıcı düzeltme ve geri alma işlemini yapamaz; sunucu ist
 
 ## Akıllı stok uyarıları
 
-- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde ya da altında.
-- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama eldeki stok ile açık satın alma siparişlerinin toplamı yeniden sipariş noktasında ya da altında. Nokta, son 30 günün günlük ortalama çıkışı × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
-- Her uyarı varyant ve tür başına bir kez bildirim olarak da yazılır. Stok düzelip yeniden düşerse bildirim yeniden açılır.
+Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında, yani stok ekranı açıldığında hesaplanır. Aynı çağrı bildirimleri de yazar; arka planda çalışan bir zamanlayıcı yoktur.
 
-Çıkış hızı, son 30 günün satış, tedarikçi iadesi ve imha hareketlerinden hesaplanır.
+- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde ya da altında.
+- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama eldeki stok ile açık satın alma siparişlerinin toplamı yeniden sipariş noktasında ya da altında. Nokta, günlük ortalama çıkış × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
+- **Çıkış hızı:** son 30 günün satış, tedarikçi iadesi ve imha hareketleri. Depodan mağazaya taşıma sayılmaz.
+- **Bildirim:** uyarı sürdüğü sürece varyant ve uyarı türü başına bir kez yazılır. Stok düzeldikten sonraki ilk hesaplamada anahtar boşaltılır ve yeni düşüş yeniden bildirilir.
+
+Bu davranışlardaki seçimlerin tarihi ve gerekçesi [KARARLAR.md](../KARARLAR.md) dosyasındadır.
 
 ## Bilinen sorunlar
 
-- **Geri alma kuralları yalnızca ekranda uygulanır.** Satış, mal kabul ya da sayım düzeltmesi hareketi ekranda geri alınamaz; ama sunucu bu türleri ayırt etmez. `STOCK_REVERSE` yetkisi olan biri bu hareketlerin kimliğiyle geri alma isteği gönderirse işlem kabul edilir. Bu sorun ayrı bir iş olarak takip edilir; düzelene kadar bu hareketleri belgelerinden düzeltin.
+- **Geri alma kuralları yalnızca ekranda uygulanır (DEPO-175).** Satış, mal kabul ya da sayım düzeltmesi hareketi ekranda geri alınamaz; ama sunucu bu türleri ayırt etmez. `STOCK_REVERSE` yetkisi olan biri bu hareketlerin kimliğiyle geri alma isteği gönderirse işlem kabul edilir. Bu sorun ayrı bir iş olarak takip edilir; düzelene kadar bu hareketleri belgelerinden düzeltin.
 
 ## İlgili kararlar
 
 - [Stok bildirimleri](../KARARLAR.md#stok-bildirimleri): uyarı kuralları, öneri miktarı ve depodan mağazaya taşımanın satış hızına sayılmaması.
 - [İçe Aktarma](ice-aktarma.md#dosya-biçimleri-ve-kurallar): CSV dışa aktarma kuralları.
-
-## Uyarı hesabının kuralları
-
-Stok uyarıları `GET /api/v1/stock/alerts` çağrıldığında (stok ekranı açıldığında) hesaplanır. Aynı çağrı bildirimleri de yazar; arka planda çalışan bir zamanlayıcı yoktur.
-
-- **Kritik stok:** satılabilir stok ürünün kritik seviyesinde veya altındaysa.
-- **Yeniden sipariş:** stok kritik seviyenin üstünde, ama açık satın alma siparişiyle toplamı yeniden sipariş noktasında veya altındaysa. Nokta, günlük ortalama çıkış × 7 gün + kritik seviyedir. Önerilen miktar toplamı noktanın bir haftalık çıkış üstüne çıkarır.
-- **Çıkış hızı:** son 30 günün satış, tedarikçi iadesi ve imha hareketleri. Depodan mağazaya taşıma sayılmaz.
-- **Bildirim:** uyarı sürdüğü sürece varyant ve uyarı türü başına bir kez yazılır. Stok düzeldikten sonraki ilk hesaplamada anahtar boşaltılır ve yeni düşüş yeniden bildirilir.
-
-Bu davranışlardaki seçimlerin tarihi ve gerekçesi [KARARLAR.md](../KARARLAR.md) dosyasındadır.

@@ -24,7 +24,7 @@ Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli**, *
 ## Adım adım kullanım
 
 1. **Oturum seçin** alanından devam eden oturumu seçin. Yalnızca **Sayılıyor** durumundaki oturumlar listelenir.
-2. **Raf** alanından sayılacak rafı seçin. Raf, oturumun deposundan gelir.
+2. **Raf** alanına sayılacak rafın barkodunu okutun ya da raf kodunu yazın.
 3. **Rafı Aç**'a basın. Bu raf için bir sayım taslağı oluşur.
 4. Ürünün barkodunu okutun ya da yazıp Enter'a basın. Okutulan ürün listeye eklenir; her okutma sunucuya kaydedilir.
 5. Yanlış okuttuysanız **Geri Al**'a basın: son okutma geri alınır.
@@ -32,6 +32,8 @@ Varsayılan rollerde **Yönetici**, **Mağaza müdürü**, **Depo personeli**, *
 7. Başka bir raf sayacaksanız **Rafı Değiştir**'e basın ve 2–3. adımları tekrarlayın.
 
 **Rafı Değiştir** kaydetmeden çıkarsa okutmalar kaybolmaz: raf açık taslak olarak kalır ve aynı rafı yeniden açtığınızda kaldığınız yerden devam edersiniz. Ekranın yalnızca görünümü sıfırlanır; uyarı kaydedilmemiş okutmaları söyler.
+
+Kaydedilen okutmalar toplanır: aynı raf iki kez ya da iki kişi tarafından kaydedilirse sayılanlar eklenir. Masaüstü sayım ekranında bir satıra yazılan miktar ise o satırın toplamının yerine geçer.
 
 **Kör sayım** düğmesi bu ekranda yalnızca bu cihazda, toplamları ve beklenen sayıları gizler; oturumun kendi kör sayım ayarını değiştirmez.
 

@@ -4,7 +4,7 @@ Menü: **Mobil Terminal** → **Ürün Sorgula** (ve **Raf Sorgula**) · Adres: 
 
 ## Ne işe yarar
 
-Bir barkodu okutup ürünü bulur: adı, SKU'su, toplam stoku ve her depo ile rafındaki adedi gösterir. Ekrandan hiçbir şey değişmez. Raf bazında bakmak için de kullanılır: raftaki ürünlerin hangi rafta ve ne kadar olduğunu görebilirsiniz.
+Bir barkodu okutup ürünü bulur: adı, SKU'su, toplam stoku ve her depo ile rafındaki adedi gösterir. Ekrandan hiçbir şey değişmez. Bir ürünün hangi depo ve rafta ne kadar olduğunu gösterir; bir rafın içeriğini raf bazında listeleyen bir görünüm yoktur.
 
 ![Mobil ürün sorgu ekranı](ekran/mobil-urun-sorgu.png)
 
@@ -30,7 +30,7 @@ Varsayılan rollerde `PRODUCT_VIEW` tüm rollerde vardır. `PRICE_VIEW` **Yönet
 - **"'…' barkodlu ürün bulunamadı veya silinmiş."** Barkod hiçbir çeşide ait değil ya da ürün silinmiş. Barkodu kontrol edin.
 - **"barcode parametresi gereklidir."** Barkod alanı boş gönderildi. Bir değer girin.
 - **Fiyat ya da maliyet görünmüyor.** Bu bilgiler rolünüze bağlıdır (yukarıdaki tablo). Yetkiniz yoksa boş kalır; bu bir hata değildir.
-- **Raf kodunu yazınca sonuç gelmiyor.** Bu ekran raf kodu aramaz, yalnızca barkod kabul eder. Raf için rafın üstündeki barkodu okutun ya da [Mobil raf transferi](mobil-raf-transferi.md) ekranındaki raf kodu alanını kullanın.
+- **Raf kodunu yazınca sonuç gelmiyor.** Bu ekran raf kodu aramaz, yalnızca ürün barkodu kabul eder; raf kodu bulunamadı yanıtı döndürür. Bir rafın içeriğini bu ekranda göremezsiniz.
 
 ## Bilinen sorunlar
 

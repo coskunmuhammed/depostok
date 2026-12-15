@@ -31,7 +31,7 @@ Varsayılan rollerde `PRODUCT_CREATE` **Yönetici** ve **Mağaza müdürü** rol
 
 1. **Ürünler** sekmesinde **Boş şablon** satırındaki **Excel (.xlsx)** ya da **CSV** bağlantısından şablonu indirin. Başlık satırını değiştirmeyin.
 2. Her satıra bir çeşit yazın: **Ürün Kodu**, **Ürün Adı**, **Beden**, **Renk**, **Alış Fiyatı**, **Satış Fiyatı** zorunludur; **Marka**, **Kategori**, **Barkod**, **KDV %** isteğe bağlıdır.
-3. Dosyayı seçin (`.xlsx` ya da UTF-8 / Windows-1254 kodlu `.csv`). En çok 5 MB ve 5000 satır.
+3. Dosyayı seçin (`.xlsx` ya da UTF-8 / Windows-1254 kodlu `.csv`; CSV ayraçı `;`, `,` ya da sekme olabilir). En çok 5 MB ve 5000 satır.
 4. **Önizle**'ye basın. Hata yoksa özet, kaç ürünün eklenip kaç ürünün güncelleneceğini gösterir.
 5. Önizleme temizse **İçe Aktar**'a basın.
 
@@ -59,17 +59,9 @@ Açılış stoğu bir rafa, o rafta hiç hareket ve stok yokken yazılır. Aynı
 
 ## İlgili kararlar
 
-- [Ekran kuralları: dosyadan içe aktarma](#dosya-biçimleri-ve-kurallar): sütun, barkod ve biçim kuralları.
-- [Ekran kuralları: tablolardan CSV dışa aktarma](#dosya-biçimleri-ve-kurallar): CSV dosyalarının Excel'de nasıl açıldığı.
+- Bu ekran için ayrı bir karar kaydı yoktur. Biçim ve CSV kuralları [aşağıda](#dosya-biçimleri-ve-kurallar) anlatılır.
 
 ## Dosya biçimleri ve kurallar
-
-### Dosyadan içe aktarma
-
-**İçe Aktarma** ekranı (`/import`) Excel (`.xlsx`) ve CSV (UTF-8 ya da Windows-1254; `;`, `,` veya sekme ayraçlı) okur. Dosya önce önizlenir; hatalı satır varsa hiçbir kayıt yazılmaz.
-
-- **Ürünler:** bir satır bir çeşittir (ürün kodu, beden, renk). Aynı dosyayı yeniden yüklemek çift kayıt açmaz; değişen ad, marka, kategori, KDV ve fiyatlar güncellenir. Boş barkoda mağaza içi bir EAN-13 verilir. Ürün oluşturma, ürün güncelleme ve fiyat güncelleme yetkileri gerekir.
-- **Açılış stoğu:** indirilen sayım listesine adetler yazılıp yüklenir. Yalnızca hareketi ve stoğu olmayan raf-ürün çiftine yazılır; sonrası sayım veya stok düzeltmeyle yapılır. Stok düzeltme yetkisi gerekir.
 
 ### Tablolardan CSV dışa aktarma
 

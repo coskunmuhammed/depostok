@@ -30,7 +30,7 @@ Varsayılan rollerde **Yönetici** ve **Mağaza müdürü** üç yetkinin üçü
 6. Her satır sayılınca **Sayımı Tamamla**'ya basın. Oturum **Onay Bekliyor** durumuna geçer.
 7. Liste satırında **Fark İncele & Onayla**'ya basın. Farkları kontrol edin ve **Sayım Farklarını Onayla & Düzelt**'e basın.
 
-Onayla birlikte sıfırdan farklı her satır için bir **Sayım Düzeltmesi** hareketi yazılır. Oturum **Onaylandı** durumuna geçer ve liste yenilenir.
+Onayla birlikte sıfırdan farklı farkların tümü için tek bir **Sayım Düzeltmesi** stok hareketi yazılır. Oturum **Onaylandı** durumuna geçer ve liste yenilenir.
 
 ## Sık hatalar
 

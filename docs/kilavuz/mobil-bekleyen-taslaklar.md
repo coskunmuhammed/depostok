@@ -35,7 +35,6 @@ Bir taslak işlenemiyorsa satırın altında taslak numarasıyla birlikte hata y
 - **"Bekleyen Taslak Yok."** Sizin taslağınız yok ya da hepsi işlenmiş. Başka bir kullanıcının taslağı burada görünmez.
 - **Taslak listede ama işlenmiyor: "… sayımı devam etmiyor."** Oturum artık sayılıyor durumunda değil. Taslak listede kalır ve işlenmez. Oturumu masaüstünden kontrol edin; oturum kapandıysa taslağı silip raftan yeniden okutun.
 - **"Bu taslak zaten sayıma işlenmiş ya da silinmiş."** Taslak daha önce işlenmiş. Listeyi yenileyin.
-- **Sil düğmesi yok.** Yalnızca taslağı oluşturan kişi silebilir.
 
 ## Bilinen sorunlar
 
