@@ -503,7 +503,8 @@ test.describe('till money boxes typed with a decimal comma in an English-languag
 
 // Intent (the ask): the drawer cash amount, a gift card's amount when it is issued and when it pays at the till, a
 // price list price, the bulk price change value and the till's mixed payment parts, given "1.000" or "1,000", save 1000
-// or are refused with an example; none saves 1. Points to spend at the till read through the same rule.
+// or are refused with an example; none saves 1. Points to spend at the till read through the same rule, and so does
+// the cash counted at day close, which the ask was widened to in review.
 test.describe('money boxes given an amount with a thousands separator', () => {
   const grouped = ['1.000', '1,000'];
   const refusal = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -655,5 +656,34 @@ test.describe('money boxes given an amount with a thousands separator', () => {
     expect(saleRequests).toHaveLength(1);
     expect(await paymentsOf(till)).toEqual([['CASH', 300], ['GIFT_CARD', 1000], ['LOYALTY_POINTS', 200]]);
     expect(Number((await prisma.giftCard.findUniqueOrThrow({ where: { id: card.id } })).currentBalance)).toBe(1000);
+  });
+
+  test('the cash counted at day close is refused and 1000 typed without a separator closes the till at 1000', async ({ page, request }) => {
+    const till = await makeTill(request, 'BINSAYIM');
+    // 500 opening + 500 put in: 1000 is expected, so "1.000" read as 1 would close 999 short.
+    await request.post('/api/v1/pos/cash-movements', {
+      data: { registerSessionId: till.sessionId, type: 'CASH_IN', amount: 500, reason: 'Bozuk para takviyesi' },
+    });
+    const closePath = `/api/v1/registers/${till.register.id}/close`;
+    const closeRequests: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === closePath) closeRequests.push(r.url());
+    });
+    await openTill(page, till);
+    await page.getByRole('button', { name: 'Kasa Kapat' }).click();
+    const counted = page.getByLabel('Sayın Kasa Nakit Tutarı (₺)');
+    const close = page.getByRole('button', { name: 'Oturumu Kapat ve Mutabakat Yap' });
+    for (const typed of grouped) {
+      await counted.fill(typed);
+      await expect(counted).toHaveAttribute('aria-invalid', 'true');
+      await expect(refusal(page, 'Sayılan nakit anlaşılmadı.')).toContainText('ör. 152,50');
+      await close.click();
+    }
+
+    await counted.fill('1000');
+    await clickAndAwaitResponse(page, 'POST', new RegExp(`^${closePath}$`), () => close.click());
+    expect(closeRequests).toHaveLength(1);
+    const session = await prisma.registerSession.findUniqueOrThrow({ where: { id: till.sessionId } });
+    expect([session.status, Number(session.closingCash), Number(session.difference)]).toEqual(['CLOSED', 1000, 0]);
   });
 });
