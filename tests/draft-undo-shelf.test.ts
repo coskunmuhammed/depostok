@@ -103,7 +103,8 @@ describe('Undoing the last scan of a draft', () => {
 
   it('takes a piece scanned without a shelf off the line without a shelf', async () => {
     const barcode = await newBarcode();
-    const draft = await scannedDraft(DraftType.COUNT, barcode, [shelfA, undefined, undefined]);
+    // Not a count draft: a count draft is opened on one shelf and every scan in it takes that shelf.
+    const draft = await scannedDraft(DraftType.RECEIPT, barcode, [shelfA, undefined, undefined]);
     expect(await lines(draft.id)).toEqual({ [shelfA]: 1, [NO_SHELF]: 2 });
 
     await undoLastScanEvent(tenantId, userId, draft.id);
