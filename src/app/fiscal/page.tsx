@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FiscalSaleDialog } from '@/components/fiscal/fiscal-sale-dialog';
 import { formatZValue } from '@/lib/formatters';
 import type { FiscalState } from '@/lib/services/fiscal-service';
+import { parseMoneyInput, MONEY_INPUT_HINT } from '@/lib/utils/currency-parser';
 
 const BUTTON = 'px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50';
 const INPUT = 'bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100';
@@ -51,10 +52,18 @@ export default function FiscalPage() {
     }
   };
 
-  const manualZ = (deviceId: string) => {
+  const saveManualZ = (deviceId: string) => {
     const typed = manual[deviceId] ?? {};
-    const number = (key: string) => Number((typed[key] ?? '').replace(',', '.') || NaN);
-    return { zNo: number('zNo'), total: number('total'), cash: number('cash'), card: number('card') };
+    const total = parseMoneyInput(typed.total ?? '');
+    const cash = parseMoneyInput(typed.cash ?? '');
+    const card = parseMoneyInput(typed.card ?? '');
+    const unreadable = total === null ? 'Satış toplamı' : cash === null ? 'Nakit' : card === null ? 'Kart' : null;
+    if (unreadable) {
+      setMessage({ text: `${unreadable} anlaşılmadı. ${MONEY_INPUT_HINT}`, ok: false });
+      return;
+    }
+    const zNo = Number((typed.zNo ?? '').replace(',', '.') || NaN);
+    send('POST', '/api/v1/fiscal/z-report', { deviceId, manual: { zNo, total, cash, card } }, 'Z raporu kaydedildi ve karşılaştırıldı.');
   };
 
   return (
@@ -189,7 +198,7 @@ export default function FiscalPage() {
                         ))}
                         <button
                           disabled={busy}
-                          onClick={() => send('POST', '/api/v1/fiscal/z-report', { deviceId: target.id, manual: manualZ(target.id) }, 'Z raporu kaydedildi ve karşılaştırıldı.')}
+                          onClick={() => saveManualZ(target.id)}
                           className={`${BUTTON} bg-sky-600`}
                         >
                           Karşılaştır ve kaydet
