@@ -1,6 +1,6 @@
 # Roller ve yetkiler
 
-Depostok'ta her kullanıcının bir ya da birden çok rolü vardır; bir rolün yetkileri, o rolü taşıyan herkesin yapabileceklerini belirler. Yetki yoksa ekran açılmaz ve API isteği 403 ile reddedilir.
+Depostok'ta her kullanıcının bir ya da birden çok rolü vardır; bir rolün yetkileri, o rolü taşıyan herkesin yapabileceklerini belirler. Yetkisi olmayan işlem API isteğinde 403 ile reddedilir; menü bağlantıları da yetkiye göre gizlenir.
 
 Yeni kurulan bir mağazada altı varsayılan rol bulunur. Yönetici her yetkiye sahiptir ve bu rolün yetkileri değiştirilemez.
 
@@ -23,15 +23,17 @@ npx ts-node --compiler-options '{"module":"CommonJS"}' scripts/roller-tablosu-ya
 
 `tests/roller-tablosu.test.ts` tablonun koddan üretilmiş hâliyle aynı olduğunu denetler; tablo elle değiştirilirse ya da kod değişip tablo yazılmazsa test kırılır.
 
-Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğunu gösterir. «Arayüzde yok» yazan yetkilerde sunucu henüz hiçbir denetim yapmaz; bu yetkiler **Rol yetkileri** ekranında listelenmez.
+Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğunu gösterir. «Rol yetkileri ekranında listelenmez» yazan yetkiler **Rol yetkileri** ekranında işaretlenemez; sunucu bunları henüz denetlemez.
+
+`LABEL_PRINT` yetkisi yalnızca menüdeki **Barkod ve Etiket** bağlantısını gösterir ya da gizler; sunucu bu yetkiyi denetlemez.
 
 <!-- roller-tablosu:baslangic -->
 | Yetki kodu | Bölüm | Yetki | Yönetici | Mağaza müdürü | Kasiyer | Satış personeli | Depo personeli | Sayım personeli |
 | --- | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `USER_VIEW` | Kullanıcılar | Kullanıcıları görme | ✓ | ✓ |  |  |  |  |
 | `USER_CREATE` | Kullanıcılar | Kullanıcı ekleme | ✓ |  |  |  |  |  |
-| `USER_UPDATE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
-| `USER_DELETE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `USER_UPDATE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
+| `USER_DELETE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `USER_MANAGE` | Kullanıcılar | Kullanıcı, PIN ve rol yetkisi yönetimi | ✓ |  |  |  |  |  |
 | `PRODUCT_VIEW` | Ürün ve fiyat | Ürünleri görme | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `PRODUCT_CREATE` | Ürün ve fiyat | Ürün ekleme | ✓ | ✓ |  |  |  |  |
@@ -51,20 +53,20 @@ Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğun
 | `COUNT_SCAN` | Stok ve sayım | Sayımda okutma | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `COUNT_APPROVE` | Stok ve sayım | Sayım onaylama | ✓ | ✓ |  |  |  |  |
 | `SUPPLIER_MANAGE` | Satın alma | Tedarikçi yönetimi | ✓ | ✓ |  |  |  |  |
-| `PURCHASE_ORDER_MANAGE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ | ✓ |  |  |  |  |
+| `PURCHASE_ORDER_MANAGE` | — | Rol yetkileri ekranında listelenmez | ✓ | ✓ |  |  |  |  |
 | `PURCHASE_ORDER_VIEW` | Satın alma | Satın alma siparişlerini görme | ✓ |  |  |  |  |  |
 | `PURCHASE_ORDER_CREATE` | Satın alma | Sipariş oluşturma | ✓ |  |  |  |  |  |
-| `PURCHASE_ORDER_UPDATE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `PURCHASE_ORDER_UPDATE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `PURCHASE_ORDER_APPROVE` | Satın alma | Sipariş onaylama | ✓ |  |  |  |  |  |
 | `PURCHASE_ORDER_CANCEL` | Satın alma | Sipariş iptali | ✓ |  |  |  |  |  |
-| `PURCHASE_ORDER_SEND` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
-| `PURCHASE_RECEIVE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `PURCHASE_ORDER_SEND` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
+| `PURCHASE_RECEIVE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `PURCHASE_OVER_RECEIVE` | Satın alma | Siparişten fazla mal kabul | ✓ |  |  |  |  |  |
 | `SUPPLIER_RETURN_MANAGE` | Satın alma | Tedarikçiye iade | ✓ |  |  |  |  |  |
 | `INVOICE_MATCH_MANAGE` | Satın alma | Fatura eşleştirme | ✓ |  |  |  |  |  |
 | `INVOICE_APPROVE` | Satın alma | Fatura farkını onaylama ve reddetme | ✓ | ✓ |  |  |  |  |
 | `SALE_CREATE` | Kasa ve satış | Satış kaydı açma | ✓ | ✓ | ✓ | ✓ |  |  |
-| `SALE_VIEW` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ | ✓ | ✓ | ✓ |  |  |
+| `SALE_VIEW` | — | Rol yetkileri ekranında listelenmez | ✓ | ✓ | ✓ | ✓ |  |  |
 | `SALE_RETURN` | Kasa ve satış | Satış iadesi (genel) | ✓ | ✓ |  | ✓ |  |  |
 | `RETAIL_POS_ACCESS` | Kasa ve satış | Kasa ekranını kullanma | ✓ | ✓ | ✓ | ✓ |  |  |
 | `RETAIL_SALE_CREATE` | Kasa ve satış | Kasada satış yapma | ✓ | ✓ | ✓ | ✓ |  |  |
@@ -90,14 +92,14 @@ Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğun
 | `RETAIL_CASH_IN` | Kasa ve satış | Kasaya para girişi | ✓ | ✓ |  |  |  |  |
 | `RETAIL_CASH_OUT` | Kasa ve satış | Kasadan para çıkışı | ✓ | ✓ |  |  |  |  |
 | `RETAIL_CLOSE_REPORT_VIEW` | Kasa ve satış | Gün sonu raporunu görme | ✓ | ✓ |  |  |  |  |
-| `RETAIL_FULL_REVERSAL` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `RETAIL_FULL_REVERSAL` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `RETAIL_REPORT_VIEW` | Rapor ve sistem | Mağaza raporları | ✓ | ✓ |  |  |  |  |
 | `PRICE_LIST_VIEW` | Ürün ve fiyat | Fiyat listelerini görme | ✓ | ✓ |  |  |  |  |
 | `PRICE_LIST_MANAGE` | Ürün ve fiyat | Fiyat listesi yönetimi | ✓ | ✓ |  |  |  |  |
-| `PRICE_CHANGE_APPROVE` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `PRICE_CHANGE_APPROVE` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `CUSTOMER_GROUP_MANAGE` | Kampanya ve müşteri | Müşteri grubu yönetimi | ✓ | ✓ |  |  |  |  |
 | `LOYALTY_VIEW` | Kampanya ve müşteri | Sadakat puanını görme | ✓ | ✓ | ✓ | ✓ |  |  |
-| `LOYALTY_ADJUST` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `LOYALTY_ADJUST` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `GIFT_CARD_ISSUE` | Kasa ve satış | Hediye kartı satma | ✓ | ✓ |  |  |  |  |
 | `GIFT_CARD_REDEEM` | Kasa ve satış | Hediye kartı ile ödeme alma | ✓ | ✓ | ✓ | ✓ |  |  |
 | `REPLENISHMENT_VIEW` | Stok ve sayım | Sipariş önerilerini görme | ✓ | ✓ |  |  |  |  |
@@ -105,9 +107,9 @@ Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğun
 | `STOCK_REQUEST_CREATE` | Stok ve sayım | Stok talebi açma | ✓ | ✓ |  |  |  |  |
 | `STOCK_REQUEST_APPROVE` | Stok ve sayım | Stok talebi onaylama | ✓ | ✓ |  |  |  |  |
 | `RETAIL_ANALYTICS_VIEW` | Rapor ve sistem | Satış analizleri | ✓ | ✓ |  |  |  |  |
-| `CAMPAIGN_ANALYTICS_VIEW` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ |  |  |  |  |  |
+| `CAMPAIGN_ANALYTICS_VIEW` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `POS_TEST_LAB_ACCESS` | Test | Kasa test laboratuvarı | ✓ |  |  |  |  |  |
-| `LABEL_PRINT` | — | Arayüzde yok; hiçbir kontrol okumuyor | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `LABEL_PRINT` | — | Rol yetkileri ekranında listelenmez | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `REPORT_VIEW` | Rapor ve sistem | Raporları görme | ✓ | ✓ |  |  |  |  |
 | `REPORT_EXPORT` | Rapor ve sistem | Rapor dışa aktarma | ✓ | ✓ |  |  |  |  |
 | `SETTINGS_MANAGE` | Rapor ve sistem | Ayarlar ve tanımlar | ✓ |  |  |  |  |  |

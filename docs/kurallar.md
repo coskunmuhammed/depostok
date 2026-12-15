@@ -127,7 +127,7 @@ Yönetici, `ADMIN` rolündeki ya da `RETAIL_MANAGER_OVERRIDE` yetkisi olan kulla
 >
 > Karar (14 Aralık 2026): Hediye kartı ve puanla ödeme yazar kasada gizlenmez, cihaza nakit dışı ödeme olarak gönderilir; her ödeme her kasada çalışsın diye. Puanın fişte ödeme mi indirim mi sayılacağı için mali müşavir onayı ve gerçek cihaz denemesi bekliyor.
 
-Bu kasada:
+Yazar kasa bağlı kasada:
 
 - Satış, yazar kasa fişi basana kadar **Fiş Bekliyor** durumundadır ve uygulama ayrıca bilgi fişi basmaz (**Yazar kasaya göndermeden kaydet** kutusuyla kaydedilen satış hariç, aşağıya bakın).
 - Nakit, tek kart, hediye kartı ve sadakat puanı ödemesi alınır; hediye kartı ve puan yazar kasaya nakit dışı ödeme (`GIFT_CARD`, `LOYALTY_POINTS`) olarak gider, fişi kesilmeden vazgeçilen satışta bakiyeleri geri yüklenir. Havale yalnız e-Arşiv faturalı satışta kullanılır. KDV oranları tam sayı olmalıdır.
@@ -158,7 +158,7 @@ Yasal not (hukuki yorum değildir): 2026'da fatura sınırı 12.000 TL'dir ve s�
 
 ### e-Arşiv faturası
 
-> Karar (13 Aralık 2026): faturayı özel entegratör API'siyle depostok keser, yazar kasa yalnız tahsilatı alır. Entegratör şimdilik Nilvera'dır; ayrı test ortamı olduğu için gerçek fatura kesmeden denenebilir. Koşul: sonradan Mysoft'a geçilebilmeli; bunun için aşağıdaki yeni bağlayıcı yeterlidir.
+> Karar (13 Aralık 2026): faturayı özel entegratör API'siyle depostok keser, yazar kasa yalnız tahsilatı alır. Entegratör şimdilik Nilvera'dır; ayrı test ortamı olduğu için gerçek fatura kesmeden denenebilir. Koşul: sonradan Mysoft'a geçilebilmeli; bunun için bağlayıcı katmanı yeterlidir; geçişin ayrıntısı [geliştirici belgesindedir](gelistirici.md).
 >
 > Karar (14 Aralık 2026): e-Fatura'ya kayıtlı alıcıya kasada e-Arşiv kesilmez (ona e-Arşiv düzenlenmemiş sayılır). VKN'li alıcının iadesinde gider pusulası yerine alıcının iade faturası kaydedilir (mali müşavir onayı bekliyor). Deneme şimdilik taklit Nilvera ile kalır. Ayrıntı: [karar kaydı](KARARLAR.md).
 

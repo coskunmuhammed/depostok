@@ -1,5 +1,5 @@
-// Intent: DEPO-165 şartnamesi — rol tablosu koddan üretilir; tablo koddan saparsa bir test kırılır.
-// Fixture: gerçek docs/roller.md ve gerçek kaynak dosyaları; kopya veri yok.
+// Rol tablosu koddan üretilir; docs/roller.md içindeki tablo koddan saparsa bu test kırılır.
+// Gerçek docs/roller.md ve gerçek kaynak dosyaları okunur; kopya veri kullanılmaz.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';

@@ -8,7 +8,7 @@ Depo ve stok yönetimi uygulaması: çoklu kiracı (firma, şube, depo), stok ha
 - **Satın alma ve fatura:** satın alma siparişi, tedarikçi, fatura kaydı, fatura ile mal kabul eşleştirmesi ve fark onayı.
 - **Mağaza kasası (POS):** satış, iade, indirim, fiyat listeleri, müşteriler, hediye kartı ve sadakat puanı, kasa açma-kapatma ve gün sonu raporu.
 - **Yazar kasa ve e-Arşiv:** kasa bağlantısı (Hugin PC Link) ve Nilvera ile e-Arşiv faturası.
-- **El terminali:** mobil mal kabul, raf transferi, sayım ve dosyadan içe aktarma.
+- **El terminali:** mobil mal kabul, raf transferi ve sayım. Dosyadan içe aktarma masaüstündeki **İçe Aktarma** ekranından yapılır.
 
 ## Durum
 

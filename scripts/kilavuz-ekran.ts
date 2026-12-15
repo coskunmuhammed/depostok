@@ -8,7 +8,8 @@ import { chromium } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 
 const TABAN_ADRES = process.env.KILAVUZ_TABAN_ADRES ?? 'http://localhost:3000';
-const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
+// Uygulama e-postayı küçük harfe çevirerek arar; betik de öyle davranır ki veritabanı satırı bulunsun.
+const E_POSTA = (process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com').trim().toLowerCase();
 const SIFRE = process.env.KILAVUZ_SIFRE ?? process.env.ADMIN_SEED_PASSWORD;
 
 // Kılavuz içindekiler sayfasındaki (docs/kilavuz/README.md) her ekran: dosya adı ve adres.
@@ -58,6 +59,8 @@ async function main(): Promise<void> {
   const cikti = path.resolve(__dirname, '..', 'docs', 'kilavuz', 'ekran');
   fs.mkdirSync(cikti, { recursive: true });
 
+  const veritabani = new PrismaClient();
+  let bayragiGeriAl = false;
   const tarayici = await chromium.launch();
   try {
     const baglam = await tarayici.newContext({
@@ -70,13 +73,19 @@ async function main(): Promise<void> {
     if (!giris.ok()) {
       throw new Error(`Giriş başarısız (HTTP ${giris.status()}). Uygulama ayakta mı ve seed çalıştı mı?`);
     }
-    // Seed ile açılan hesap ilk girişte şifre değiştirir. Kılavuz için bayrak temizlenir; şifre değişmez.
-    if ((await giris.json()).user.mustChangePassword) {
-      const db = new PrismaClient();
-      await db.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: false } });
-      await db.$disconnect();
+    // Seed ile açılan hesap ilk girişte şifre değiştirir. Kılavuz görüntüsü için bayrak geçici olarak
+    // kapatılır ve iş bitince eski değerine döndürülür; şifre hiç değişmez.
+    const bayrakEski = (await giris.json()).user.mustChangePassword === true;
+    if (bayrakEski) {
+      const guncellenen = await veritabani.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: false } });
+      if (guncellenen.count !== 1) {
+        throw new Error(`${E_POSTA} için tek bir kullanıcı satırı bulunamadı (${guncellenen.count}).`);
+      }
+      bayragiGeriAl = true;
       const yeniden = await baglam.request.post('/api/auth/login', { data: { email: E_POSTA, password: SIFRE } });
-      if (!yeniden.ok()) throw new Error(`Giriş yenilenemedi (HTTP ${yeniden.status()}).`);
+      if (!yeniden.ok() || (await yeniden.json()).user.mustChangePassword === true) {
+        throw new Error('Giriş yenilenemedi; şifre değiştirme bayrağı hâlâ açık.');
+      }
     }
 
     const sayfa = await baglam.newPage();
@@ -85,8 +94,9 @@ async function main(): Promise<void> {
       if (!yanit || !yanit.ok()) {
         throw new Error(`${ekran.adres} açılmadı (HTTP ${yanit?.status() ?? 'yok'}).`);
       }
-      if (new URL(sayfa.url()).pathname === '/login') {
-        throw new Error(`${ekran.adres} giriş sayfasına yönlendirdi; oturum geçerli değil.`);
+      const yol = new URL(sayfa.url()).pathname;
+      if (yol === '/login' || yol.startsWith('/change-password')) {
+        throw new Error(`${ekran.adres} ${yol} adresine yönlendirdi; oturum geçerli değil.`);
       }
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
       await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
@@ -96,6 +106,10 @@ async function main(): Promise<void> {
     }
   } finally {
     await tarayici.close();
+    if (bayragiGeriAl) {
+      await veritabani.user.updateMany({ where: { email: E_POSTA }, data: { mustChangePassword: true } });
+    }
+    await veritabani.$disconnect();
   }
 }
 

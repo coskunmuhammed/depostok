@@ -25,8 +25,7 @@ Her yetki kodu `src/lib/permissions.ts` içinde tanımlıdır; adı ve bölümü
 
 ## API kuralları
 
-- API uçları `src/lib/api.ts` içindeki `apiRoute(izin, ...)` ile tanımlanır. Kullanıcı ve izinleri her istekte veritabanından okunur; pasife alınan kullanıcının oturumu hemen geçersiz olur.
-- Yazma uçları, istekten gelip bir yabancı anahtara yazılan her kimliği (müşteri, şube, depo, raf, varyant, tedarikçi, sipariş, mal kabul vb.) yazmadan önce oturumdaki kiracıda arar. Servisler bunun için `src/lib/tenant-references.ts` içindeki `requireTenantRows` işlevini kullanır; yeni bir yazma ucu da kullanmalıdır.
+Genel API ve yazma kuralları (`apiRoute`, `requireTenantRows`) yukarıdaki «Yetki ve satır düzeyi güvenlik» bölümündedir.
 
 ### Fatura eşleştirme uçları
 
@@ -59,7 +58,7 @@ Veritabanı şeması `prisma/schema.prisma` ve `prisma/migrations` klasöründek
 - `20261215150000_count_draft_shelf`: el terminalindeki sayım taslağının bağlı olduğu sayım oturumu ve raf alanları.
 - `20261215160000_sale_without_device`: yazar kasaya göndermeden kaydedilen satış (`Sale.withoutDevice`) ve isteğe bağlı belge numarası (`externalDocumentNo`).
 
-Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ını değiştirmeyin.
+Yeni bir şema değişikliği için `npx prisma migrate dev --name <ad>` kullanın. Yeni bir tenant tablosu eklediğinizde RLS politikasını ve gerekiyorsa değiştirilemezlik tetikleyicisini yeni bir migration'a yazın; mevcut RLS migration'ı değiştirmeyin.
 
 ## Komutlar
 

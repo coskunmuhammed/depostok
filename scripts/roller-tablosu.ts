@@ -1,6 +1,6 @@
 // Varsayılan rol yetki tablosunu koddan üretir. Kaynak: src/lib/permissions.ts (kodlar ve
 // varsayılan roller) ve src/lib/permission-labels.ts (rol ve yetki adları). Çıktı docs/roller.md
-// içinde iki işaret arasına yazılır; test/roller-tablosu.test.ts tablo koddan saparsa kırılır.
+// içinde iki işaret arasına yazılır; tests/roller-tablosu.test.ts tablo koddan saparsa kırılır.
 import { PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, type PermissionCode } from '../src/lib/permissions';
 import { PERMISSION_LABELS, ROLE_LABELS } from '../src/lib/permission-labels';
 
@@ -27,7 +27,7 @@ export function renderRollerTablosu(): string {
   for (const kod of kodlar) {
     const etiket = PERMISSION_LABELS[kod];
     const bolum = etiket ? etiket[0] : '—';
-    const ad = etiket ? etiket[1] : 'Arayüzde yok; hiçbir kontrol okumuyor';
+    const ad = etiket ? etiket[1] : 'Rol yetkileri ekranında listelenmez';
     const hucreler = roller.map((r) => (DEFAULT_ROLE_PERMISSIONS[r] ?? []).includes(kod) ? '✓' : '');
     satirlar.push(`| \`${kod}\` | ${bolum} | ${ad} | ${hucreler.join(' | ')} |`);
   }
