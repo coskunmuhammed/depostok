@@ -77,6 +77,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
         size: variant.size,
         color: variant.color,
         barcode: barcodeRecord.code,
+        costPrice: canViewCost && variant.costPrice !== null ? Number(variant.costPrice) : null,
       },
       stock: {
         total: totalStock,
