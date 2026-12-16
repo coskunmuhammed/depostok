@@ -162,6 +162,19 @@ async function main(): Promise<void> {
       if (ekran.adres === '/pos') {
         await kasaHazirla(sayfa, veritabani);
       }
+      // Sayfa geçiş animasyonu (solma) bitmeden görüntü alınmaz; sonsuz döngüdeki animasyonlar (nabız, dönme) beklenmez.
+      await sayfa.waitForFunction(
+        () =>
+          document
+            .getAnimations()
+            .every(
+              (a) =>
+                a.effect?.getComputedTiming().iterations === Infinity ||
+                a.playState !== 'running',
+            ),
+        undefined,
+        { timeout: YUKLEME_ZAMAN_ASIMI_MS },
+      );
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
       await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
       const dosya = path.join(cikti, `${ekran.dosya}.png`);

@@ -18,11 +18,15 @@ import {
   matchSupplierInvoice,
 } from '@/lib/services/invoice-matching-service';
 import { createSupplierReturn } from '@/lib/services/supplier-return-service';
+import { processManualStockAdjustment } from '@/lib/services/manual-adjust-service';
 
 const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const TEDARIKCI_ADI = 'Ege Tekstil A.Ş.';
 const DEPO_KODU_ADAYI = 'DIDIM-MERKEZ';
 const SEED_KIRACI_KODU = 'DIDIM-001';
+const KASA_KODU = 'KASA-01';
+const KASA_SEPET_ADEDI = 3;
+const KASA_ACILIS_STOKU = 10;
 
 function gun(sayi: number): Date {
   const d = new Date();
@@ -53,7 +57,9 @@ async function main(): Promise<void> {
 async function veriYaz(tenantId: string, userId: string): Promise<void> {
   const mevcut = await prisma.supplier.findFirst({ where: { tenantId, company: TEDARIKCI_ADI } });
   if (mevcut) {
-    console.log('Örnek satın alma verisi zaten var; bir şey yazılmadı.');
+    // Önceki çalıştırmada satın alma verisi yazılmış; kasa stoku eksikse yalnız o eklenir.
+    await kasaStokuYaz(tenantId, userId);
+    console.log('Örnek satın alma verisi zaten var; yalnız eksik kasa stoku kontrol edildi.');
     return;
   }
 
@@ -199,7 +205,40 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
     ],
   });
 
+  await kasaStokuYaz(tenantId, userId);
   console.log('Örnek satın alma verisi yüklendi: 1 tedarikçi, 2 sipariş, 1 mal kabul, 2 fatura, 1 iade.');
+}
+
+// Kasa ekranının sepetine okutulan ilk örnek ürünlerin, kasanın kendi konumunda stoğu olsun diye kasa konumuna
+// açılış stoku girer. Stok zaten pozitifse dokunulmaz; düzeltme anahtarı sabit olduğundan tekrar aynı girişi yazmaz.
+async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
+  const kasa = await prisma.cashRegister.findFirst({ where: { tenantId, code: KASA_KODU } });
+  if (!kasa) throw new Error(`${KASA_KODU} kasası bulunamadı; kasa stoku yazılamadı.`);
+
+  const barkodlar = await prisma.barcode.findMany({
+    where: { tenantId, variant: { product: { isDeleted: false } } },
+    orderBy: { code: 'asc' },
+    take: KASA_SEPET_ADEDI,
+    select: { variantId: true },
+  });
+  if (barkodlar.length < KASA_SEPET_ADEDI) throw new Error('Kasa sepeti için örnek barkod bulunamadı.');
+
+  for (const { variantId } of barkodlar) {
+    const bakiye = await prisma.stockBalance.findUnique({
+      where: { locationId_variantId: { locationId: kasa.defaultLocationId, variantId } },
+    });
+    if ((bakiye?.quantity ?? 0) > 0) continue;
+    await processManualStockAdjustment({
+      tenantId,
+      userId,
+      variantId,
+      locationId: kasa.defaultLocationId,
+      adjustmentType: 'MANUAL_INCREASE',
+      quantity: KASA_ACILIS_STOKU,
+      reason: 'Kılavuz örnek verisi: kasa konumuna açılış stoku',
+      idempotencyKey: `KILAVUZ-KASA-STOK-${tenantId}-${variantId}`,
+    });
+  }
 }
 
 main()
