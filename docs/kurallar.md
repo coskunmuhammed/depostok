@@ -31,6 +31,16 @@ Ayrıntısı [İçe Aktarma](kilavuz/ice-aktarma.md#dosya-biçimleri-ve-kurallar
 
 Ayrıntısı [Stok](kilavuz/stok.md) sayfasındadır.
 
+## Karantina rafı
+
+Karantina rafı hasarlı ürünü satılabilir stoktan ayrı tutar. **Ayarlar** > **Şube, Depo ve Kasa** > **Raflar** bölümündeki **Yeni raf** formunda **Raf türü** olarak **Karantina (satılamaz)** seçilerek eklenir. Form **Normal raf (satılabilir)** ile açılır ve her kayıttan sonra ona döner. Rafın türü sonradan değiştirilemez.
+
+- Karantina rafındaki stok satılabilir stokta sayılmaz ve kasa bu raftan satmaz. Stok, Genel Bakış'taki **Karantina Stok** kartında ve Stok Kontrol Merkezi'nde **Karantinada** durumunda görünür. Raflar listesi rafın yanına «Karantina (satılamaz)» yazar.
+- Kasada **Hasarlı (Karantinaya)** işaretli iade ürünü satışın deposundaki karantina rafına girer.
+- Mal kabul sihirbazının **Raf & Karantina** adımında **Hasarlı Ürün Karantina Lokasyonu** yalnız deponun karantina raflarını listeler; depoda tek karantina rafı varsa o seçili gelir. **Sağlam Ürün Yerleştirilecek Raf** karantina raflarını listelemez. Depoda karantina rafı yoksa hasarlı adetli kabul sihirbazdan kesinleşmez ve ekran rafın nereden ekleneceğini yazar.
+- Karantina rafı seçilmeden kesinleşen mal kabulde (**Mobil Mal Kabul** ve listedeki **Kesinleştir** düğmesi) hasarlı adetler deponun karantina rafına girer. Depoda karantina rafı yoksa hasarlı adetler kabulün rafına yazılır. Kabul satırında raf yoksa sağlam adetler deponun ilk normal rafına girer; karantina rafına girmez.
+- Kasanın satış rafı karantina rafı olamaz: **Yeni kasa** formu karantina raflarını listelemez ve sunucu böyle bir kasayı reddeder.
+
 ## Mobil mal kabul
 
 Ayrıntısı [Mobil mal kabul](kilavuz/mobil-mal-kabul.md) sayfasındadır.

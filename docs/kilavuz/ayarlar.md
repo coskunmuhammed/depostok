@@ -13,7 +13,7 @@ Ayarlar dört sekmeden oluşur:
 | Sekme | Ne içerir |
 | --- | --- |
 | Firma | Ticari unvan, vergi dairesi, vergi numarası, telefon, e-posta, adres. **Firmayı Kaydet** ile kaydedilir. Yeni firma da bu sekmeden eklenir. |
-| Şube, Depo ve Kasa | Şube, depo, raf ve kasa kayıtları. Her kayıt için **Düzenle** ve **Ekle** düğmeleri vardır. |
+| Şube, Depo ve Kasa | Şube, depo, raf ve kasa kayıtları. Her kayıt için **Düzenle** ve **Ekle** düğmeleri vardır. Raf normal (satılabilir) ya da karantina (satılamaz) türünde eklenir. |
 | Kasa ve Satış | Kasa farkı için yönetici onayı eşiği (₺) ve satış fişinin alt yazısı. |
 | Barkod | «GS1 firma önekiyle EAN-13 üret» onay kutusu ve GS1 firma öneki. Varsayılan olarak kapalıdır. |
 
@@ -45,6 +45,17 @@ Gün sonunda kasa farkı bu tutarı aşarsa yönetici onayı istenir. Yeni kurul
 
 1. **Şube, Depo ve Kasa** sekmesinde ilgili bölümü bulun. Mevcut bir kaydı değiştirmek için **Düzenle**'ye basın, değişikliği yapıp kaydedin.
 2. Yeni kayıt için bölümün altındaki formu doldurun ve **Şube Ekle**, **Depo Ekle**, **Raf Ekle** ya da **Kasa Ekle** düğmesine basın.
+
+### Karantina rafı eklemek
+
+Hasarlı ürün satılabilir stoktan ayrı, karantina rafında tutulur: kasadaki hasarlı iade ve mal kabuldeki hasarlı adetler deponun karantina rafına girer. Karantina rafı her depoya ayrı eklenir.
+
+1. **Şube, Depo ve Kasa** sekmesinde **Raflar** bölümünün altındaki **Yeni raf** formunu bulun.
+2. **Depo**'yu seçin; **Bölge**, **Koridor**, **Raf** ve **Kat** alanlarını doldurun, ör. `K`, `01`, `01`, `01`.
+3. **Raf türü** olarak **Karantina (satılamaz)** seçin ve **Raf Ekle**'ye basın.
+4. Raf, listede «Karantina (satılamaz)» yazısıyla görünür. Form bir sonraki raf için yeniden **Normal raf (satılabilir)** türüne döner.
+
+Rafın türü sonradan değiştirilemez; yanlış türle eklenen raf yerine yeni bir raf ekleyin. Karantina rafı kasanın satış rafı olarak seçilemez. Hasarlı iadenin ve mal kabulün bu rafı nasıl kullandığı [ekran kurallarının](../kurallar.md#karantina-rafı) **Karantina rafı** bölümündedir.
 
 ### GS1 firma önekini girmek
 

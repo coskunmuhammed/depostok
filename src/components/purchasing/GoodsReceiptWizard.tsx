@@ -7,6 +7,7 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, VariantOption } from './api';
 import { WizardFooter, fieldClass, useWizardSteps } from './wizard';
 import { FormError } from '@/components/ui/FormError';
+import { isQuarantineLocation, isSaleShelf } from '@/lib/location-kind';
 
 interface Line {
   purchaseOrderItemId: string;
@@ -63,7 +64,11 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
     if (!warehouseId) return;
     setLoadError('');
     api<any[]>(`/api/location?warehouseId=${warehouseId}`)
-      .then(setLocations)
+      .then((rows) => {
+        setLocations(rows);
+        const quarantine = rows.filter(isQuarantineLocation);
+        if (quarantine.length === 1) setQuarantineId(quarantine[0].id);
+      })
       .catch((e) => setLoadError(e.message));
   }, [warehouseId, setLoadError]);
 
@@ -169,11 +174,15 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
     </label>
   );
 
-  const locationSelect = (label: string, value: string, onChange: (v: string) => void) => (
+  // Damaged units go only to a quarantine shelf, so they never become sellable stock; sound units never go there.
+  const saleShelves = locations.filter(isSaleShelf);
+  const quarantineShelves = locations.filter(isQuarantineLocation);
+
+  const locationSelect = (label: string, shelves: any[], value: string, onChange: (v: string) => void) => (
     <FormField label={label} className="sm:col-span-2">
       <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={fieldClass}>
         <option value="">-- Raf seçiniz --</option>
-        {locations.map((l) => (
+        {shelves.map((l) => (
           <option key={l.id} value={l.id}>{l.code}</option>
         ))}
       </select>
@@ -267,10 +276,16 @@ export function GoodsReceiptWizard({ onSaved }: { onSaved: (warning?: string) =>
 
       {step === 5 && (
         <FormSection title="5. Hedef Raf ve Karantina Seçimi">
-          {locationSelect('Sağlam Ürün Yerleştirilecek Raf', locationId, setLocationId)}
-          {locationSelect('Hasarlı Ürün Karantina Lokasyonu', quarantineId, setQuarantineId)}
+          {locationSelect('Sağlam Ürün Yerleştirilecek Raf', saleShelves, locationId, setLocationId)}
+          {locationSelect('Hasarlı Ürün Karantina Lokasyonu', quarantineShelves, quarantineId, setQuarantineId)}
           {warehouseId && locations.length === 0 && (
             <p className="sm:col-span-2 text-xs text-slate-500">Bu depoda tanımlı raf yok.</p>
+          )}
+          {warehouseId && locations.length > 0 && quarantineShelves.length === 0 && sum('damaged') > 0 && (
+            <p className="sm:col-span-2 text-xs font-semibold text-amber-800">
+              Bu depoda karantina rafı yok. Hasarlı ürünü almak için Ayarlar &gt; Şube, Depo ve Kasa &gt; Raflar bölümünden
+              türü «Karantina (satılamaz)» olan bir raf ekleyin.
+            </p>
           )}
         </FormSection>
       )}

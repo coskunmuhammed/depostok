@@ -71,3 +71,32 @@ test('role screen: a ticked permission is still ticked after reload, and can be 
   await open();
   await expect(box).not.toBeChecked();
 });
+
+// Intent (the task's ask): a store adds a quarantine shelf to a warehouse from the shelf section of Settings. It is
+// listed as not sellable, and it is not offered as the shelf a register sells from.
+test('shelf section: a quarantine shelf is added and is not offered as a register shelf', async ({ page }) => {
+  const warehouses = (await (await page.request.get('/api/v1/warehouses')).json()).data;
+  const depot = warehouses.find((w: any) => w.code === 'DEPO-MAIN');
+  const code = `K-${run}-01-01`;
+
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Şube, Depo ve Kasa' }).click();
+  const form = page.getByRole('form', { name: 'Yeni raf' });
+  const purpose = form.getByRole('combobox', { name: 'Raf türü' });
+  await expect(purpose).toHaveValue('GENERAL');
+  await form.getByRole('combobox', { name: 'Depo' }).selectOption(depot.id);
+  await form.getByRole('textbox', { name: 'Bölge' }).fill('K');
+  await form.getByRole('textbox', { name: 'Koridor' }).fill(run);
+  await form.getByRole('textbox', { name: /^Raf/ }).fill('01');
+  await form.getByRole('textbox', { name: 'Kat' }).fill('01');
+  await purpose.selectOption('QUARANTINE');
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/location$/, () => form.getByRole('button', { name: 'Raf Ekle' }).click());
+
+  await expect(page.getByRole('listitem').filter({ hasText: code })).toContainText('Didim Ana Depo · barkod LOC-DEPO-MAIN-' + code + ' · Karantina (satılamaz)');
+  // The next shelf added is a normal one unless the person picks otherwise.
+  await expect(purpose).toHaveValue('GENERAL');
+
+  const registerShelf = page.getByRole('form', { name: 'Yeni kasa' }).getByRole('combobox', { name: 'Satışın düşeceği raf' });
+  await expect(registerShelf.locator('option', { hasText: 'Didim Ana Depo / A-01-01-01' })).toHaveCount(1);
+  await expect(registerShelf.locator('option', { hasText: `Didim Ana Depo / ${code}` })).toHaveCount(0);
+});

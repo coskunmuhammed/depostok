@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
+import { ShelfPurpose, shelfPurposeColumns } from '@/lib/location-kind';
 
 export interface CreateWarehouseInput {
   tenantId: string;
@@ -22,6 +23,7 @@ export interface CreateLocationInput {
   shelf: string;
   bin?: string;
   barcode?: string;
+  purpose?: ShelfPurpose;
 }
 
 export async function createWarehouse(input: CreateWarehouseInput) {
@@ -91,6 +93,7 @@ export async function createShelfLocation(input: CreateLocationInput) {
         bin: input.bin,
         code,
         barcode,
+        ...shelfPurposeColumns(input.purpose ?? 'GENERAL'),
       },
     });
 
@@ -100,7 +103,7 @@ export async function createShelfLocation(input: CreateLocationInput) {
       action: 'LOCATION_CREATE',
       entity: 'Location',
       entityId: location.id,
-      details: { code: location.code, barcode: location.barcode },
+      details: { code: location.code, barcode: location.barcode, purpose: location.locationPurpose },
     });
 
     return location;
