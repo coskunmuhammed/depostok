@@ -28,7 +28,7 @@ Liste ekranında **Yeni Mal Kabul Başlat**'a basın. Sihirbaz altı adımdan ol
 2. **İrsaliye Bilgisi**: **Tedarikçi İrsaliye Numarası** alanını doldurun. İrsaliye numarası aynı tedarikçi için daha önce kullanılmışsa kaydedilmez.
 3. **Barkod Okut**: ürün barkodunu okutun ya da yazıp Enter'a basın. Her okutma sipariş satırının **Sağlam** adedini bir artırır. Ürün siparişte yoksa *'… bu siparişteki bir ürünle eşleşmiyor.'* uyarısı çıkar. **Sipariş kalanının tümünü kabul et** düğmesi her satırı kalan adede çeker.
 4. **Kabul Ayrımı**: her satır için **Sağlam Kabul**, **Hasarlı Kabul** ve **Reddedilen** adetlerini girin. Reddedilen adet stoğa girmez.
-5. **Raf & Karantina**: sağlam ürünlerin yerleşeceği rafı seçin. Hasarlı adet varsa karantina rafını da seçin.
+5. **Raf & Karantina**: **Sağlam Ürün Yerleştirilecek Raf** listesinden sağlam ürünlerin yerleşeceği rafı seçin; bu liste karantina raflarını göstermez. Hasarlı adet varsa **Hasarlı Ürün Karantina Lokasyonu** listesinden karantina rafını seçin. Bu liste yalnız deponun karantina raflarını gösterir; depoda tek karantina rafı varsa o seçili gelir.
 6. **Önizleme**: irsaliye özetini kontrol edin ve **Kesinleştir ve Stoklara Aktar**'a basın.
 
 Kesinleşince liste yenilenir ve kayıt listeye düşer. Kayıt **Durum** sütununda **Tamamlandı** olarak görünür; siparişin teslim durumu (**Teslim Alındı** ya da kısmi) satın alma siparişinde izlenir.
@@ -49,7 +49,7 @@ Taslak kayıtta stok değişmez.
 
 - **Siparişe ait ürün listede yok.** Yalnızca onaylı ve kalanı olan siparişler görünür. Sipariş onaylanmamışsa önce satın alma ekranında onaylayın.
 - **Kaydetme olmuyor: "Sağlam ürünlerin yerleştirileceği rafı seçin."** Raf seçilmeden kayıt yapılmaz; hasarlı adet olsa bile sağlam raf gerekir.
-- **"Hasarlı ürünler için karantina lokasyonu seçin."** Hasarlı adet girildiyse karantina rafı zorunludur.
+- **"Hasarlı ürünler için karantina lokasyonu seçin."** Hasarlı adet girildiyse karantina rafı zorunludur. Karantina listesi boşsa depoda karantina rafı yoktur; ekran bunu yazar. [Ayarlar](ayarlar.md#karantina-rafı-eklemek) ekranından depoya türü **Karantina (satılamaz)** olan bir raf ekleyin.
 - **"Fazla teslimat engellendi."** Kabul edilen miktar siparişin kalanını aşıyor. Fazla kabul için `PURCHASE_OVER_RECEIVE` yetkisi gerekir; yetkisi olmayan kullanıcı adedi düzeltmelidir.
 - **"Aynı tedarikçi için … numaralı irsaliye kaydı zaten mevcut."** İrsaliye numarası daha önce kullanılmış. Taslak varsa onu kesinleştirin; yoksa numarayı doğrulayın.
 - **Liste boş.** Sihirbaz yalnızca onaylı siparişleri gösterir. Siparişi olmayan bir mal için **Mal kabul bekleyen onaylı sipariş yok.** mesajı çıkar.
@@ -58,7 +58,7 @@ Taslak kayıtta stok değişmez.
 
 ## Bilinen sorunlar
 
-- **Karantina rafı gönderilmezse hasarlı adet normal rafa girer.** Sihirbaz hasarlı adet için karantina rafı zorunlu tutar, ama listedeki **Kesinleştir** düğmesi bu rafı göndermez; hasarlı adet sağlam rafa girer. Bu sorun ayrı bir iş olarak takip edilir.
+- **Karantina rafı olmayan depoda hasarlı adet normal rafa girebilir.** Listedeki **Kesinleştir** düğmesi karantina rafı göndermez; hasarlı adet deponun karantina rafına girer. Depoda karantina rafı yoksa hasarlı adet sağlam rafa girer. Bu sorun ayrı bir iş olarak takip edilir.
 - **Stok ekranındaki «Mal Kabul Yap» düğmesi sihirbazı açmaz**; yalnızca bu listeyi açar. Sihirbaz için **Yeni Mal Kabul Başlat**'ı kullanın.
 - **Listedeki göz simgesi** kayıt ayrıntısı açmaz; yalnızca irsaliye numarasını gösteren bir uyarı çıkarır. Ayrıntı için kaydın durumunu ve stok hareketlerini [stok](stok.md) ekranından izleyin.
 

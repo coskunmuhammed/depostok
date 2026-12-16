@@ -16,6 +16,7 @@ const schema = z.object({
   shelf: part,
   bin: part.optional().or(z.literal('').transform(() => undefined)),
   barcode: z.string().trim().max(48).optional().transform((v) => v || undefined),
+  purpose: z.enum(['GENERAL', 'QUARANTINE'], { message: 'Raf türü normal ya da karantina olmalıdır.' }).default('GENERAL'),
 });
 
 export const GET = apiRoute('STOCK_VIEW', async (request, auth) => {
@@ -39,6 +40,7 @@ export const POST = apiRoute('SETTINGS_MANAGE', async (request, auth) => {
     shelf: body.shelf,
     bin: body.bin,
     barcode: body.barcode,
+    purpose: body.purpose,
   });
   return NextResponse.json({ success: true, data: location });
 });

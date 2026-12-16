@@ -6,11 +6,12 @@ import { api } from '@/lib/client/api';
 import { useApi } from '@/lib/client/use-api';
 import { FormError } from '@/components/ui/FormError';
 import { DefinitionForm, FieldSpec } from './DefinitionForm';
+import { SHELF_PURPOSES, isQuarantineLocation, isSaleShelf } from '@/lib/location-kind';
 
 export interface Organization {
   companies: { id: string; name: string; taxOffice: string | null; taxNumber: string | null; phone: string | null; email: string | null; address: string | null }[];
   branches: { id: string; companyId: string; name: string; code: string; address: string | null }[];
-  warehouses: { id: string; branchId: string; name: string; code: string; type: string; address: string | null; locations: { id: string; code: string; barcode: string }[] }[];
+  warehouses: { id: string; branchId: string; name: string; code: string; type: string; address: string | null; locations: { id: string; code: string; barcode: string; isQuarantine: boolean; isSellable: boolean; locationPurpose: string }[] }[];
   registers: { id: string; name: string; code: string; warehouseId: string }[];
 }
 
@@ -180,7 +181,14 @@ export function OrganizationSection({ section, data, onChange }: { section: Sect
     const locations = data.warehouses.flatMap((w) => w.locations.map((l) => ({ ...l, warehouse: w.name })));
     return (
       <div className="space-y-4">
-        <Records empty="Henüz raf yok." items={locations.map((l) => ({ id: l.id, title: l.code, detail: `${l.warehouse} · barkod ${l.barcode}` }))} />
+        <Records
+          empty="Henüz raf yok."
+          items={locations.map((l) => ({
+            id: l.id,
+            title: l.code,
+            detail: [l.warehouse, `barkod ${l.barcode}`, isQuarantineLocation(l) && 'Karantina (satılamaz)'].filter(Boolean).join(' · '),
+          }))}
+        />
         {data.warehouses.length ? (
           <DefinitionForm
             title="Yeni raf"
@@ -191,6 +199,7 @@ export function OrganizationSection({ section, data, onChange }: { section: Sect
               { name: 'rack', label: 'Raf', required: true, placeholder: '01' },
               { name: 'shelf', label: 'Kat', required: true, placeholder: '01' },
               { name: 'bin', label: 'Kutu' },
+              { name: 'purpose', label: 'Raf türü', required: true, options: SHELF_PURPOSES, defaultValue: 'GENERAL' },
             ]}
             submitLabel="Raf Ekle"
             onSubmit={(v) => save('/api/location', 'POST', v)}
@@ -202,7 +211,7 @@ export function OrganizationSection({ section, data, onChange }: { section: Sect
     );
   }
 
-  const shelves = data.warehouses.flatMap((w) => w.locations.map((l) => ({ value: l.id, label: `${w.name} / ${l.code}` })));
+  const shelves = data.warehouses.flatMap((w) => w.locations.filter(isSaleShelf).map((l) => ({ value: l.id, label: `${w.name} / ${l.code}` })));
   return (
     <div className="space-y-4">
       <Records
@@ -232,7 +241,7 @@ export function OrganizationSection({ section, data, onChange }: { section: Sect
           }}
         />
       ) : (
-        <Need>Kasa eklemek için önce bir raf ekleyin.</Need>
+        <Need>Kasa eklemek için önce satılabilir bir raf ekleyin.</Need>
       )}
     </div>
   );

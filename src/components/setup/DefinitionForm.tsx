@@ -13,7 +13,10 @@ export interface FieldSpec {
   required?: boolean;
   options?: { value: string; label: string }[];
   placeholder?: string;
+  /** An edit form's saved value; a form with one keeps what was saved instead of emptying. */
   initial?: string;
+  /** What a create form starts with, and returns to after each save. */
+  defaultValue?: string;
 }
 
 /** A small create or edit form; the server's refusal is shown where the person is typing. */
@@ -29,7 +32,7 @@ export function DefinitionForm({
   onSubmit: (values: Record<string, string>) => Promise<unknown>;
 }) {
   const initialValues = () =>
-    Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.options?.length === 1 ? f.options[0].value : '')]));
+    Object.fromEntries(fields.map((f) => [f.name, f.initial ?? f.defaultValue ?? (f.options?.length === 1 ? f.options[0].value : '')]));
   const [values, setValues] = useState<Record<string, string>>(initialValues);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);

@@ -40,6 +40,7 @@ Gerçek bir mağaza için örnek veri yüklemeden kurulum:
 2. `npx prisma migrate deploy` ve `node scripts/provision_runtime_user.js` çalıştırın; `db seed` çalıştırmayın.
 3. Uygulamayı başlatıp `http://localhost:3000/setup` adresini açın. Mağaza adı, yönetici hesabı ve kurulum anahtarı istenir. Bu sayfa yalnızca veritabanında hiç mağaza yokken çalışır.
 4. Açılan **Kurulum sihirbazı** (`/onboarding`) sırayla firma, şube, depo, raf, kasa, kullanıcı ve yönetici PIN'i, ürünler ve açılış stoğunu tamamlatır. Tanımlar sonradan **Ayarlar** ekranından değiştirilir.
+5. Raf adımında, hasarlı ürün alacak her depoya **Raf türü** **Karantina (satılamaz)** olan bir raf da ekleyin. Hasarlı iade ve mal kabul bu rafı kullanır; ayrıntı [ekran kurallarının](kurallar.md#karantina-rafı) **Karantina rafı** bölümündedir.
 
 ## Ortam değişkenleri
 

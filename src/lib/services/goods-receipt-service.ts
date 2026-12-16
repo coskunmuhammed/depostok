@@ -6,6 +6,7 @@ import { createAuditLog } from '@/lib/audit';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
 import { GOODS_RECEIPT_STATUS_LABELS, labelFor } from '@/lib/status-labels';
+import { QUARANTINE_LOCATION_WHERE } from '@/lib/location-kind';
 
 export interface CreateGoodsReceiptItemInput {
   variantId: string;
@@ -223,13 +224,24 @@ export async function completeGoodsReceipt(
       unitPrice: number;
     }> = [];
 
-    // Find default location for warehouse if targetLocationId not provided
+    // Find default location for warehouse if targetLocationId not provided. Sound goods never default to a
+    // quarantine shelf.
     const defaultLocation = await tx.location.findFirst({
-      where: { warehouseId: receipt.warehouseId, tenantId },
+      where: { warehouseId: receipt.warehouseId, tenantId, isSellable: true, NOT: QUARANTINE_LOCATION_WHERE },
       orderBy: { createdAt: 'asc' },
     });
+    // A receipt completed without a chosen quarantine shelf (the handheld, the list) puts damaged goods on the
+    // warehouse's own quarantine shelf when it has one.
+    const hasDamaged = receipt.items.some((item) => item.damagedAcceptedQuantity > 0);
+    const warehouseQuarantine =
+      hasDamaged && !input.quarantineLocationId
+        ? await tx.location.findFirst({
+            where: { warehouseId: receipt.warehouseId, tenantId, ...QUARANTINE_LOCATION_WHERE },
+            orderBy: { createdAt: 'asc' },
+          })
+        : null;
 
-    if (!defaultLocation && !input.quarantineLocationId) {
+    if (!defaultLocation && !input.quarantineLocationId && !warehouseQuarantine) {
       throw new AppError('Depo için raflı hedef lokasyon bulunamadı.');
     }
 
@@ -251,7 +263,7 @@ export async function completeGoodsReceipt(
       }
 
       if (damagedQty > 0) {
-        const qLocId = input.quarantineLocationId || locId;
+        const qLocId = input.quarantineLocationId || warehouseQuarantine?.id || locId;
         if (!qLocId) {
           throw new AppError('Hasarlı kabul edilen stok için karantina lokasyonu gereklidir.');
         }

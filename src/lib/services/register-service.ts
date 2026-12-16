@@ -9,6 +9,7 @@ import { checkRateLimit, clearRateLimit } from '@/lib/rate-limit';
 import { AppError } from '@/lib/errors/app-error';
 import { calculateExpectedSessionCash } from '@/lib/services/cash-movement-service';
 import { NAMED_PERSON } from '@/lib/person-fields';
+import { isSaleShelf } from '@/lib/location-kind';
 
 export interface CreateRegisterInput {
   branchId: string;
@@ -72,6 +73,10 @@ export async function createRegister(auth: AuthContext, input: CreateRegisterInp
     });
     if (!location || location.warehouse.branchId !== input.branchId) {
       throw new AppError('Şube, depo ve raf birbiriyle uyuşmuyor.');
+    }
+    // The till sells from this shelf and puts sound returns back on it, so a quarantine shelf cannot be it.
+    if (!isSaleShelf(location)) {
+      throw new AppError(`'${location.code}' karantina rafıdır; kasanın satış rafı satılabilir bir raf olmalıdır.`);
     }
 
     // 2. Check duplicate code

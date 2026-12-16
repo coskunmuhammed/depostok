@@ -144,8 +144,15 @@ test('purchase order wizard saves a draft order for the chosen supplier and prod
   await expect(row).toContainText('2.160,00');
 });
 
-test('goods receipt wizard posts sound and damaged units to stock and updates the order', async ({ page }) => {
+// Intent (the task's ask): the damaged units of a receipt go onto a quarantine shelf of the warehouse, never onto
+// a shelf the till sells from.
+test('goods receipt wizard posts sound units to the shelf and damaged units to quarantine, and updates the order', async ({ page }) => {
   const f = await fixtures(page.request);
+  const quarantine = await data(
+    await page.request.post('/api/location', {
+      data: { warehouseId: f.warehouse.id, zone: 'K', aisle: unique().replace(/\D/g, '').slice(-10), rack: '01', shelf: '01', purpose: 'QUARANTINE' },
+    })
+  );
   const order = await approvedOrder(page.request, f);
   const before = await stockOnShelf(page.request, f.location.id);
 
@@ -160,14 +167,18 @@ test('goods receipt wizard posts sound and damaged units to stock and updates th
   await page.getByLabel(/^Hasarlı Kabul:/).fill('1');
   await next(page, 1);
   await page.getByLabel('Sağlam Ürün Yerleştirilecek Raf').selectOption(f.location.id);
-  await page.getByLabel('Hasarlı Ürün Karantina Lokasyonu').selectOption(f.location.id);
+  const quarantineShelf = page.getByLabel('Hasarlı Ürün Karantina Lokasyonu');
+  await expect(quarantineShelf.locator('option', { hasText: quarantine.code })).toHaveCount(1);
+  await expect(quarantineShelf.locator('option', { hasText: f.location.code })).toHaveCount(0);
+  await quarantineShelf.selectOption(quarantine.id);
   await next(page, 1);
   await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/goods-receipts\/[^/]+\/complete$/, () =>
     page.getByRole('button', { name: 'Kesinleştir ve Stoklara Aktar' }).click()
   );
 
   await expect(page.getByRole('row').filter({ hasText: deliveryNote })).toContainText('Tamamlandı');
-  expect(await stockOnShelf(page.request, f.location.id)).toBe(before + 5);
+  expect(await stockOnShelf(page.request, f.location.id)).toBe(before + 4);
+  expect(await stockOnShelf(page.request, quarantine.id)).toBe(1);
   const orders = await data(await page.request.get('/api/v1/purchase-orders'));
   expect(orders.find((o: any) => o.id === order.id).status).toBe('PARTIALLY_RECEIVED');
 });
