@@ -2,7 +2,7 @@
 
 Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne işe yaradığını, hangi yetkiyi istediğini, adım adım nasıl kullanıldığını, sık yapılan hataları ve ilgili kararları anlatır. Ekran adları panelde göründüğü gibi yazılır.
 
-Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ve stok ekranlarının sayfaları kendi bölümleriyle eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
+Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Stok ve depo ile satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ekranlarının sayfaları sonra eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
 
 Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
@@ -25,20 +25,27 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 | Ekran | Adres | Menü |
 | --- | --- | --- |
-| Ürünler | `/products` | Evet |
-| İçe Aktarma | `/import` | Evet |
-| Barkod ve Etiket | `/labels` | Evet |
-| Stok | `/stock-control` | Evet |
-| Mal Kabul | `/goods-receipts` | Evet |
-| Transferler | `/transfers` | Evet |
-| Sayım | `/counts` | Evet |
-| İkmal | `/replenishment` | Menüde yok |
-| Mobil Terminal (giriş) | `/mobile` | Evet |
-| El terminali: mal kabul | `/mobile/receive` | Mobil Terminal'den |
-| El terminali: raf transferi | `/mobile/transfer` | Mobil Terminal'den |
-| El terminali: sayım | `/mobile/count` | Mobil Terminal'den |
-| El terminali: bekleyen taslaklar | `/mobile/drafts` | Mobil Terminal'den |
-| El terminali: ürün sorgu | `/mobile/lookup` | Mobil Terminal'den |
+| [Ürünler](urunler.md) | `/products` | Evet |
+| [İçe Aktarma](ice-aktarma.md) | `/import` | Evet |
+| [Barkod ve Etiket](barkod-ve-etiket.md) | `/labels` | Evet |
+| [Stok](stok.md) | `/stock-control` | Evet |
+| [Mal Kabul](mal-kabul.md) | `/goods-receipts` | Evet |
+| [Transferler](transferler.md) | `/transfers` | Evet |
+| [Sayım](sayim.md) | `/counts` | Evet |
+| [İkmal](ikmal.md) | `/replenishment` | Menüde yok |
+| [Mobil Terminal](mobil-terminal.md) | `/mobile` | Evet |
+| [Mobil mal kabul](mobil-mal-kabul.md) | `/mobile/receive` | Mobil Terminal'den |
+| [Mobil raf transferi](mobil-raf-transferi.md) | `/mobile/transfer` | Mobil Terminal'den |
+| [Mobil sayım](mobil-sayim.md) | `/mobile/count` | Mobil Terminal'den |
+| [Mobil bekleyen taslaklar](mobil-bekleyen-taslaklar.md) | `/mobile/drafts` | Mobil Terminal'den |
+| [Mobil ürün sorgu](mobil-urun-sorgu.md) | `/mobile/lookup` | Mobil Terminal'den |
+
+## Hızlı başlangıç
+
+| Kişi | Sayfa |
+| --- | --- |
+| Depo personeli | [Hızlı başlangıç: depo personeli](hizli-baslangic-depo.md) |
+| Sayım personeli | [Hızlı başlangıç: sayım personeli](hizli-baslangic-sayim.md) |
 
 ## Satın alma ve yönetim
 
@@ -58,4 +65,4 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Bu klasör `.gitignore` ile yok sayılır; sayfalarda kullanılan görüntüler `git add -f` ile tek tek eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Klasörün tamamı depoya eklenmez; yalnızca bir kılavuz sayfasının kullandığı görüntüler `git add -f` ile sayfayla birlikte eklenir.
