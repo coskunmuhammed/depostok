@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
-import { ORNEK_SKU_ONEKI } from './kilavuz-ornek-urunler';
+import { ORNEK_SEPET_SKULARI } from './kilavuz-ornek-urunler';
 
 const DEPO_KOKU = path.resolve(__dirname, '..');
 const ORNEK_VERI_BETIGI = path.join(DEPO_KOKU, 'scripts', 'kilavuz-veri.ts');
@@ -60,7 +60,6 @@ const EKRANLAR: Array<{ dosya: string; adres: string }> = [
   { dosya: 'rol-yetkileri', adres: '/users/roles' },
   { dosya: 'ayarlar', adres: '/settings' },
   { dosya: 'denetim-kayitlari', adres: '/audit-logs' },
-  { dosya: 'kasa-test-laboratuvari', adres: '/pos/test-lab' },
 ];
 
 // Kasa ekranını dolu gösterir: oturum kapalıysa bir kasa oturumu açar (yalnız bu bir satır yazılır), sonra örnek
@@ -78,7 +77,7 @@ async function kasaHazirla(sayfa: Page, veritabani: PrismaClient): Promise<void>
   }
 
   const barkodlar = await veritabani.barcode.findMany({
-    where: { tenant: { code: SEED_KIRACI_KODU }, variant: { product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } } },
+    where: { tenant: { code: SEED_KIRACI_KODU }, variant: { product: { isDeleted: false, mainSku: { in: ORNEK_SEPET_SKULARI } } } },
     orderBy: { code: 'asc' },
     take: KASA_SEPET_ADEDI,
     select: { code: true },

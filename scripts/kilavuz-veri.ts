@@ -1,15 +1,25 @@
-// Kullanım kılavuzu için örnek ürün, satın alma verisi ve kasa stoku yükler: ürünler, tedarikçi, sipariş, mal kabul, fatura ve iade.
-// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
-// ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Kasa sepetindeki üç
-// örnek ürüne kasa konumunda açılış stoku da girer. Tekrar çalıştırmak var olan kaydı yinelemez; yalnız eksik
-// kasa stokunu tamamlar.
+// Kullanım kılavuzu için örnek veri yükler: marka ve kategorili ürünler, düşük stoklu bir ürün, örnek müşteri ve kampanya,
+// tedarikçi, satın alma, mal kabul, fatura, iade ve kasa sepetinin açılış stoku.
+// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır. `prisma db seed` yalnız yönetici hesabını, mağaza
+// deposunu (DEPO-MAIN), rafı (A-01-01-01) ve kasayı (KASA-01) kurar; bu betik kayıtları uygulamanın kendi servisleriyle
+// açar, müşteri ve kampanyayı doğrudan yazar. Tekrar çalıştırmak var olan kaydı yinelemez; yalnız eksik kasa ve
+// düşük stok girişlerini tamamlar.
 // Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
 //   node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts
 import { PrismaClient } from '@prisma/client';
 import { prisma, runAsTenant } from '@/lib/prisma';
 import { createProduct, generateProductVariants } from '@/lib/services/product-service';
 import { createCampaign } from '@/lib/services/campaign-service';
-import { ORNEK_SKU_ONEKI, ORNEK_URUNLER, ornekUrunKodu } from './kilavuz-ornek-urunler';
+import { createBrand, createCategory } from '@/lib/services/category-brand-service';
+import {
+  DUSUK_STOKLU_KOD,
+  DUSUK_STOK_ADEDI,
+  ORNEK_KATEGORILER,
+  ORNEK_MARKA_ADI,
+  ORNEK_SEPET_SKULARI,
+  ORNEK_URUNLER,
+  ornekUrunKodu,
+} from './kilavuz-ornek-urunler';
 import { createSupplier } from '@/lib/services/supplier-service';
 import {
   createPurchaseOrder,
@@ -59,8 +69,11 @@ async function main(): Promise<void> {
 }
 
 async function veriYaz(tenantId: string, userId: string): Promise<void> {
+  // Ana depo ve A-01-01-01 rafı taban seed ile gelir; test laboratuvarı verisi kullanılmaz.
+  const { depo, raf } = await depoVeRafBul(tenantId);
   await ornekUrunleriYaz(tenantId, userId);
   await ornekMusteriVeKampanyaYaz(tenantId);
+  await dusukStokYaz(tenantId, userId, raf.id);
 
   const mevcut = await prisma.supplier.findFirst({ where: { tenantId, company: TEDARIKCI_ADI } });
   if (mevcut) {
@@ -71,18 +84,12 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
   }
 
   const varyantlar = await prisma.productVariant.findMany({
-    where: { tenantId, product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } },
+    where: { tenantId, product: { isDeleted: false, mainSku: { in: ORNEK_SEPET_SKULARI } } },
     include: { product: true },
     orderBy: { variantSku: 'asc' },
     take: 3,
   });
   if (varyantlar.length < 3) throw new Error('Örnek ürünler yüklenemedi; kilavuz-ornek-urunler.ts listesini kontrol edin.');
-
-  // Ana depo ve A-01-01-01 rafı taban seed ile gelir; test laboratuvarı verisi kullanılmaz.
-  const depo = await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU } });
-  if (!depo) throw new Error(`${DEPO_KODU} deposu bulunamadı; önce taban seed çalıştırın.`);
-  const raf = await prisma.location.findFirst({ where: { tenantId, warehouseId: depo.id, code: RAF_KODU } });
-  if (!raf) throw new Error(`${DEPO_KODU} deposunda ${RAF_KODU} rafı bulunamadı.`);
 
   const tedarikci = await createSupplier({
     tenantId,
@@ -244,7 +251,32 @@ async function ornekMusteriVeKampanyaYaz(tenantId: string): Promise<void> {
 
 // Örnek ürünleri (kilavuz-ornek-urunler.ts) ürün servisiyle açar; var olanı yinelemez. Test laboratuvarının tohum
 // ürünleri kullanılmaz, çünkü görüntülerde test adları çıkardı.
+// Ana depo ve raf kayıtlarını taban seed'den bulur; yoksa hangisinin eksik olduğunu söyleyerek durur.
+async function depoVeRafBul(tenantId: string) {
+  const depo = await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU } });
+  if (!depo) throw new Error(`${DEPO_KODU} deposu bulunamadı; önce taban seed çalıştırın.`);
+  const raf = await prisma.location.findFirst({ where: { tenantId, warehouseId: depo.id, code: RAF_KODU } });
+  if (!raf) throw new Error(`${DEPO_KODU} deposunda ${RAF_KODU} rafı bulunamadı.`);
+  return { depo, raf };
+}
+
+// Örnek markayı ve kategorileri, yoksa açar; varsa olduğu gibi kullanır.
+async function markaVeKategorileriBul(tenantId: string, userId: string) {
+  const marka =
+    (await prisma.brand.findUnique({ where: { tenantId_name: { tenantId, name: ORNEK_MARKA_ADI } } })) ??
+    (await createBrand({ tenantId, userId, name: ORNEK_MARKA_ADI }));
+  const kategoriler = new Map<string, string>();
+  for (const kategori of ORNEK_KATEGORILER) {
+    const mevcut =
+      (await prisma.category.findUnique({ where: { tenantId_code: { tenantId, code: kategori.kod } } })) ??
+      (await createCategory({ tenantId, userId, name: kategori.ad, code: kategori.kod }));
+    kategoriler.set(kategori.kod, mevcut.id);
+  }
+  return { markaId: marka.id, kategoriler };
+}
+
 async function ornekUrunleriYaz(tenantId: string, userId: string): Promise<void> {
+  const { markaId, kategoriler } = await markaVeKategorileriBul(tenantId, userId);
   for (const urun of ORNEK_URUNLER) {
     const mainSku = ornekUrunKodu(urun.kod);
     const mevcut = await prisma.product.findUnique({ where: { tenantId_mainSku: { tenantId, mainSku } } });
@@ -258,6 +290,8 @@ async function ornekUrunleriYaz(tenantId: string, userId: string): Promise<void>
       salePrice: urun.satisFiyati,
       vatRate: 20,
       criticalStockLevel: 5,
+      brandId: markaId,
+      categoryId: kategoriler.get(urun.kategoriKodu),
     });
     await generateProductVariants({ tenantId, userId, productId: yeni.id, sizes: [urun.beden], colors: [urun.renk] });
   }
@@ -270,7 +304,7 @@ async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
   if (!kasa) throw new Error(`${KASA_KODU} kasası bulunamadı; kasa stoku yazılamadı.`);
 
   const barkodlar = await prisma.barcode.findMany({
-    where: { tenantId, variant: { product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } } },
+    where: { tenantId, variant: { product: { isDeleted: false, mainSku: { in: ORNEK_SEPET_SKULARI } } } },
     orderBy: { code: 'asc' },
     take: KASA_SEPET_ADEDI,
     select: { variantId: true },
@@ -292,6 +326,27 @@ async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
       reason: 'Kılavuz örnek verisi: kasa konumuna açılış stoku',
     });
   }
+}
+
+// Düşük stok uyarısı için örnek ürünün ana depo rafına kritik seviyenin altında stok girer. Bakiyesi pozitifse dokunmaz.
+async function dusukStokYaz(tenantId: string, userId: string, rafId: string): Promise<void> {
+  const varyant = await prisma.productVariant.findFirst({
+    where: { tenantId, product: { mainSku: ornekUrunKodu(DUSUK_STOKLU_KOD) } },
+  });
+  if (!varyant) throw new Error(`${DUSUK_STOKLU_KOD} örnek varyantı bulunamadı.`);
+  const bakiye = await prisma.stockBalance.findUnique({
+    where: { locationId_variantId: { locationId: rafId, variantId: varyant.id } },
+  });
+  if ((bakiye?.quantity ?? 0) > 0) return;
+  await processManualStockAdjustment({
+    tenantId,
+    userId,
+    variantId: varyant.id,
+    locationId: rafId,
+    adjustmentType: 'MANUAL_INCREASE',
+    quantity: DUSUK_STOK_ADEDI,
+    reason: 'Kılavuz örnek verisi: düşük stok uyarısı için açılış stoku',
+  });
 }
 
 main()
