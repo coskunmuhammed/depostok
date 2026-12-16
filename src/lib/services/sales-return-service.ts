@@ -114,8 +114,6 @@ async function priceSalesReturn(tx: Tx, auth: AuthContext, input: ProcessSalesRe
     },
   });
 
-  const targetQuarantineLocationId = quarantineLocation?.id || targetSellableLocationId;
-
   // Calculate previous return totals per saleItemId
   const previousReturnedQtyMap: Record<string, number> = {};
   for (const ret of sale.returns) {
@@ -166,7 +164,17 @@ async function priceSalesReturn(tx: Tx, auth: AuthContext, input: ProcessSalesRe
       [extra, (unit + 1) / 100],
     ];
 
-    const targetLocationId = itemInput.isDamaged ? targetQuarantineLocationId : targetSellableLocationId;
+    let targetLocationId = targetSellableLocationId;
+    if (itemInput.isDamaged) {
+      // Damaged goods never fall back to the sellable shelf, where the till would sell them again.
+      if (!quarantineLocation) {
+        throw new AppError(
+          `Hasarlı ürün iadesi alınamaz: «${sale.warehouse.name}» deposunda karantina lokasyonu yok ve hasarlı ürün satılabilir stoğa yazılmaz. ` +
+            'Ürün sağlamsa «Hasarlı» işaretini kaldırın; değilse iadeyi depoya karantina lokasyonu tanımlandıktan sonra alın.'
+        );
+      }
+      targetLocationId = quarantineLocation.id;
+    }
 
     for (const [quantity, refundPrice] of priced) {
       if (!quantity) continue;
