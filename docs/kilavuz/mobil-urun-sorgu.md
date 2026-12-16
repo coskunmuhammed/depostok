@@ -16,7 +16,7 @@ Bir barkodu okutup ürünü bulur: adı, SKU'su, toplam stoku ve her depo ile ra
 | Satış fiyatı | `PRICE_VIEW` |
 | Birim maliyet | `COST_VIEW` |
 
-Varsayılan rollerde `PRODUCT_VIEW` tüm rollerde vardır. `PRICE_VIEW` **Yönetici**, **Mağaza müdürü**, **Satış personeli** ve **Kasiyer** rollerindedir. `COST_VIEW` yalnızca **Yönetici** rolündedir. Yetkisi olmayan bilgi ekranda gösterilmez.
+Varsayılan rollerde `PRODUCT_VIEW` tüm rollerde vardır. `PRICE_VIEW` **Yönetici**, **Mağaza müdürü**, **Satış personeli** ve **Kasiyer** rollerindedir. `COST_VIEW` **Yönetici** ve **Mağaza müdürü** rollerindedir. Yetkisi olmayan bilgi ekranda gösterilmez.
 
 ## Adım adım kullanım
 

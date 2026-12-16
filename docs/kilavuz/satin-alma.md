@@ -28,7 +28,8 @@ Mağaza müdürü menüde **Satın Alma** bağlantısını görebilir, ama ekran
 
 1. Sayfanın sağ üstündeki **Yeni Sipariş Oluştur** düğmesine basın. Sihirbaz altı adımdır: **Tedarikçi**, **Depo**, **Ürün Ekleme**, **Miktar & Maliyet**, **Vergi & İskonto**, **Özet & Onay**.
 2. Tedarikçi listesi boşsa sihirbaz [Tedarikçiler](tedarikciler.md) sayfasına bağlantı verir. Önce tedarikçiyi ekleyin.
-3. **Özet & Onay** adımında **Siparişi Kaydet**'e basın. Sipariş **Taslak** olarak listeye düşer. Bu adımda sipariş henüz onaylı değildir ve mal kabul edilemez.
+3. **Miktar & Maliyet** adımında her ürünün miktarını ve birim maliyetini girin. Maliyet görme (`COST_VIEW`) yetkisi olan kullanıcıda birim maliyet ürünün kayıtlı maliyetiyle dolu gelir; yetkisi olmayanda kutu boş gelir ve tutarı siz yazarsınız. Maliyet yazılmadan sipariş kaydedilmez, çünkü kaydedilen sipariş düzenlenemez.
+4. **Özet & Onay** adımında **Siparişi Kaydet**'e basın. Sipariş **Taslak** olarak listeye düşer. Bu adımda sipariş henüz onaylı değildir ve mal kabul edilemez.
 
 ### Siparişi onaylamak
 
@@ -46,6 +47,7 @@ Satırın sonundaki göz simgesi bugün yalnızca **Sipariş detayı** yazan bir
 
 ## Sık hatalar
 
+- **«Birim maliyet anlaşılmadı: …»** Birim maliyet boş ya da biçimi yanlış. Tutarı rakamla, kuruşu virgülle yazın (`152,50`); binlik ayırıcı kullanmayın.
 - **«Yalnızca Taslak veya Onay Bekliyor durumundaki siparişler onaylanabilir.»** Sipariş zaten onaylanmıştır ya da kapanmıştır. Durum sütununa bakın.
 - **«Teslimat alınmış (kısmi kabul yapılmış) siparişler iptal edilemez.»** Mal kabul yapılmış siparişi iptal etmek yerine tedarikçi iadesi ya da kalan miktar için yeni işlem gerekir.
 - **«Satın alma siparişi en az 1 kalem ürün içermelidir.»** Sihirbazda en az bir ürün ve miktar girin.
@@ -55,5 +57,6 @@ Satırın sonundaki göz simgesi bugün yalnızca **Sipariş detayı** yazan bir
 
 ## İlgili kararlar
 
+- Karar (15 Aralık 2026): Maliyet görme yetkisi (`COST_VIEW`) yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; kasiyer, satış personeli, depo personeli ve sayım personeli görmez. Gerekçe: müdürün satın alma, iade ve ikmal formları alış fiyatıyla dolar ve stok değerlemesini maliyetle görür. Bedeli: maliyeti yöneticinin yanında müdür de görür.
 - Gönderim adımı ve sipariş iptali düğmesi sorusu [Bekleyen kararlar](../KARARLAR.md#bekleyen-kararlar) bölümündedir. Fatura ve fark onayı kararları için [Faturalar](faturalar.md) sayfasına bakın.
 - Kararların tamamı: [KARARLAR.md](../KARARLAR.md)
