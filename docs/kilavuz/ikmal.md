@@ -8,7 +8,7 @@ Bu ekran kenar çubuğunda ve üst menülerde bağlantısı olmayan bir ekrandı
 
 ## Ne işe yarar
 
-Mağaza deposunda stok azaldığında ana depodan ne kadar transfer edilmesi gerektiğini önerir. Mağaza için tanımlı hedef stok (varsayılan 30) ile mağazanın kullanılabilir stoku ve yoldaki transferler arasındaki farka göre hesaplanır. Öneri yalnızca mağaza stoku yeniden sipariş noktasında (varsayılan 10) ya da altındaysa oluşur ve ana depoda kullanılabilir stokla sınırlanır. Son 30 günün satış hızı yalnızca tükenme süresine girer. Seçilen satırlardan iki şey üretilebilir: ana depodan mağazaya bir **transfer taslağı** ya da bir **satın alma siparişi taslağı**.
+Mağaza deposunda stok azaldığında ana depodan ne kadar transfer edilmesi gerektiğini önerir. Mağaza için tanımlı hedef stok (varsayılan 30) ile mağazanın kullanılabilir stoku ve yoldaki transferler arasındaki farka göre hesaplanır. Öneri yalnızca mağaza stoku yeniden sipariş noktasında (varsayılan 10) ya da altındaysa oluşur ve ana depoda kullanılabilir stokla sınırlanır. Mağaza ve ana depo stoku yalnızca satılabilir raflardan sayılır: karantina rafındaki hasarlı ürün **Mağaza Stok** ve **Ana Depo Stok** sütunlarına girmez. Bu yüzden mağazadaki hasarlı adet ikmal önerisini bastırmaz, ana depodaki hasarlı adet de transfer edilecek stok sayılmaz. Son 30 günün satış hızı yalnızca tükenme süresine girer. Seçilen satırlardan iki şey üretilebilir: ana depodan mağazaya bir **transfer taslağı** ya da bir **satın alma siparişi taslağı**.
 
 Her satırda şu durumlardan biri görünür:
 
@@ -44,7 +44,7 @@ Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bi
 ## Sık hatalar
 
 - **Ekranı menüde bulamıyorum.** Bu ekranın menü bağlantısı yoktur; adresini doğrudan açın.
-- **"Lütfen ana depoda stoğu olan en az bir ürün seçiniz."** Seçilen satırların ana depoda kullanılabilir stoku yok; önce ana depoya mal girin.
+- **"Lütfen ana depoda stoğu olan en az bir ürün seçiniz."** Seçilen satırların ana depoda kullanılabilir stoku yok; önce ana depoya mal girin. Ana depo karantina rafındaki hasarlı ürün bu stoka sayılmaz.
 - **"Transfer için bir ana depo ve şubeye bağlı bir mağaza deposu gereklidir."** Seçilen şubede mağaza deposu tanımlı değil ya da ana depo yok. Depo tanımlarını kontrol edin.
 - **Yetki hatası.** Ekran açılıyor ama düğmeler çalışmıyorsa rolünüzde `REPLENISHMENT_CREATE` yoktur. Sipariş formunda hata alıyorsanız `PURCHASE_ORDER_CREATE` yetkinizi kontrol edin.
 
