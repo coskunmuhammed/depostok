@@ -7,8 +7,8 @@
 //   node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts
 import { PrismaClient } from '@prisma/client';
 import { prisma, runAsTenant } from '@/lib/prisma';
-import { seedPosTestData } from '@/lib/services/pos-test-seed-service';
 import { createProduct, generateProductVariants } from '@/lib/services/product-service';
+import { createCampaign } from '@/lib/services/campaign-service';
 import { ORNEK_SKU_ONEKI, ORNEK_URUNLER, ornekUrunKodu } from './kilavuz-ornek-urunler';
 import { createSupplier } from '@/lib/services/supplier-service';
 import {
@@ -25,7 +25,8 @@ import { processManualStockAdjustment } from '@/lib/services/manual-adjust-servi
 
 const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const TEDARIKCI_ADI = 'Ege Tekstil A.Ş.';
-const DEPO_KODU_ADAYI = 'DIDIM-MERKEZ';
+const DEPO_KODU = 'DEPO-MAIN';
+const RAF_KODU = 'A-01-01-01';
 const SEED_KIRACI_KODU = 'DIDIM-001';
 const KASA_KODU = 'KASA-01';
 const KASA_SEPET_ADEDI = 3;
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
 
 async function veriYaz(tenantId: string, userId: string): Promise<void> {
   await ornekUrunleriYaz(tenantId, userId);
+  await ornekMusteriVeKampanyaYaz(tenantId);
 
   const mevcut = await prisma.supplier.findFirst({ where: { tenantId, company: TEDARIKCI_ADI } });
   if (mevcut) {
@@ -68,23 +70,19 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
     return;
   }
 
-  // Ürün, depo ve raf kayıtları kasa test laboratuvarının tohum verisinden gelir.
-  await seedPosTestData(tenantId);
-
   const varyantlar = await prisma.productVariant.findMany({
     where: { tenantId, product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } },
     include: { product: true },
     orderBy: { variantSku: 'asc' },
     take: 3,
   });
-  if (varyantlar.length < 3) throw new Error('Örnek ürün bulunamadı; ürün tohum verisi yüklenemedi.');
+  if (varyantlar.length < 3) throw new Error('Örnek ürünler yüklenemedi; kilavuz-ornek-urunler.ts listesini kontrol edin.');
 
-  const depo =
-    (await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU_ADAYI } })) ??
-    (await prisma.warehouse.findFirst({ where: { tenantId } }));
-  if (!depo) throw new Error('Depo bulunamadı.');
-  const raf = await prisma.location.findFirst({ where: { tenantId, warehouseId: depo.id } });
-  if (!raf) throw new Error('Depoda raf bulunamadı.');
+  // Ana depo ve A-01-01-01 rafı taban seed ile gelir; test laboratuvarı verisi kullanılmaz.
+  const depo = await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU } });
+  if (!depo) throw new Error(`${DEPO_KODU} deposu bulunamadı; önce taban seed çalıştırın.`);
+  const raf = await prisma.location.findFirst({ where: { tenantId, warehouseId: depo.id, code: RAF_KODU } });
+  if (!raf) throw new Error(`${DEPO_KODU} deposunda ${RAF_KODU} rafı bulunamadı.`);
 
   const tedarikci = await createSupplier({
     tenantId,
@@ -212,6 +210,36 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
 
   await kasaStokuYaz(tenantId, userId);
   console.log('Örnek satın alma verisi yüklendi: 1 tedarikçi, 2 sipariş, 1 mal kabul, 2 fatura, 1 iade.');
+}
+
+// Örnek müşteri ve kampanyayı açar; var olanı yinelemez.
+async function ornekMusteriVeKampanyaYaz(tenantId: string): Promise<void> {
+  const musteriKodu = 'KLV-MUS-001';
+  if (!(await prisma.customer.findUnique({ where: { tenantId_customerCode: { tenantId, customerCode: musteriKodu } } }))) {
+    await prisma.customer.create({
+      data: {
+        tenantId,
+        customerCode: musteriKodu,
+        firstName: 'Ayşe',
+        lastName: 'Yılmaz',
+        phone: '0532 000 00 01',
+        email: 'ayse.yilmaz@ornek.test',
+        address: 'Örnek mahalle, Kuşadası',
+        notes: 'Kılavuz örnek müşterisi',
+      },
+    });
+  }
+
+  const kampanyaKodu = 'KLV-YAZ-10';
+  if (!(await prisma.campaign.findUnique({ where: { tenantId_code: { tenantId, code: kampanyaKodu } } }))) {
+    await createCampaign(tenantId, {
+      name: 'Yaz Sezonu İndirimi',
+      code: kampanyaKodu,
+      description: 'Örnek ürünlerde yüzde 10 indirim',
+      type: 'PERCENT_DISCOUNT',
+      actions: { discountPercent: 10 },
+    });
+  }
 }
 
 // Örnek ürünleri (kilavuz-ornek-urunler.ts) ürün servisiyle açar; var olanı yinelemez. Test laboratuvarının tohum

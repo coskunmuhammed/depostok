@@ -6,7 +6,7 @@ export const ORNEK_SKU_ONEKI = 'KLV-';
 export const ORNEK_URUNLER = [
   { ad: 'Keten Gömlek', kod: 'GOMLEK-001', renk: 'Lacivert', beden: 'M', alisFiyati: 320, satisFiyati: 749.9 },
   { ad: 'Pamuklu Polo Tişört', kod: 'TISORT-001', renk: 'Beyaz', beden: 'L', alisFiyati: 180, satisFiyati: 399.9 },
-  { ad: 'Deri Kemer', kod: 'KEMER-001', renk: 'Kahverengi', beden: '95', alisFiyati: 210, satisFiyati: 549 },
+  { ad: 'Deri Kemer', kod: 'KEMER-001', renk: 'Siyah', beden: '95', alisFiyati: 210, satisFiyati: 549 },
 ] as const;
 
 export function ornekUrunKodu(kod: string): string {
