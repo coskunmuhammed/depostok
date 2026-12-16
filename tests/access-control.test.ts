@@ -229,7 +229,7 @@ describe('permissions come from the database', () => {
   });
 });
 
-// Intent (DEPO-181): the audit log list is opened by «Denetim kayıtlarını görme» (AUDIT_LOG_VIEW) as the
+// Intent (the defect): the audit log list is opened by «Denetim kayıtlarını görme» (AUDIT_LOG_VIEW) as the
 // Rol yetkileri screen sets it, so taking that permission away closes the list.
 describe('the audit log list follows «Denetim kayıtlarını görme»', () => {
   const ownLogin = (body: any, userId: string) =>
