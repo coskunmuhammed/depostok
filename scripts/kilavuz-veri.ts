@@ -1,9 +1,9 @@
-// Kullanım kılavuzu için örnek veri yükler: marka ve kategorili ürünler, düşük stoklu bir ürün, örnek müşteri ve kampanya,
-// tedarikçi, satın alma, mal kabul, fatura, iade ve kasa sepetinin açılış stoku.
-// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır. `prisma db seed` yalnız yönetici hesabını, mağaza
-// deposunu (DEPO-MAIN), rafı (A-01-01-01) ve kasayı (KASA-01) kurar; bu betik kayıtları uygulamanın kendi servisleriyle
-// açar, müşteri ve kampanyayı doğrudan yazar. Tekrar çalıştırmak var olan kaydı yinelemez; yalnız eksik kasa ve
-// düşük stok girişlerini tamamlar.
+// Kullanım kılavuzu için örnek veri yükler: marka, kategoriler ve kategorili ürünler, düşük stoklu bir ürün, örnek müşteri
+// ve kampanya, tedarikçi, satın alma, mal kabul, fatura, iade ve kasa sepetinin açılış stoku.
+// Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır. `prisma db seed` yönetici hesabını, ana depoyu
+// (DEPO-MAIN), rafı (A-01-01-01) ve kasayı (KASA-01) kurar; örnek ürünleri, markayı ve kategorileri bu betik açar.
+// Müşteriyi doğrudan yazar, kampanyayı createCampaign servisiyle açar. Tekrar çalıştırmak var olan kaydı yinelemez;
+// yalnız eksik kasa ve düşük stok girişlerini tamamlar.
 // Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
 //   node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts
 import { PrismaClient } from '@prisma/client';
@@ -249,8 +249,6 @@ async function ornekMusteriVeKampanyaYaz(tenantId: string): Promise<void> {
   }
 }
 
-// Örnek ürünleri (kilavuz-ornek-urunler.ts) ürün servisiyle açar; var olanı yinelemez. Test laboratuvarının tohum
-// ürünleri kullanılmaz, çünkü görüntülerde test adları çıkardı.
 // Ana depo ve raf kayıtlarını taban seed'den bulur; yoksa hangisinin eksik olduğunu söyleyerek durur.
 async function depoVeRafBul(tenantId: string) {
   const depo = await prisma.warehouse.findFirst({ where: { tenantId, code: DEPO_KODU } });
@@ -275,6 +273,8 @@ async function markaVeKategorileriBul(tenantId: string, userId: string) {
   return { markaId: marka.id, kategoriler };
 }
 
+// Örnek ürünleri (kilavuz-ornek-urunler.ts) ürün servisiyle açar; var olanı yinelemez. Test laboratuvarının tohum
+// ürünleri kullanılmaz, çünkü görüntülerde test adları çıkardı.
 async function ornekUrunleriYaz(tenantId: string, userId: string): Promise<void> {
   const { markaId, kategoriler } = await markaVeKategorileriBul(tenantId, userId);
   for (const urun of ORNEK_URUNLER) {
