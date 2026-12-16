@@ -3,6 +3,7 @@ import { apiRoute } from '@/lib/api';
 import { createReportJob } from '@/lib/services/export-service';
 import { generateCsvString } from '@/lib/csv';
 import { prisma } from '@/lib/prisma';
+import { canViewCost } from '@/lib/cost-visibility';
 
 export const POST = apiRoute('REPORT_EXPORT', async (req, authCtx) => {
   const body = await req.json();
@@ -37,6 +38,8 @@ export const POST = apiRoute('REPORT_EXPORT', async (req, authCtx) => {
     take: 5000,
   });
 
+  // A CSV passes apiRoute untouched, so the cost columns are left out here; the line total would give the cost away too.
+  const withCost = canViewCost(authCtx);
   const headers = [
     'Ürün Adı',
     'Ana SKU',
@@ -47,8 +50,7 @@ export const POST = apiRoute('REPORT_EXPORT', async (req, authCtx) => {
     'Raf Kodu',
     'Miktar',
     'Rezerve Miktar',
-    'Birim Maliyet (TL)',
-    'Toplam Stok Maliyeti (TL)',
+    ...(withCost ? ['Birim Maliyet (TL)', 'Toplam Stok Maliyeti (TL)'] : []),
   ];
 
   const rows = balances.map((b) => {
@@ -63,8 +65,7 @@ export const POST = apiRoute('REPORT_EXPORT', async (req, authCtx) => {
       b.location?.code || '-',
       b.quantity,
       b.reservedQty,
-      cost.toFixed(2),
-      (b.quantity * cost).toFixed(2),
+      ...(withCost ? [cost.toFixed(2), (b.quantity * cost).toFixed(2)] : []),
     ];
   });
 

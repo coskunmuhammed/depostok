@@ -56,6 +56,7 @@ PIN mağazada tekildir: iki kullanıcı aynı PIN'i taşıyamaz. PIN'i kaldırma
 - **«PIN yalnızca aktif bir yöneticiye atanabilir.»** Kullanıcı pasif ya da yönetici yetkisi olmayan bir roldedir. Önce rolünü kontrol edin.
 - **«Bu PIN kullanılamaz. Başka bir PIN seçin.»** Aynı PIN mağazada başka bir kullanıcıda var.
 - **Rol yetkileri değişmiyor.** Rol yetkileri, Kullanıcılar sayfasındaki **Rol yetkileri** düğmesiyle açılır. Mağaza müdüründe rol listesi yüklenmez ve «Bu işlem için 'USER_MANAGE' yetkisi gereklidir.» iletisi açılışta çıkar. Değişikliği yönetici yapar. **Bilinen durum:** Menü yalnız Genel Bakış ekranında yetkiye göre süzülür.
+- **Müdür alış fiyatını görmüyor.** Maliyet görme yetkisi (`COST_VIEW`) yeni kurulan mağazada yöneticide ve müdürde açık gelir. Daha önce kurulmuş mağazada müdüre bu yetkiyi yönetici Rol yetkileri ekranından verir.
 - **Kasiyer kasaya nakit giriş-çıkışı yapamıyor.** Nakit giriş-çıkış yetkisi yeni kurulan mağazada yöneticide ve müdürde açık gelir; kasiyerde kendiliğinden yoktur. Yönetici bu yetkiyi Rol yetkileri ekranından verebilir.
 
 **Bilinen durum:** Yeni kullanıcı ekleme, sunucuda `USER_MANAGE` ister; `USER_CREATE` yetkisi hiçbir isteği denetlemez. Bu yüzden Rol yetkileri ekranındaki `USER_CREATE` kutusunu kapatmak ekleme işlemini kapatmaz.
@@ -69,5 +70,6 @@ Altı varsayılan rol vardır: **Yönetici**, **Mağaza müdürü**, **Kasiyer**
 
 - 13 Aralık 2026: yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. Gerekçe: hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin; sonradan eklenen bir yetki kimseye sorulmadan verilmesin.
 - 14 Aralık 2026: kasaya nakit giriş-çıkışı yetkisi yeni kurulan mağazada yöneticide ve müdürde açık başlar; diğer rollere «Rol yetkileri» ekranından verilir. Bedeli: kasiyer bu hareketi kendisi kaydedemez.
+- 15 Aralık 2026: ürünün alış fiyatını ve çeşidin maliyetini görme yetkisi (Maliyet görme, `COST_VIEW`) yeni kurulan mağazada yöneticide ve müdürde açık başlar; kasiyer, satış personeli, depo personeli ve sayım personeli görmez. Gerekçe: müdürün satın alma, iade ve ikmal formları alış fiyatıyla dolar ve stok değerlemesini maliyetle görür. Bedeli: maliyeti yöneticinin yanında müdür de görür.
 
 Kararların tamamı: [KARARLAR.md](../KARARLAR.md)

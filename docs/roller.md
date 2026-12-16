@@ -13,6 +13,16 @@ Yeni kurulan bir mağazada altı varsayılan rol bulunur. Yönetici her yetkiye 
 
 - Varsayılan rol izinleri `src/lib/permissions.ts` dosyasındadır. `npm run db:seed` bunları yalnızca seed ile kurulan örnek mağazaya (`DIDIM-001`) işler; o kurulumda güncellemeden sonra seed'i çalıştırın. `/setup` ile kurulan mağazada seed çalıştırmayın: örnek mağazayı, `admin@didimkiyi.com` hesabını ve örnek ürün ile rafları gerçek veritabanına ekler.
 
+## Maliyet görme
+
+- Ürünün alış fiyatı (`purchasePrice`) ve çeşidin maliyet fiyatı (`costPrice`, satış satırındaki kopyası `costPriceSnapshot`) yalnız `ADMIN` rolüne ve `COST_VIEW` (Maliyet görme) yetkisi olan kullanıcıya döner. `COST_VIEW` yeni kurulumda Yönetici (`ADMIN`) ve Mağaza müdürü (`MANAGER`) rollerinde açıktır; Kasiyer, Satış personeli, Depo personeli ve Sayım personeli rollerinde kapalıdır ve bu rollere "Rol yetkileri" sayfasından verilir. Daha önce `/setup` ile kurulmuş mağazada müdür için de bu sayfadan açılır; açılmazsa müdür maliyet görmez.
+  - Stok değerleme CSV'si bu kullanıcıya birim maliyet ve toplam stok maliyeti sütunlarını yazmaz. Ürün içe aktarma önizlemesi eski alış fiyatını yazmaz. Raporlar ekranındaki Stok Değerleme alış maliyeti, toplam stok maliyeti ve marj sütunlarını göstermez.
+  - İkmal önerisinden sipariş oluşturan bu kullanıcı birim maliyeti kendisi girer. Satın alma siparişi ve tedarikçi iadesi formlarında birim maliyet boş başlar; maliyet yazılmadan form kaydedilmez, çünkü kaydedilen sipariş ve iade düzenlenemez.
+  - Mal kabulün ve tedarikçi iadesinin stok hareketi satırları birim fiyat (`unitPrice`) ve satır toplamı (`lineTotal`) olarak malın alındığı fiyatı taşır; stok hareketleri listesi ve ürün ayrıntısının geçmiş sekmesi bu iki alanı bu kullanıcıya göstermez.
+  - Ana sayfa özeti (`/api/v1/dashboard/summary` ve ana sayfa) bu kullanıcıya toplam stok maliyetini ve kategori ve marka maliyet dağılımını vermez; ana sayfa maliyet kartının yerinde potansiyel satış değerini gösterir. Perakende analizi (`/api/v1/analytics/retail`) brüt kâr tutarını ve oranını vermez; Raporlar ekranının Performans sekmesi ve perakende paneli brüt marj kartını göstermez.
+  - Satın alma siparişi, mal kabul, iade ve faturadaki birim fiyatlar belgenin kendi fiyatıdır ve görünmeye devam eder.
+  - Müdürün maliyeti varsayılan olarak görmesi ve maliyet toplamlarının maliyet görmeyene gösterilmemesi kararlarının tarihi ve gerekçesi [KARARLAR.md](KARARLAR.md) dosyasındadır.
+
 ## Varsayılan rol tablosu
 
 Bu tablo `src/lib/permissions.ts` ve `src/lib/permission-labels.ts` dosyalarından üretilir. Koddaki bir yetki ya da rol değişirse tabloyu yeniden yazın:
@@ -43,7 +53,7 @@ Yeni kullanıcı eklemek (Kullanıcılar ekranındaki **Yeni Kullanıcı Ekle**)
 | `PRODUCT_DELETE` | Ürün ve fiyat | Ürün silme | ✓ |  |  |  |  |  |
 | `BARCODE_MANAGE` | Ürün ve fiyat | Barkod yönetimi | ✓ |  |  |  |  |  |
 | `PRICE_VIEW` | Ürün ve fiyat | Fiyatları görme | ✓ | ✓ | ✓ | ✓ |  |  |
-| `COST_VIEW` | Ürün ve fiyat | Maliyet görme | ✓ |  |  |  |  |  |
+| `COST_VIEW` | Ürün ve fiyat | Maliyet görme | ✓ | ✓ |  |  |  |  |
 | `PRICE_UPDATE` | Ürün ve fiyat | Fiyat değiştirme | ✓ | ✓ |  |  |  |  |
 | `STOCK_VIEW` | Stok ve sayım | Stok görme | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `STOCK_RECEIVE` | Stok ve sayım | Mal kabul | ✓ | ✓ |  |  | ✓ |  |
@@ -120,7 +130,7 @@ Yeni kullanıcı eklemek (Kullanıcılar ekranındaki **Yeni Kullanıcı Ekle**)
 | Rol | Yetki sayısı |
 | --- | ---: |
 | Yönetici | 84 |
-| Mağaza müdürü | 60 |
+| Mağaza müdürü | 61 |
 | Kasiyer | 19 |
 | Satış personeli | 23 |
 | Depo personeli | 7 |

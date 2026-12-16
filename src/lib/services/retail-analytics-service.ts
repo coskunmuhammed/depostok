@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+import { canViewCost } from '@/lib/cost-visibility';
 import { SALE_SHELF_WHERE } from '@/lib/location-kind';
 
 // Damaged stock on a quarantine shelf is not stock left to sell: it must neither lower the sell-through rate nor
@@ -15,8 +16,9 @@ export interface RetailKpiMetrics {
   returnRatePercent: number;
   discountRatePercent: number;
   campaignSalesSharePercent: number;
-  grossMarginAmount: number;
-  grossMarginPercent: number;
+  /** Sales less the cost of the goods sold, so left out for a reader without COST_VIEW. */
+  grossMarginAmount?: number;
+  grossMarginPercent?: number;
   overallSellThroughPercent: number;
   deadStockRatioPercent: number;
   loyaltyCustomerSharePercent: number;
@@ -126,8 +128,12 @@ export async function getRetailKpiMetrics(
     returnRatePercent: Math.round(returnRatePercent * 10) / 10,
     discountRatePercent: Math.round(discountRatePercent * 10) / 10,
     campaignSalesSharePercent: Math.round(campaignSalesSharePercent * 10) / 10,
-    grossMarginAmount: Math.round(grossMarginAmount * 100) / 100,
-    grossMarginPercent: Math.round(grossMarginPercent * 10) / 10,
+    ...(canViewCost(auth)
+      ? {
+          grossMarginAmount: Math.round(grossMarginAmount * 100) / 100,
+          grossMarginPercent: Math.round(grossMarginPercent * 10) / 10,
+        }
+      : {}),
     overallSellThroughPercent: Math.round(overallSellThroughPercent * 10) / 10,
     deadStockRatioPercent: 4.2, // Sample 90-day dead stock ratio
     loyaltyCustomerSharePercent: Math.round(loyaltyCustomerSharePercent * 10) / 10,

@@ -8,7 +8,7 @@
 
 ## Ne işe yarar
 
-Perakende satış performansını tek bakışta gösterir: net satış, brüt kar marjı, ortalama sepet tutarı, sepet başına adet, iade oranı, indirim oranı, satış oranı ve sadakat müşteri payı. Ayrıca beden dağılımı performansını ve indirim önerilerini listeler.
+Perakende satış performansını tek bakışta gösterir: net satış, brüt kar marjı (yalnız Maliyet görme yetkisi olana), ortalama sepet tutarı, sepet başına adet, iade oranı, indirim oranı, satış oranı ve sadakat müşteri payı. Ayrıca beden dağılımı performansını ve indirim önerilerini listeler.
 
 İndirim önerileri aktif varyantlar için iki kuraldan biriyle çıkar. (1) Son 90 günde tamamlanmış satışı olmayan ve kullanılabilir stoku en az 10 olan varyant, ölü stok sayılır ve **%30 öneri** olarak gösterilir. (2) Bunun dışında, 90 günlük satış oranı %15'in altında ve kullanılabilir stoku en az 20 olan varyant **%20 öneri** alır. Kullanılabilir stok sıfırsa öneri çıkmaz. Öneri fiyatı kendiliğinden değiştirmez; karar sizindir.
 
@@ -19,11 +19,12 @@ Perakende satış performansını tek bakışta gösterir: net satış, brüt ka
 | Ne yapılır | Yetki | Kimde açık |
 | --- | --- | --- |
 | Paneli görmek | Satış analizleri (`RETAIL_ANALYTICS_VIEW`) | Yönetici, Mağaza müdürü |
+| **Brüt Kar Marjı** kartını görmek | Maliyet görme (`COST_VIEW`) | Yönetici, Mağaza müdürü |
 
 ## Adım adım kullanım
 
 1. Tarayıcının adres çubuğuna `/retail-dashboard` yazın ya da yöneticinizden adresi isteyin.
-2. Üstteki sekiz kart son 30 günün özetidir. **Net satış** iadeler düşüldükten sonraki tutardır. **Satış oranı** son 30 günde satılan adedin, satılan adet ile bütün depolardaki kullanılabilir stokun toplamına oranıdır.
+2. Üstteki kartlar son 30 günün özetidir: Maliyet görme yetkisi olana sekiz, olmayana **Brüt Kar Marjı** olmadan yedi kart. **Net satış** iadeler düşüldükten sonraki tutardır. **Satış oranı** son 30 günde satılan adedin, satılan adet ile bütün depolardaki kullanılabilir stokun toplamına oranıdır.
 3. **Beden Dağılımı Performansı** alanında bedenlerin satış payını inceleyin.
 4. **İndirim Değerlendirme Önerileri** listesinde her ürünün mevcut stoğunu ve satış oranını görün. Liste yalnız okunur; indirimi uygulamak için fiyat listesini ayrıca değiştirin.
 
@@ -35,5 +36,5 @@ Perakende satış performansını tek bakışta gösterir: net satış, brüt ka
 
 ## İlgili kararlar
 
-- Bu sayfa için kayıtlı ayrı bir karar yoktur.
+- Karar (15 Aralık 2026): Maliyet görme yetkisi olmayan kullanıcıya stok maliyeti toplamları, maliyet dağılımı ve brüt kâr gösterilmez; ana sayfada yerine potansiyel satış değeri görünür. Gerekçe: bu rakamlar alış fiyatından hesaplanır ve maliyeti ele verebilir. Bedeli: Maliyet görme yetkisi verilmemiş müdür ana sayfadaki stok maliyeti kartını görmez.
 - Kararların tamamı: [KARARLAR.md](../KARARLAR.md)

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { BarcodeType, Prisma } from '@prisma/client';
 import { prisma, runAsTenant } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+import { canViewCost } from '@/lib/cost-visibility';
 import { validateBarcodeFormat } from '@/lib/barcode/barcode-engine';
 import { calculateEan13Checksum } from '@/lib/services/product-service';
 import { Cell, Column, parsePrice, readTable, TableRow } from '@/lib/import/table';
@@ -363,7 +364,11 @@ async function planAndApply(db: Prisma.TransactionClient, auth: AuthContext, row
       const changes = [...productChanges];
       const before = current(variant);
       if (before.price !== row.price) changes.push(`Satış fiyatı: ${before.price} → ${row.price}`);
-      if (before.cost !== row.cost) changes.push(`Alış fiyatı: ${before.cost} → ${row.cost}`);
+      if (before.cost !== row.cost) {
+        // The preview reaches the user as text, past apiRoute's filter, so the stored price is named only to COST_VIEW.
+        // Worded without a tense: the same line reports the change after it is applied.
+        changes.push(canViewCost(auth) ? `Alış fiyatı: ${before.cost} → ${row.cost}` : `Yeni alış fiyatı: ${row.cost}`);
+      }
 
       const salePrice = override(row.price, basePrice);
       const costPrice = override(row.cost, baseCost);

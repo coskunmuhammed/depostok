@@ -14,7 +14,8 @@ export interface VariantOption {
   label: string;
   sku: string;
   barcodes: string[];
-  cost: number;
+  /** Null when the server left the purchase and cost price out, for a user without COST_VIEW. */
+  cost: number | null;
   vatRate: number;
   stock: { locationId: string; locationCode: string; warehouseId: string; available: number }[];
 }
@@ -30,7 +31,7 @@ export async function fetchVariantOptions(): Promise<VariantOption[]> {
         label: `${product.name} (${v.color} - ${v.size}) · ${v.variantSku}`,
         sku: v.variantSku,
         barcodes: v.barcodes.map((b: any) => b.code),
-        cost: Number(v.costPrice ?? product.purchasePrice ?? 0),
+        cost: v.costPrice != null ? Number(v.costPrice) : product.purchasePrice != null ? Number(product.purchasePrice) : null,
         vatRate: Number(product.vatRate ?? 20),
         stock: v.stockBalances.map((b: any) => ({
           locationId: b.locationId,

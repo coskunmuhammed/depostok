@@ -37,12 +37,13 @@ Varsayılan rollerde `REPLENISHMENT_VIEW` ve `REPLENISHMENT_CREATE` **Yönetici*
 4. Transfer önerilecek satırları işaretleyin (**Seç** kutusu, satırdaki SKU'ya göre adlandırılmıştır).
 5. Ya **Seçilenlerden Transfer Taslağı Oluştur (n)** ya da **Satın Alma Siparişi Oluştur**'a basın.
    - Transfer taslağı için ekran bir **Evrak No** gösterir; taslak stok hareketi olarak kaydedilir.
-   - Satın alma siparişi için açılan formda **Tedarikçi Firma** ve **Teslim Edilecek Depo** seçilir, her satırda **Sipariş Miktarı** girilir ve **Sipariş Taslağını Kaydet**'e basılır. Yukarıdaki yetki notu geçerlidir.
+   - Satın alma siparişi için açılan formda **Tedarikçi Firma** ve **Teslim Edilecek Depo** seçilir, her satırda **Sipariş Miktarı** girilir ve **Sipariş Taslağını Kaydet**'e basılır. Yukarıdaki yetki notu geçerlidir. Maliyet görme (`COST_VIEW`) yetkisi olmayan kullanıcıda her satırda boş bir **Birim maliyet** kutusu da çıkar; birim maliyeti siz yazarsınız (`152,50` gibi) ve sipariş bu fiyatla kaydedilir. Yetkisi olanda kutu çıkmaz ve sipariş ürünün kayıtlı maliyetiyle kaydedilir.
 
 Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bir stok hareketi olarak yazılır. Bu ekranda taslağı stoğa geçiren bir düğme yoktur.
 
 ## Sık hatalar
 
+- **"Birim maliyet girin: <SKU>"** Maliyet görme yetkiniz olmadığı için o satırın birim maliyetini yazmanız gerekir.
 - **Ekranı menüde bulamıyorum.** Bu ekranın menü bağlantısı yoktur; adresini doğrudan açın.
 - **"Lütfen ana depoda stoğu olan en az bir ürün seçiniz."** Seçilen satırların ana depoda kullanılabilir stoku yok; önce ana depoya mal girin. Ana depo karantina rafındaki hasarlı ürün bu stoka sayılmaz.
 - **"Transfer için bir ana depo ve şubeye bağlı bir mağaza deposu gereklidir."** Seçilen şubede mağaza deposu tanımlı değil ya da ana depo yok. Depo tanımlarını kontrol edin.
@@ -56,5 +57,6 @@ Transfer taslağı kaydedilirken stok değişmez: kayıt `Bekliyor` durumunda bi
 
 ## İlgili kararlar
 
+- Karar (15 Aralık 2026): Maliyet görme yetkisi (`COST_VIEW`) yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; kasiyer, satış personeli, depo personeli ve sayım personeli görmez. Gerekçe: müdürün satın alma, iade ve ikmal formları alış fiyatıyla dolar ve stok değerlemesini maliyetle görür. Bedeli: maliyeti yöneticinin yanında müdür de görür.
 - [Stok bildirimleri](../KARARLAR.md#stok-bildirimleri): yeniden sipariş uyarısının formülü (son 30 günün günlük çıkışı × 7 gün + kritik seviye). Bu formül ikmal önerisinin hesabında kullanılmaz.
 - [Depodan mağazaya taşıma](../KARARLAR.md#stok-bildirimleri): taşınan ürünün satış hızına sayılmaması.

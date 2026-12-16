@@ -233,10 +233,11 @@ describe('role permissions', () => {
     expect(await owner.rolePermission.count()).toBe(before);
   });
 
-  it('lets the administrator give a role the cost view the till checks, which no role starts with', async () => {
+  // The manager starts with it (decided 15 December 2026, see docs/KARARLAR.md); the other roles are given it here.
+  it('lets the administrator give a role the cost view the till checks, which only the manager starts with', async () => {
     const cashier = await roleNamed('CASHIER');
     const holders = (await roles()).filter((r) => r.name !== 'ADMIN' && r.permissions.includes('COST_VIEW'));
-    expect(holders).toEqual([]);
+    expect(holders.map((r) => r.name)).toEqual(['MANAGER']);
     expect((await save(cashier.id, [...cashier.permissions, 'COST_VIEW'])).status).toBe(200);
     expect((await roleNamed('CASHIER')).permissions).toContain('COST_VIEW');
   });

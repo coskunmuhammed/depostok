@@ -32,7 +32,7 @@ Varsayılan rollerde `PRODUCT_CREATE` **Yönetici** ve **Mağaza müdürü** rol
 1. **Ürünler** sekmesinde **Boş şablon** satırındaki **Excel (.xlsx)** ya da **CSV** bağlantısından şablonu indirin. Başlık satırını değiştirmeyin.
 2. Her satıra bir çeşit yazın: **Ürün Kodu**, **Ürün Adı**, **Beden**, **Renk**, **Alış Fiyatı**, **Satış Fiyatı** zorunludur; **Marka**, **Kategori**, **Barkod**, **KDV %** isteğe bağlıdır.
 3. Dosyayı seçin (`.xlsx` ya da UTF-8 / Windows-1254 kodlu `.csv`; CSV ayraçı `;`, `,` ya da sekme olabilir). En çok 5 MB ve 5000 satır.
-4. **Önizle**'ye basın. Hata yoksa özet, kaç ürünün eklenip kaç ürünün güncelleneceğini gösterir.
+4. **Önizle**'ye basın. Hata yoksa özet, kaç ürünün eklenip kaç ürünün güncelleneceğini gösterir. Alış fiyatı değişecek satırın **Açıklama** sütunu, Maliyet görme (`COST_VIEW`) yetkisi olan kullanıcıya eski ve yeni fiyatı (`Alış fiyatı: 100 → 120`), yetkisi olmayana yalnız yeni fiyatı (`Yeni alış fiyatı: 120`) yazar.
 5. Önizleme temizse **İçe Aktar**'a basın.
 
 Barkod boş bırakılırsa her çeşit için mağaza içi bir EAN-13 üretilir.

@@ -8,6 +8,8 @@ export interface DashboardSummaryParams {
   warehouseId?: string;
   dateFrom?: string;
   dateTo?: string;
+  /** Whether the reader may see cost (COST_VIEW); without it the stock cost total and the cost distributions are left out. */
+  costVisible?: boolean;
 }
 
 export async function getDashboardSummary({
@@ -15,6 +17,7 @@ export async function getDashboardSummary({
   warehouseId,
   dateFrom,
   dateTo,
+  costVisible = false,
 }: DashboardSummaryParams) {
   const whereWarehouse = warehouseId ? { warehouseId } : {};
   const whereTenant = { tenantId };
@@ -193,7 +196,8 @@ export async function getDashboardSummary({
     totalSellableStock,
     totalReservedStock,
     totalQuarantineStock,
-    totalStockCost,
+    // undefined, so that a JSON answer leaves these keys out.
+    totalStockCost: costVisible ? totalStockCost : undefined,
     potentialSalesValue,
     criticalStockCount,
     outOfStockCount,
@@ -204,8 +208,8 @@ export async function getDashboardSummary({
     pendingGoodsReceipts,
     pendingCountSessions,
     invoiceMatchErrors,
-    categoryDistribution: Object.entries(categoryCostMap).map(([name, value]) => ({ name, value })),
-    brandDistribution: Object.entries(brandCostMap).map(([name, value]) => ({ name, value })),
+    categoryDistribution: costVisible ? Object.entries(categoryCostMap).map(([name, value]) => ({ name, value })) : undefined,
+    brandDistribution: costVisible ? Object.entries(brandCostMap).map(([name, value]) => ({ name, value })) : undefined,
     activityStream,
   };
 }

@@ -1,6 +1,7 @@
 import { prisma, withTenantTransaction } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
 import { AppError } from '@/lib/errors/app-error';
+import { canViewCost } from '@/lib/cost-visibility';
 
 export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: string) {
   return withTenantTransaction(auth.tenantId, async (tx) => {
@@ -41,7 +42,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
     const product = variant.product;
 
     const canViewPrice = auth.permissions.includes('PRICE_VIEW') || auth.roles.includes('ADMIN');
-    const canViewCost = auth.permissions.includes('COST_VIEW') || auth.roles.includes('ADMIN');
+    const costVisible = canViewCost(auth);
 
     // Total Stock across warehouses
     const totalStock = variant.stockBalances.reduce((sum, b) => sum + b.quantity, 0);
@@ -68,7 +69,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
         categoryName: product.category?.name || 'Kategorisiz',
         imageUrl: product.mainImageUrl || product.images[0]?.url || null,
         salePrice: canViewPrice ? Number(product.salePrice) : null,
-        purchasePrice: canViewCost ? Number(product.purchasePrice) : null,
+        purchasePrice: costVisible ? Number(product.purchasePrice) : null,
         vatRate: Number(product.vatRate),
       },
       variant: {
@@ -77,7 +78,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
         size: variant.size,
         color: variant.color,
         barcode: barcodeRecord.code,
-        costPrice: canViewCost && variant.costPrice !== null ? Number(variant.costPrice) : null,
+        costPrice: costVisible && variant.costPrice !== null ? Number(variant.costPrice) : null,
       },
       stock: {
         total: totalStock,
@@ -85,7 +86,7 @@ export async function lookupProductByBarcode(auth: AuthContext, barcodeCode: str
       },
       permissions: {
         canViewPrice,
-        canViewCost,
+        canViewCost: costVisible,
       },
     };
   });

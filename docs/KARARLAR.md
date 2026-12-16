@@ -82,6 +82,8 @@ Gerekçe sütununda, proje sahibi ayrıca bir neden belirtmediyse seçilen seçe
 | --- | --- | --- | --- |
 | 13 Aralık 2026 | Yönetici, rollerin yetkilerini ekrandan ekleyip çıkarabilir. | Hangi rolün ne yapabileceğine mağazanın yöneticisi karar versin. Sonradan eklenen bir yetki de kimseye sorulmadan bir role verilmesin. | Uygulandı |
 | 14 Aralık 2026 | Kasaya nakit giriş-çıkışı yetkisi yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; diğer rollere "Rol yetkileri" ekranından verilir. | Çekmece parası müdürde kalır ve müdür için ek ayar gerekmez. Bedeli: kasiyer bu hareketi kendisi kaydedemez. | Uygulandı |
+| 15 Aralık 2026 | Ürünün alış fiyatını ve çeşidin maliyetini görme yetkisi (Maliyet görme, `COST_VIEW`) yeni kurulan mağazada yöneticinin yanında mağaza müdüründe de açık başlar; kasiyer, satış personeli, depo personeli ve sayım personeli görmez. Daha önce `/setup` ile kurulmuş mağazada müdüre "Rol yetkileri" ekranından verilir. | Müdürün satın alma siparişi, tedarikçi iadesi ve ikmal formları bugünkü gibi alış fiyatıyla dolar; stok değerlemesini maliyetle görür. Bedeli: maliyeti yöneticinin yanında müdür de görür. | Uygulandı |
+| 15 Aralık 2026 | Maliyet görme yetkisi olmayan kullanıcıya ana sayfa toplam stok maliyetini ve kategori ve marka maliyet dağılımını, perakende analizi brüt kârı göstermez; ana sayfa maliyet kartının yerinde potansiyel satış değerini gösterir. | Bu rakamlar alış fiyatından hesaplanır; Raporlar ekranındaki stok değerlemesi de maliyeti bu kullanıcıya göstermez. Bedeli: "Maliyet görme" yetkisi verilmemiş müdür ana sayfadaki stok maliyeti kartını kaybeder. | Uygulandı |
 
 ## Mobil sayım
 

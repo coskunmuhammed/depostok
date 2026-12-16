@@ -7,6 +7,7 @@ import { api } from '@/lib/client/api';
 import { postJson, fetchVariantOptions, VariantOption } from './api';
 import { fieldClass } from './wizard';
 import { FormError } from '@/components/ui/FormError';
+import { parseMoneyInput, MONEY_INPUT_HINT, UNIT_PRICE_DECIMALS } from '@/lib/utils/currency-parser';
 
 const OPEN_ORDER_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED'];
 
@@ -34,11 +35,16 @@ export function ReplenishmentOrderForm({
   const [supplierId, setSupplierId] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  // Typed unit costs, for the products whose purchase price the server left out.
+  const [costs, setCosts] = useState<Record<string, string>>({});
   const [onOrder, setOnOrder] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    // Only the mounted run sets the defaults. In development React runs this effect twice; if both runs
+    // set them, the run answering second would overwrite quantities typed after the first answered.
+    let current = true;
     Promise.all([
       api<any[]>('/api/supplier'),
       api<any[]>('/api/v1/warehouses'),
@@ -46,6 +52,7 @@ export function ReplenishmentOrderForm({
       api<any[]>('/api/v1/purchase-orders'),
     ])
       .then(([s, w, v, orders]) => {
+        if (!current) return;
         const open = openOrderQuantities(orders);
         setOnOrder(open);
         // What the store is short of after open orders and what the main warehouse can transfer.
@@ -69,15 +76,33 @@ export function ReplenishmentOrderForm({
         setVariants(v);
         setWarehouseId(w.find((x) => x.type === 'MAIN_WAREHOUSE')?.id ?? '');
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (current) setError(e.message);
+      });
+    return () => {
+      current = false;
+    };
     // Defaults are computed once, so a parent re-render cannot overwrite typed quantities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const costUnknown = (variantId: string) => variants.find((v) => v.id === variantId)?.cost === null;
+  const typedCost = (variantId: string) => parseMoneyInput(costs[variantId] ?? '', UNIT_PRICE_DECIMALS);
 
   const submit = async () => {
     const ordered = suggestions.filter((s) => quantities[s.variantId] > 0);
     if (!supplierId || !warehouseId || ordered.length === 0) {
       setError('Tedarikçi, depo ve en az bir üründe sipariş miktarı gereklidir.');
+      return;
+    }
+    // The order cannot be edited once saved, so an unknown cost is asked for rather than sent as 0.
+    const unpriced = ordered.find((s) => costUnknown(s.variantId) && typedCost(s.variantId) === null);
+    if (unpriced) {
+      setError(
+        (costs[unpriced.variantId] ?? '').trim() === ''
+          ? `Birim maliyet girin: ${unpriced.variantSku}`
+          : `Birim maliyet anlaşılmadı: ${unpriced.variantSku}. ${MONEY_INPUT_HINT}`
+      );
       return;
     }
     setSubmitting(true);
@@ -94,7 +119,7 @@ export function ReplenishmentOrderForm({
             productId: variant.productId,
             variantId: s.variantId,
             orderedQuantity: quantities[s.variantId],
-            unitCost: variant.cost,
+            unitCost: variant.cost ?? typedCost(s.variantId),
             vatRate: variant.vatRate,
           };
         }),
@@ -129,6 +154,11 @@ export function ReplenishmentOrderForm({
       <p className="text-slate-500">
         Miktar, mağaza hedefinden mağazadaki, yoldaki, ana depodaki ve açık siparişteki adetler düşülerek önerilir. 0 kalan ürünler siparişe eklenmez.
       </p>
+      {suggestions.some((s) => costUnknown(s.variantId)) && (
+        <p className="text-amber-700">
+          Alış fiyatını görme yetkiniz olmadığı için birim maliyeti siz girin; sipariş bu fiyatla kaydedilir.
+        </p>
+      )}
       {suggestions.map((s) => (
         <label key={s.variantId} className="flex items-center justify-between gap-3">
           <span>
@@ -146,6 +176,17 @@ export function ReplenishmentOrderForm({
             onChange={(e) => setQuantities({ ...quantities, [s.variantId]: Math.max(0, parseInt(e.target.value) || 0) })}
             className="w-24 border border-slate-300 rounded-lg p-2 font-bold text-slate-900"
           />
+          {costUnknown(s.variantId) && (
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Birim maliyet ₺"
+              aria-label={`Birim Maliyet (₺): ${s.variantSku}`}
+              value={costs[s.variantId] ?? ''}
+              onChange={(e) => setCosts({ ...costs, [s.variantId]: e.target.value })}
+              className="w-28 border border-slate-300 rounded-lg p-2 font-bold text-slate-900"
+            />
+          )}
         </label>
       ))}
       <div className="flex justify-end pt-3 border-t border-slate-200">
