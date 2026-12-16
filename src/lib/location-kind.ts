@@ -16,7 +16,8 @@ interface ShelfFlags {
   locationPurpose?: string | null;
 }
 
-// Older rows (the POS test lab's) mark quarantine by purpose as well as by the flag, so either counts.
+// The return lookup, the overview and the stock screen already treat either column as quarantine, so either counts
+// here too.
 export function isQuarantineLocation(location: ShelfFlags) {
   return location.isQuarantine === true || location.locationPurpose === 'QUARANTINE';
 }

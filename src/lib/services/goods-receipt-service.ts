@@ -241,7 +241,7 @@ export async function completeGoodsReceipt(
           })
         : null;
 
-    if (!defaultLocation && !input.quarantineLocationId) {
+    if (!defaultLocation && !input.quarantineLocationId && !warehouseQuarantine) {
       throw new AppError('Depo için raflı hedef lokasyon bulunamadı.');
     }
 
