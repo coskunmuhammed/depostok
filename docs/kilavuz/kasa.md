@@ -100,7 +100,16 @@ Yazar kasa bağlı kasada ödeme ve fiş akışı başkadır ([yazar kasa](yazar
 1. Alt çubukta **Satış İadesi**'ne basın.
 2. **SATIŞ İADE MODÜLÜ** penceresinde satış numarasını yazın (örn. `SAL-…`) ve **Satış Bul**'a basın.
 3. İade edilecek her satır için **İade Adedi** kutusuna adedi yazın.
-4. Ürün hasarlıysa satırdaki **Hasarlı (Karantinaya)** kutusunu işaretleyin. Hasarlı ürün, satışın deposundaki karantina konumuna girer. O depoda karantina konumu yoksa iade alınmaz: işlem depo adını anan bir hatayla durur ve stok yazılmaz. Ürün sağlamsa «Hasarlı» işaretini kaldırıp iadeyi tamamlayın. Ürün hasarlıysa ve depoda karantina konumu yoksa iade şimdilik alınamaz; bkz. [Bilinen sorunlar](#bilinen-sorunlar).
+4. Ürün hasarlıysa satırdaki **Hasarlı (Karantinaya)** kutusunu işaretleyin. Hasarlı ürün, satışın deposundaki karantina rafına girer ve satılabilir stoğa yazılmaz. O depoda karantina rafı yoksa iade alınmaz: işlem depo adını anan bir hatayla durur ve stok yazılmaz. Ürün sağlamsa «Hasarlı» işaretini kaldırıp iadeyi tamamlayın.
+
+   Depoda karantina rafı yoksa, `SETTINGS_MANAGE` yetkisi olan bir kullanıcı (yönetici) önce rafı ekler:
+
+   1. **Ayarlar** > **Şube, Depo ve Kasa** sekmesinde **Raflar** bölümüne gidin.
+   2. **Yeni raf** formunda **Depo** olarak satışın deposunu seçin; **Bölge**, **Koridor**, **Raf** ve **Kat** alanlarını doldurun (örn. `K`, `01`, `01`, `01`).
+   3. **Raf türü** olarak **Karantina (satılamaz)** seçin ve **Raf Ekle**'ye basın. Raf listede «Karantina (satılamaz)» işaretiyle görünür.
+   4. İade penceresine dönüp iadeyi yeniden deneyin.
+
+   Örnek veriyle ya da `/setup` ile kurulan mağazanın deposunda karantina rafı yoktur. Ayrıntı: [karantina rafı eklemek](ayarlar.md#karantina-rafı-eklemek) ve [karantina rafı kuralı](../kurallar.md#karantina-rafı).
 5. Pencerenin ortasındaki iade dökümünü kontrol edin. Alıcı VKN'li bir işletmeyse çıkan **Alıcının iade faturası numarası** kutusuna fatura numarasını yazın.
 6. **İadeyi Tamamla ve Stok Artır**'a basın. İade kaydedilir ve iade edilen adetler stoğa eklenir.
 
@@ -145,7 +154,6 @@ Yazar kasada fiş bekleyen bir satış varsa kasa kapanmaz; uygulama «Yazar kas
 
 Bu bölüm kılavuz yazılırken kodda doğrulanan ve henüz düzeltilmemiş sorunları listeler. Düzeltilince ilgili madde kaldırılır.
 
-- **Hasarlı ürünlü iade, depoda karantina konumu yoksa alınamaz.** Panelde karantina konumu açan bir ekran yok: raf ekleme ekranı karantina işareti koymaz, mal kabul sihirbazı yalnız var olan rafları seçer. Örnek veriyle ya da `/setup` ile kurulan depolarda karantina konumu da yoktur. Bu durumda iade penceresi «Hasarlı ürün iadesi alınamaz: «<depo adı>» deposunda karantina lokasyonu yok…» iletisini iade dökümünün yanında gösterir ve stok yazılmaz. Ayrıntı: [kurallar](../kurallar.md#kasa-müşteri-ve-gün-sonu).
 - **Esc, «Satış İadesi», «Kasa Oturumunu Aç» ve «Kasa Oturumunu Kapat» pencerelerini kapatmaz.** Bu pencereleri × düğmesiyle kapatın. Bu pencereler açıkken sepette ürün varsa Esc, sepeti temizleyip temizlemeyeceğinizi sorar; bu soruda **İptal**'e basın.
 - **Satış fişinde kasa ve kasiyer adı yanlış görünebilir.** Fiş, kasa kodu yerine `KASA-TEST-01 / Test Kasiyer` yazabilir. Fişin doğru kasa ve kasiyer adını taşıdığını kontrol edin.
 
