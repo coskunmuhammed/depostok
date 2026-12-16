@@ -1,4 +1,4 @@
-// Kullanım kılavuzu için örnek satın alma verisi yükler: tedarikçi, sipariş, mal kabul, fatura ve iade.
+// Kullanım kılavuzu için örnek ürün, satın alma verisi ve kasa stoku yükler: ürünler, tedarikçi, sipariş, mal kabul, fatura ve iade.
 // Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
 // ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Kasa sepetindeki üç
 // örnek ürüne kasa konumunda açılış stoku da girer. Tekrar çalıştırmak var olan kaydı yinelemez; yalnız eksik
@@ -8,6 +8,8 @@
 import { PrismaClient } from '@prisma/client';
 import { prisma, runAsTenant } from '@/lib/prisma';
 import { seedPosTestData } from '@/lib/services/pos-test-seed-service';
+import { createProduct, generateProductVariants } from '@/lib/services/product-service';
+import { ORNEK_SKU_ONEKI, ORNEK_URUNLER, ornekUrunKodu } from './kilavuz-ornek-urunler';
 import { createSupplier } from '@/lib/services/supplier-service';
 import {
   createPurchaseOrder,
@@ -56,6 +58,8 @@ async function main(): Promise<void> {
 }
 
 async function veriYaz(tenantId: string, userId: string): Promise<void> {
+  await ornekUrunleriYaz(tenantId, userId);
+
   const mevcut = await prisma.supplier.findFirst({ where: { tenantId, company: TEDARIKCI_ADI } });
   if (mevcut) {
     // Önceki çalıştırmada satın alma verisi yazılmış; kasa stoku eksikse yalnız o eklenir.
@@ -68,7 +72,7 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
   await seedPosTestData(tenantId);
 
   const varyantlar = await prisma.productVariant.findMany({
-    where: { tenantId, product: { isDeleted: false } },
+    where: { tenantId, product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } },
     include: { product: true },
     orderBy: { variantSku: 'asc' },
     take: 3,
@@ -210,6 +214,27 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
   console.log('Örnek satın alma verisi yüklendi: 1 tedarikçi, 2 sipariş, 1 mal kabul, 2 fatura, 1 iade.');
 }
 
+// Örnek ürünleri (kilavuz-ornek-urunler.ts) ürün servisiyle açar; var olanı yinelemez. Test laboratuvarının tohum
+// ürünleri kullanılmaz, çünkü görüntülerde test adları çıkardı.
+async function ornekUrunleriYaz(tenantId: string, userId: string): Promise<void> {
+  for (const urun of ORNEK_URUNLER) {
+    const mainSku = ornekUrunKodu(urun.kod);
+    const mevcut = await prisma.product.findUnique({ where: { tenantId_mainSku: { tenantId, mainSku } } });
+    if (mevcut) continue;
+    const yeni = await createProduct({
+      tenantId,
+      userId,
+      name: urun.ad,
+      mainSku,
+      purchasePrice: urun.alisFiyati,
+      salePrice: urun.satisFiyati,
+      vatRate: 20,
+      criticalStockLevel: 5,
+    });
+    await generateProductVariants({ tenantId, userId, productId: yeni.id, sizes: [urun.beden], colors: [urun.renk] });
+  }
+}
+
 // Kasa ekranının sepetine okutulan ilk örnek ürünlerin, kasanın kendi konumunda stoğu olsun diye kasa konumuna
 // açılış stoku girer. Bakiyesi pozitif olan ürüne dokunulmaz, böylece tekrar çalıştırma yeni stok ya da denetim kaydı yazmaz.
 async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
@@ -217,7 +242,7 @@ async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
   if (!kasa) throw new Error(`${KASA_KODU} kasası bulunamadı; kasa stoku yazılamadı.`);
 
   const barkodlar = await prisma.barcode.findMany({
-    where: { tenantId, variant: { product: { isDeleted: false } } },
+    where: { tenantId, variant: { product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } } },
     orderBy: { code: 'asc' },
     take: KASA_SEPET_ADEDI,
     select: { variantId: true },

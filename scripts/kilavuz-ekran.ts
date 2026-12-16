@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
+import { ORNEK_SKU_ONEKI } from './kilavuz-ornek-urunler';
 
 const DEPO_KOKU = path.resolve(__dirname, '..');
 const ORNEK_VERI_BETIGI = path.join(DEPO_KOKU, 'scripts', 'kilavuz-veri.ts');
@@ -77,7 +78,7 @@ async function kasaHazirla(sayfa: Page, veritabani: PrismaClient): Promise<void>
   }
 
   const barkodlar = await veritabani.barcode.findMany({
-    where: { tenant: { code: SEED_KIRACI_KODU }, variant: { product: { isDeleted: false } } },
+    where: { tenant: { code: SEED_KIRACI_KODU }, variant: { product: { isDeleted: false, mainSku: { startsWith: ORNEK_SKU_ONEKI } } } },
     orderBy: { code: 'asc' },
     take: KASA_SEPET_ADEDI,
     select: { code: true },

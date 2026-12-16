@@ -94,7 +94,7 @@ Belge betikleri `package.json` dışındadır:
 | --- | --- |
 | `npx ts-node --compiler-options '{"module":"CommonJS"}' scripts/roller-tablosu-yaz.ts` | [roller.md](roller.md) içindeki rol tablosunu koddan yeniden yazar |
 | `node --env-file-if-exists=.env ./node_modules/ts-node/dist/bin.js --compiler-options '{"module":"CommonJS"}' scripts/kilavuz-ekran.ts` | Önce örnek satın alma verisini yükler (kilavuz-veri.ts), sonra seed verisiyle çalışan yerel uygulamadan kılavuz ekran görüntülerini `docs/kilavuz/ekran` klasörüne çeker; her ekran yükleme iskeleti kalkana kadar beklenir (`KILAVUZ_YUKLEME_ZAMAN_ASIMI_MS`, varsayılan 30000). Kasa ekranında kasa oturumu kapalıysa 500 ₺ açılış nakdiyle bir oturum açılır ve üç örnek ürün barkodla sepete okutulur; satış tamamlanmaz. Asılı kalan bir ekranda betik o ekranın görüntüsünü kaydetmez ve çıkar; bu durumda hata mesajı, iskelet mesajı yerine Playwright'ın sayfa yükleme zaman aşımı mesajıdır. Uygulama ayakta olmalıdır |
-| `node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts` | Kılavuz ekran görüntüleri için örnek satın alma, fatura ve iade verisini uygulamanın servisleriyle ekler; kasa sepeti için ilk üç örnek ürüne kasa konumunda açılış stoku girer. İkinci çalıştırmada bir şey eklemez |
+| `node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts` | Kılavuz ekran görüntüleri için örnek ürünleri (`scripts/kilavuz-ornek-urunler.ts`), satın alma, fatura ve iade verisini uygulamanın servisleriyle ekler; kasa sepeti için ilk üç örnek ürüne kasa konumunda açılış stoku girer. İkinci çalıştırmada bir şey eklemez |
 
 ## Testler
 
