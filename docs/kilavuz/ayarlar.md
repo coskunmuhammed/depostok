@@ -48,7 +48,7 @@ Gün sonunda kasa farkı bu tutarı aşarsa yönetici onayı istenir. Yeni kurul
 
 ### Karantina rafı eklemek
 
-Hasarlı ürün satılabilir stoktan ayrı, karantina rafında tutulur: kasadaki hasarlı iade ve mal kabuldeki hasarlı adetler deponun karantina rafına girer. Karantina rafı her depoya ayrı eklenir.
+Hasarlı ürün satılabilir stoktan ayrı, karantina rafında tutulur: kasadaki hasarlı iade ve mal kabuldeki hasarlı adetler deponun karantina rafına girer. Karantina rafı her depoya ayrı eklenir. Depoda karantina rafı yoksa kasa hasarlı ürünlü iadeyi almaz ve mal kabul sihirbazı hasarlı adetli kabulü kesinleştirmez.
 
 1. **Şube, Depo ve Kasa** sekmesinde **Raflar** bölümünün altındaki **Yeni raf** formunu bulun.
 2. **Depo**'yu seçin; **Bölge**, **Koridor**, **Raf** ve **Kat** alanlarını doldurun, ör. `K`, `01`, `01`, `01`.
