@@ -4,13 +4,7 @@ import { MovementType } from '@prisma/client';
 import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
-
-// Damaged stock waits on a quarantine shelf and the till never sells it, so it must neither hide a store's shortage
-// nor be offered as transfer stock from the main warehouse. Either quarantine column marks such a shelf, as in the
-// return lookup, the overview and the stock screen.
-function isSaleShelf(location: { isSellable: boolean; isQuarantine: boolean; locationPurpose: string }) {
-  return location.isSellable && !location.isQuarantine && location.locationPurpose !== 'QUARANTINE';
-}
+import { isSaleShelf } from '@/lib/location-kind';
 
 export interface ReplenishmentSuggestion {
   variantId: string;
