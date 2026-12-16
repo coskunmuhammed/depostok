@@ -37,7 +37,7 @@ Mağaza müdürü kullanıcı listesini görür ama rol yetkilerini değiştirem
 
 1. Sayfanın sağ üstündeki **Rol yetkileri** düğmesine basın ya da adresi `/users/roles` yapın.
 2. Üstteki sekmelerden rolü seçin: **Mağaza müdürü**, **Kasiyer**, **Satış personeli**, **Depo personeli**, **Sayım personeli**. Yönetici rolü her yetkiye sahiptir ve değiştirilemez.
-3. Yetki kutusunu işaretleyin ya da kaldırın. Listede yalnızca sunucunun denetlediği yetkiler bulunur; `USER_CREATE` bu istisnadır, bkz. Bilinen durum.
+3. Yetki kutusunu işaretleyin ya da kaldırın. Listede yalnızca sunucunun denetlediği yetkiler bulunur. Bu yüzden «Kullanıcı ekleme» (`USER_CREATE`) kutusu yoktur; yeni kullanıcı eklemek **Kullanıcı, PIN ve rol yetkisi yönetimi** (`USER_MANAGE`) ister.
 4. **Yetkileri Kaydet**'e basın. Rol yetkilerini mağaza yöneticisi belirler.
 
 ### Yönetici PIN'i atamak
@@ -59,7 +59,7 @@ PIN mağazada tekildir: iki kullanıcı aynı PIN'i taşıyamaz. PIN'i kaldırma
 - **Müdür alış fiyatını görmüyor.** Maliyet görme yetkisi (`COST_VIEW`) yeni kurulan mağazada yöneticide ve müdürde açık gelir. Daha önce kurulmuş mağazada müdüre bu yetkiyi yönetici Rol yetkileri ekranından verir.
 - **Kasiyer kasaya nakit giriş-çıkışı yapamıyor.** Nakit giriş-çıkış yetkisi yeni kurulan mağazada yöneticide ve müdürde açık gelir; kasiyerde kendiliğinden yoktur. Yönetici bu yetkiyi Rol yetkileri ekranından verebilir.
 
-**Bilinen durum:** Yeni kullanıcı ekleme, sunucuda `USER_MANAGE` ister; `USER_CREATE` yetkisi hiçbir isteği denetlemez. Bu yüzden Rol yetkileri ekranındaki `USER_CREATE` kutusunu kapatmak ekleme işlemini kapatmaz.
+**Bilinen durum:** Sunucu `USER_CREATE` yetkisini denetlemez; bu yüzden «Kullanıcı ekleme» kutusu Rol yetkileri ekranında listelenmez. Bu yetkiyi daha önce bir rolde işaretlemiş mağazada işaret veritabanında kalır, ama ekranda görünmez ve hiçbir işlemi açmaz. Rol yetkilerini kaydetmek bu işareti silmez.
 
 
 ## Roller ve varsayılan yetkiler
