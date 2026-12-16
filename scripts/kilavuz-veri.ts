@@ -1,7 +1,7 @@
 // Kullanım kılavuzu için örnek veri yükler: marka, kategoriler ve kategorili ürünler, düşük stoklu bir ürün, örnek müşteri
 // ve kampanya, tedarikçi, satın alma, mal kabul, fatura, iade ve kasa sepetinin açılış stoku.
 // Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır. `prisma db seed` yönetici hesabını, ana depoyu
-// (DEPO-MAIN), rafı (A-01-01-01) ve kasayı (KASA-01) kurar; örnek ürünleri, markayı ve kategorileri bu betik açar.
+// (DEPO-MAIN), rafı (A-01-01-01) ve kasayı (KASA-01) kurar; örnek ürünleri ve kategorileri bu betik açar; markayı taban seed'den kullanır, yoksa açar.
 // Müşteriyi doğrudan yazar, kampanyayı createCampaign servisiyle açar. Tekrar çalıştırmak var olan kaydı yinelemez;
 // yalnız eksik kasa ve düşük stok girişlerini tamamlar.
 // Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
