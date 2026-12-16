@@ -37,6 +37,10 @@ Tabloda bir hücredeki ✓, o rolün varsayılan olarak o yetkiye sahip olduğun
 
 `LABEL_PRINT` yetkisi yalnızca menüdeki **Barkod ve Etiket** bağlantısını gösterir ya da gizler; sunucu bu yetkiyi denetlemez.
 
+`REPORT_VIEW` (Raporları görme) yetkisi de yalnızca menüdeki **Raporlar** bağlantısını gösterir ya da gizler; sunucu bu yetkiyi denetlemez, bu yüzden kutusu **Rol yetkileri** ekranında yoktur. Raporlar ekranının verileri kendi yetkileriyle açılır (stok için `STOCK_VIEW`, dışa aktarma için `REPORT_EXPORT`, satış rakamları için `RETAIL_ANALYTICS_VIEW`). Bu kutuyu daha önce bir rolde işaretlemiş mağazada işaret veritabanında kalır ama hiçbir işlemi açmaz.
+
+Denetim kayıtları listesini (`GET /api/audit-logs`) `AUDIT_LOG_VIEW` (Denetim kayıtlarını görme) açar. Yönetici bu kutuyu bir rolden kaldırınca o roldeki kullanıcı bir sonraki istekte listeyi göremez; kutuyu başka bir role verince o roldeki kullanıcı, Raporlar yetkisi olmasa da listeyi görür.
+
 Yeni kullanıcı eklemek (Kullanıcılar ekranındaki **Yeni Kullanıcı Ekle**) `USER_MANAGE` (Kullanıcı, PIN ve rol yetkisi yönetimi) ister. Sunucu `USER_CREATE` yetkisini denetlemez; bu yüzden «Kullanıcı ekleme» kutusu **Rol yetkileri** ekranında yoktur. Bu kutuyu daha önce bir rolde işaretlemiş mağazada işaret veritabanında kalır ama hiçbir işlemi açmaz.
 
 <!-- roller-tablosu:baslangic -->
@@ -122,7 +126,7 @@ Yeni kullanıcı eklemek (Kullanıcılar ekranındaki **Yeni Kullanıcı Ekle**)
 | `CAMPAIGN_ANALYTICS_VIEW` | — | Rol yetkileri ekranında listelenmez | ✓ |  |  |  |  |  |
 | `POS_TEST_LAB_ACCESS` | Test | Kasa test laboratuvarı | ✓ |  |  |  |  |  |
 | `LABEL_PRINT` | — | Rol yetkileri ekranında listelenmez | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `REPORT_VIEW` | Rapor ve sistem | Raporları görme | ✓ | ✓ |  |  |  |  |
+| `REPORT_VIEW` | — | Rol yetkileri ekranında listelenmez | ✓ | ✓ |  |  |  |  |
 | `REPORT_EXPORT` | Rapor ve sistem | Rapor dışa aktarma | ✓ | ✓ |  |  |  |  |
 | `SETTINGS_MANAGE` | Rapor ve sistem | Ayarlar ve tanımlar | ✓ |  |  |  |  |  |
 | `AUDIT_LOG_VIEW` | Rapor ve sistem | Denetim kayıtlarını görme | ✓ | ✓ |  |  |  |  |
