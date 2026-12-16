@@ -100,7 +100,6 @@ describe('a quarantine shelf added from Settings', () => {
     expect(await onShelf(quarantine.id)).toBe(1);
   });
 
-  // Review finding: a warehouse whose only shelf is its quarantine shelf was refused a damaged-only receipt.
   it('takes a damaged-only receipt in a warehouse whose only shelf is the quarantine shelf', async () => {
     const depot = await warehouse('Liman Hasar Deposu', 'QRN-HASAR');
     const quarantine = await shelf(depot.id, 'K', 'QUARANTINE');
