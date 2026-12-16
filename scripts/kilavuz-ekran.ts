@@ -7,11 +7,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 
 const DEPO_KOKU = path.resolve(__dirname, '..');
 const ORNEK_VERI_BETIGI = path.join(DEPO_KOKU, 'scripts', 'kilavuz-veri.ts');
+const SEED_KIRACI_KODU = 'DIDIM-001';
+// Kasa ekranında sepete konan örnek ürünlerin barkodu sayısı.
+const KASA_SEPET_ADEDI = 3;
 const TABAN_ADRES = process.env.KILAVUZ_TABAN_ADRES ?? 'http://localhost:3000';
 const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const SIFRE = process.env.KILAVUZ_SIFRE ?? process.env.ADMIN_SEED_PASSWORD;
@@ -57,6 +60,39 @@ const EKRANLAR: Array<{ dosya: string; adres: string }> = [
   { dosya: 'denetim-kayitlari', adres: '/audit-logs' },
   { dosya: 'kasa-test-laboratuvari', adres: '/pos/test-lab' },
 ];
+
+// Kasa ekranını dolu gösterir: oturum kapalıysa bir kasa oturumu açar (yalnız bu bir satır yazılır), sonra örnek
+// ürünleri barkodla sepete okutur. Sepet tarayıcıda kalır; satış tamamlanmaz ve veritabanına satır yazılmaz.
+// Oturum zaten açıksa dokunulmaz, böylece ikinci çalıştırma yeni oturum açmaz.
+async function kasaHazirla(sayfa: Page, veritabani: PrismaClient): Promise<void> {
+  // Kasa ekranı oturum durumunu istekle alır; ilk çizimde durum «kapalı» görünür. İstekler bitmeden düğmeye bakılmaz.
+  await sayfa.waitForLoadState('networkidle', { timeout: YUKLEME_ZAMAN_ASIMI_MS });
+  const oturumAcDugmesi = sayfa.getByRole('button', { name: 'Kasa Oturumunu Aç', exact: true });
+  if ((await oturumAcDugmesi.count()) > 0) {
+    await oturumAcDugmesi.click();
+    await sayfa.getByLabel('Açılış Nakit Parası (₺)').fill('500');
+    await sayfa.getByRole('button', { name: 'Kasa Oturumunu Başlat', exact: true }).click();
+    await oturumAcDugmesi.waitFor({ state: 'detached', timeout: YUKLEME_ZAMAN_ASIMI_MS });
+  }
+
+  const barkodlar = await veritabani.barcode.findMany({
+    where: { tenant: { code: SEED_KIRACI_KODU }, variant: { product: { isDeleted: false } } },
+    orderBy: { code: 'asc' },
+    take: KASA_SEPET_ADEDI,
+    select: { code: true },
+  });
+  if (barkodlar.length < KASA_SEPET_ADEDI) {
+    throw new Error(`Kasa sepeti için ${KASA_SEPET_ADEDI} barkod gerekli; ${barkodlar.length} bulundu. Örnek veri yüklenmemiş olabilir.`);
+  }
+  const barkodGirisi = sayfa.locator('[data-scanner-capture="true"]');
+  for (const { code } of barkodlar) {
+    await barkodGirisi.fill(code);
+    await barkodGirisi.press('Enter');
+    await sayfa.getByText(`Barkod: ${code}`).first().waitFor({ timeout: YUKLEME_ZAMAN_ASIMI_MS });
+  }
+  // Son «sepete eklendi» bildirimi üst sağdaki düğmelerin üstüne biner; kapanana kadar beklenir.
+  await sayfa.getByText('sepete eklendi').first().waitFor({ state: 'detached', timeout: YUKLEME_ZAMAN_ASIMI_MS });
+}
 
 async function main(): Promise<void> {
   if (!SIFRE) {
@@ -123,6 +159,9 @@ async function main(): Promise<void> {
         .catch(() => {
           throw new Error(`${ekran.adres} ${YUKLEME_ZAMAN_ASIMI_MS} ms içinde yüklenmedi; yükleme iskeleti kaldı.`);
         });
+      if (ekran.adres === '/pos') {
+        await kasaHazirla(sayfa, veritabani);
+      }
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
       await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
       const dosya = path.join(cikti, `${ekran.dosya}.png`);
