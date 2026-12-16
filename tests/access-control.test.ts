@@ -40,6 +40,8 @@ import * as supplierReturns from '@/app/api/v1/supplier-returns/route';
 import * as invoices from '@/app/api/v1/invoices/route';
 import * as products from '@/app/api/product/route';
 import * as categories from '@/app/api/category/route';
+import * as auditLogs from '@/app/api/audit-logs/route';
+import * as role from '@/app/api/v1/roles/[id]/route';
 
 // Fixtures and checks go through the table owner; the application code under test never does.
 const owner = new PrismaClient({ datasources: { db: { url: requireEnv('DATABASE_URL') } } });
@@ -91,7 +93,7 @@ let userCount = 0;
 async function createUser(
   store: Store,
   roleName: keyof typeof DEFAULT_ROLE_PERMISSIONS,
-  options: { mustChangePassword?: boolean } = {}
+  options: { mustChangePassword?: boolean; permissions?: PermissionCode[] } = {}
 ) {
   const { tenantId } = store;
   const role = await owner.role.upsert({
@@ -99,7 +101,7 @@ async function createUser(
     update: {},
     create: { tenantId, name: roleName },
   });
-  const codes: PermissionCode[] = DEFAULT_ROLE_PERMISSIONS[roleName];
+  const codes: PermissionCode[] = options.permissions ?? DEFAULT_ROLE_PERMISSIONS[roleName];
   const rows = await owner.permission.findMany({ where: { code: { in: codes } } });
   await owner.rolePermission.createMany({
     data: rows.map((p) => ({ roleId: role.id, permissionId: p.id })),
@@ -224,6 +226,40 @@ describe('permissions come from the database', () => {
     expect(one.body.data.code).toBe(own.giftCard.code);
     expect((await call(giftCards.GET, { cookie: cashier.cookie })).status).toBe(403);
     expect((await call(giftCards.GET, { cookie: manager.cookie })).status).toBe(200);
+  });
+});
+
+// Intent (DEPO-181): the audit log list is opened by «Denetim kayıtlarını görme» (AUDIT_LOG_VIEW) as the
+// Rol yetkileri screen sets it, so taking that permission away closes the list.
+describe('the audit log list follows «Denetim kayıtlarını görme»', () => {
+  const ownLogin = (body: any, userId: string) =>
+    body.data.some((log: any) => log.action === 'LOGIN_SUCCESS' && log.entityId === userId);
+
+  it('closes for a role that keeps «Raporları görme» once the screen takes it away, and opens again', async () => {
+    const roleName = `MUDUR_${run}`;
+    const user = await createUser(own, roleName, { permissions: DEFAULT_ROLE_PERMISSIONS.MANAGER });
+    const { id } = await owner.role.findUniqueOrThrow({ where: { tenantId_name: { tenantId: own.tenantId, name: roleName } } });
+    const without = DEFAULT_ROLE_PERMISSIONS.MANAGER.filter((code) => code !== 'AUDIT_LOG_VIEW');
+
+    const before = await call(auditLogs.GET, { cookie: user.cookie });
+    expect(before.status).toBe(200);
+    expect(ownLogin(before.body, user.id)).toBe(true);
+
+    expect((await call(role.PUT, { cookie: admin.cookie, method: 'PUT', id, body: { permissions: without } })).status).toBe(200);
+    const held = await owner.rolePermission.findMany({ where: { roleId: id }, include: { permission: true } });
+    expect(held.map((rp) => rp.permission.code)).toContain('REPORT_VIEW');
+    expect((await call(auditLogs.GET, { cookie: user.cookie })).status).toBe(403);
+
+    const restored = [...without, 'AUDIT_LOG_VIEW'];
+    expect((await call(role.PUT, { cookie: admin.cookie, method: 'PUT', id, body: { permissions: restored } })).status).toBe(200);
+    expect((await call(auditLogs.GET, { cookie: user.cookie })).status).toBe(200);
+  });
+
+  it('opens for a role that holds it without «Raporları görme»', async () => {
+    const user = await createUser(own, `DENETCI_${run}`, { permissions: ['AUDIT_LOG_VIEW'] });
+    const res = await call(auditLogs.GET, { cookie: user.cookie });
+    expect(res.status).toBe(200);
+    expect(ownLogin(res.body, user.id)).toBe(true);
   });
 });
 
