@@ -2,7 +2,7 @@
 // end-of-day report and its print, a manager's PIN, movement reversal, customers and groups, price
 // lists, gift cards and loyalty points - can each be used from a screen and reach the database.
 // Manual stock adjustment already has its screen test in depot-screens.spec.ts.
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { clickAndAwaitResponse } from '../support/await-response';
@@ -97,6 +97,24 @@ async function paymentsOf(till: Till) {
   return payments.map((p) => [p.paymentType, Number(p.amount)]).sort();
 }
 
+/**
+ * Saves the movement typed into the drawer dialog. The list reload that follows the save draws it, and the
+ * dialog's own first load can still be answering after Save is clicked, so the wait is for the reload whose
+ * answer carries this movement, not for the next list answer.
+ */
+async function saveMovement(page: Page, dialog: Locator, reason: string) {
+  const listed = page.waitForResponse(
+    async (r) =>
+      r.request().method() === 'GET' &&
+      new URL(r.url()).pathname === '/api/v1/pos/cash-movements' &&
+      Boolean((await r.json()).data?.some((m: { reason: string }) => m.reason === reason))
+  );
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/pos\/cash-movements$/, () =>
+    dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click()
+  );
+  await listed;
+}
+
 test('cash put in and taken out of the drawer is recorded and moves the expected cash', async ({ page, request }) => {
   const till = await makeTill(request, 'NAKIT');
   await openTill(page, till);
@@ -105,13 +123,13 @@ test('cash put in and taken out of the drawer is recorded and moves the expected
   const dialog = page.getByRole('dialog', { name: 'Kasa nakit hareketi' });
   await dialog.getByLabel('Tutar (₺)').fill('200');
   await dialog.getByLabel('Açıklama / Sebep').fill('Bozuk para takviyesi');
-  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await saveMovement(page, dialog, 'Bozuk para takviyesi');
   await expect(dialog.getByText('Bozuk para takviyesi')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Nakit Çıkışı' }).click();
   await dialog.getByLabel('Tutar (₺)').fill('75,50');
   await dialog.getByLabel('Açıklama / Sebep').fill('Kargo ödemesi');
-  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await saveMovement(page, dialog, 'Kargo ödemesi');
   await expect(dialog.getByText('Kargo ödemesi')).toBeVisible();
 
   const movements = await prisma.cashMovement.findMany({ where: { registerSessionId: till.sessionId, type: { in: ['CASH_IN', 'CASH_OUT'] } }, orderBy: { createdAt: 'asc' } });
@@ -168,7 +186,11 @@ test('a return taken at another till leaves that till drawer and shows on its re
   await page.getByPlaceholder(/Satış Numarası Girin/).fill(sale.saleNumber);
   await page.getByRole('button', { name: 'Satış Bul' }).click();
   await page.getByRole('spinbutton').last().fill('1');
-  await page.getByRole('button', { name: /İadeyi Tamamla/ }).click();
+  // The notice is drawn from the return's answer and lasts four seconds, so the answer is awaited rather
+  // than the screen check given longer.
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/sales\/[^/]+\/return$/, () =>
+    page.getByRole('button', { name: /İadeyi Tamamla/ }).click()
+  );
   await expect(page.getByText(/İade Tamamlandı/)).toBeVisible();
 
   const expectedCashOf = async (till: Till) =>
