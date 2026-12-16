@@ -12,6 +12,8 @@ Perakende satış performansını tek bakışta gösterir: net satış, brüt ka
 
 İndirim önerileri aktif varyantlar için iki kuraldan biriyle çıkar. (1) Son 90 günde tamamlanmış satışı olmayan ve kullanılabilir stoku en az 10 olan varyant, ölü stok sayılır ve **%30 öneri** olarak gösterilir. (2) Bunun dışında, 90 günlük satış oranı %15'in altında ve kullanılabilir stoku en az 20 olan varyant **%20 öneri** alır. Kullanılabilir stok sıfırsa öneri çıkmaz. Öneri fiyatı kendiliğinden değiştirmez; karar sizindir.
 
+**Kullanılabilir stok** satılabilir ve karantina olmayan raflardaki adetlerden ayrılmış (rezerve) adetler düşülerek bulunur. Karantina rafındaki hasarlı ürün buna girmez: indirim önerisi doğurmaz ve satış oranını düşürmez.
+
 ## Hangi yetki açar
 
 | Ne yapılır | Yetki | Kimde açık |
@@ -21,7 +23,7 @@ Perakende satış performansını tek bakışta gösterir: net satış, brüt ka
 ## Adım adım kullanım
 
 1. Tarayıcının adres çubuğuna `/retail-dashboard` yazın ya da yöneticinizden adresi isteyin.
-2. Üstteki sekiz kart son 30 günün özetidir. **Net satış** iadeler düşüldükten sonraki tutardır.
+2. Üstteki sekiz kart son 30 günün özetidir. **Net satış** iadeler düşüldükten sonraki tutardır. **Satış oranı** son 30 günde satılan adedin, satılan adet ile bütün depolardaki kullanılabilir stokun toplamına oranıdır.
 3. **Beden Dağılımı Performansı** alanında bedenlerin satış payını inceleyin.
 4. **İndirim Değerlendirme Önerileri** listesinde her ürünün mevcut stoğunu ve satış oranını görün. Liste yalnız okunur; indirimi uygulamak için fiyat listesini ayrıca değiştirin.
 
@@ -29,7 +31,7 @@ Perakende satış performansını tek bakışta gösterir: net satış, brüt ka
 
 - **Kartların hepsi sıfır.** Son 30 günde kasadan satış yapılmamıştır. Satış yapıldıkça rakamlar güncellenir.
 - **Sayfa açılmıyor ya da yetki hatası veriyor.** Analiz yetkisi yalnızca yönetici ve müdürde açıktır. Kasiyer ve personel bu sayfayı göremez.
-- **Öneri çıkmıyor.** Kullanılabilir stok sıfırsa öneri çıkmaz. Ölü stok için son 90 günde satış olmamalı ve stok en az 10 olmalıdır; %20 önerisi için satış oranı %15'in altında, stok en az 20 olmalıdır.
+- **Öneri çıkmıyor.** Kullanılabilir stok sıfırsa öneri çıkmaz. Ürünün bütün stoku karantina rafındaysa kullanılabilir stoku sıfırdır. Ölü stok için son 90 günde satış olmamalı ve stok en az 10 olmalıdır; %20 önerisi için satış oranı %15'in altında, stok en az 20 olmalıdır.
 
 ## İlgili kararlar
 

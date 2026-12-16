@@ -1,5 +1,15 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AuthContext } from '@/lib/auth-context';
+
+// Damaged stock waits on a quarantine shelf and the till never sells it, so it is not stock left to sell: it must
+// neither lower the sell-through rate nor earn a markdown suggestion. Either quarantine column marks such a shelf,
+// as on the stock screen and the overview.
+const SALE_SHELF = {
+  isSellable: true,
+  isQuarantine: false,
+  locationPurpose: { not: 'QUARANTINE' },
+} satisfies Prisma.LocationWhereInput;
 
 export interface RetailKpiMetrics {
   grossSales: number;
@@ -98,7 +108,7 @@ export async function getRetailKpiMetrics(
 
   // 4. Fetch Stock Balances for Sell Through & Dead Stock
   const stockBalances = await prisma.stockBalance.findMany({
-    where: { tenantId: auth.tenantId },
+    where: { tenantId: auth.tenantId, location: SALE_SHELF },
     select: { quantity: true, reservedQty: true },
   });
 
@@ -211,7 +221,7 @@ export async function getMarkdownSuggestions(auth: AuthContext): Promise<Markdow
     where: { tenantId: auth.tenantId, status: 'ACTIVE' },
     include: {
       product: true,
-      stockBalances: true,
+      stockBalances: { where: { location: SALE_SHELF } },
       saleItems: {
         where: { sale: { status: 'COMPLETED', createdAt: { gte: ninetyDaysAgo } } },
       },
