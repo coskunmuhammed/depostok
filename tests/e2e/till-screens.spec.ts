@@ -2,7 +2,7 @@
 // end-of-day report and its print, a manager's PIN, movement reversal, customers and groups, price
 // lists, gift cards and loyalty points - can each be used from a screen and reach the database.
 // Manual stock adjustment already has its screen test in depot-screens.spec.ts.
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { clickAndAwaitResponse } from '../support/await-response';
@@ -84,6 +84,10 @@ async function scan(page: Page, till: Till) {
 const pay = (page: Page) => page.getByRole('button', { name: /SATIŞI TAMAMLA/ }).click();
 const confirmPayment = (page: Page) => page.getByRole('button', { name: 'Onayla ve Satışı Tamamla' }).click();
 const saleDone = (page: Page) => expect(page.getByRole('heading', { name: /SATIŞ TAMAMLANDI/ })).toBeVisible();
+const completeReturn = (page: Page) =>
+  clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/sales\/[^/]+\/return$/, () =>
+    page.getByRole('button', { name: /İadeyi Tamamla/ }).click()
+  );
 
 async function chooseCustomer(page: Page, name: string) {
   await page.getByRole('button', { name: 'Müşteri Seç (F7)' }).click();
@@ -97,6 +101,19 @@ async function paymentsOf(till: Till) {
   return payments.map((p) => [p.paymentType, Number(p.amount)]).sort();
 }
 
+/**
+ * Saves the movement typed into the drawer dialog and waits for the list reload that draws it. The dialog's
+ * first-load requests go out when it opens, so the list request sent after Save is the reload. A first-load
+ * answer can arrive after the save and carry the new movement without being the answer the dialog draws.
+ */
+async function saveMovement(page: Page, dialog: Locator) {
+  const reload = page.waitForRequest((r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/v1/pos/cash-movements');
+  await clickAndAwaitResponse(page, 'POST', /^\/api\/v1\/pos\/cash-movements$/, () =>
+    dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click()
+  );
+  expect((await (await reload).response())?.ok()).toBe(true);
+}
+
 test('cash put in and taken out of the drawer is recorded and moves the expected cash', async ({ page, request }) => {
   const till = await makeTill(request, 'NAKIT');
   await openTill(page, till);
@@ -105,13 +122,13 @@ test('cash put in and taken out of the drawer is recorded and moves the expected
   const dialog = page.getByRole('dialog', { name: 'Kasa nakit hareketi' });
   await dialog.getByLabel('Tutar (₺)').fill('200');
   await dialog.getByLabel('Açıklama / Sebep').fill('Bozuk para takviyesi');
-  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await saveMovement(page, dialog);
   await expect(dialog.getByText('Bozuk para takviyesi')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Nakit Çıkışı' }).click();
   await dialog.getByLabel('Tutar (₺)').fill('75,50');
   await dialog.getByLabel('Açıklama / Sebep').fill('Kargo ödemesi');
-  await dialog.getByRole('button', { name: 'Hareketi Kaydet' }).click();
+  await saveMovement(page, dialog);
   await expect(dialog.getByText('Kargo ödemesi')).toBeVisible();
 
   const movements = await prisma.cashMovement.findMany({ where: { registerSessionId: till.sessionId, type: { in: ['CASH_IN', 'CASH_OUT'] } }, orderBy: { createdAt: 'asc' } });
@@ -168,7 +185,7 @@ test('a return taken at another till leaves that till drawer and shows on its re
   await page.getByPlaceholder(/Satış Numarası Girin/).fill(sale.saleNumber);
   await page.getByRole('button', { name: 'Satış Bul' }).click();
   await page.getByRole('spinbutton').last().fill('1');
-  await page.getByRole('button', { name: /İadeyi Tamamla/ }).click();
+  await completeReturn(page);
   await expect(page.getByText(/İade Tamamlandı/)).toBeVisible();
 
   const expectedCashOf = async (till: Till) =>
@@ -421,7 +438,7 @@ test('a return shows what goes back where and puts the gift card and points shar
   await expect(refund).toContainText(/Geri ödenecek\s*₺500,00/);
   await expect(refund).toContainText('Bu satıştan kazanılan 4 puan müşterinin hesabından düşülür.');
 
-  await page.getByRole('button', { name: /İadeyi Tamamla/ }).click();
+  await completeReturn(page);
   await expect(page.getByText(/İade Tamamlandı/)).toBeVisible();
   const after = await prisma.giftCard.findUniqueOrThrow({ where: { id: card.id } });
   const account = await prisma.loyaltyAccount.findUniqueOrThrow({ where: { customerId: customer.id } });
