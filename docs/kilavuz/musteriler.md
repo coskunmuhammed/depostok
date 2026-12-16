@@ -6,7 +6,7 @@ Müşteriler ekranı müşteri kayıtlarını, müşteri gruplarını ve alışv
 
 ![Müşteriler](gorseller/musteriler.png)
 
-*Görüntü seed verisiyle çekildi; seed'de müşteri yok, liste boş.*
+*Görüntü örnek veriyle çekildi; listede örnek müşteri Ayşe Yılmaz (KLV-MUS-001) var.*
 
 ## Adım adım: müşteri ekle
 

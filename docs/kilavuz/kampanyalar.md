@@ -6,7 +6,7 @@ Kampanyalar ekranı perakende kampanyalarını tanımlar ve bir sepetin kampanya
 
 ![Kampanyalar](gorseller/kampanyalar.png)
 
-*Görüntü seed verisiyle çekildi; seed'de kampanya yok, liste sıfırdır.*
+*Görüntü örnek veriyle çekildi; listede örnek kampanya «Yaz Sezonu İndirimi» (KLV-YAZ-10) var.*
 
 ## Önemli: kampanya bu sürümde kasada uygulanmaz
 
