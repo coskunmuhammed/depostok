@@ -4,9 +4,9 @@
 
 Kasa ekranı satışın yapıldığı yerdir. Kasiyer ürünü barkodla ya da arayarak sepete ekler, gerekirse müşteri seçer, yetkisi varsa indirim girer, ödemeyi alır ve satışı tamamlar. Satış bekletilebilir, bekleyen satış geri alınabilir, satış iadesi alınabilir. Kasa oturumu açık değilse satış tamamlanamaz.
 
-![Kasa ekranı, oturum kapalıyken](gorseller/kasa.png)
+![Kasa ekranı, oturum açık ve üç örnek ürün sepette](gorseller/kasa.png)
 
-*Görüntü seed verisiyle çekildi: kasa oturumu kapalı, sepet boş. Sepet, ödeme ve iade adımları aşağıda yazılı.*
+*Görüntü seed verisiyle çekildi: kasa oturumu açık (açılış nakdi 500 ₺), sepette üç örnek ürün, satış tamamlanmamış. Sepet, ödeme ve iade adımları aşağıda yazılı.*
 
 ## Hangi yetki neyi açar
 

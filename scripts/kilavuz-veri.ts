@@ -1,7 +1,8 @@
 // Kullanım kılavuzu için örnek satın alma verisi yükler: tedarikçi, sipariş, mal kabul, fatura ve iade.
 // Yalnız yerel seed kiracısında (DIDIM-001) ve üretim dışında çalışır; `prisma db seed` yalnız yönetici hesabını kurar, bu betik
-// ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Aynı kayıtlar
-// zaten varsa hiçbir şey yazmaz.
+// ekranların dolu görünmesi için gereken kayıtları uygulamanın kendi servisleriyle açar. Kasa sepetindeki üç
+// örnek ürüne kasa konumunda açılış stoku da girer. Tekrar çalıştırmak var olan kaydı yinelemez; yalnız eksik
+// kasa stokunu tamamlar.
 // Çalıştırma (.env dosyası ile, seed çalıştıktan sonra):
 //   node --env-file-if-exists=.env ./node_modules/vite-node/dist/cli.mjs --config vitest.config.ts scripts/kilavuz-veri.ts
 import { PrismaClient } from '@prisma/client';
@@ -210,7 +211,7 @@ async function veriYaz(tenantId: string, userId: string): Promise<void> {
 }
 
 // Kasa ekranının sepetine okutulan ilk örnek ürünlerin, kasanın kendi konumunda stoğu olsun diye kasa konumuna
-// açılış stoku girer. Stok zaten pozitifse dokunulmaz; düzeltme anahtarı sabit olduğundan tekrar aynı girişi yazmaz.
+// açılış stoku girer. Bakiyesi pozitif olan ürüne dokunulmaz, böylece tekrar çalıştırma yeni stok ya da denetim kaydı yazmaz.
 async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
   const kasa = await prisma.cashRegister.findFirst({ where: { tenantId, code: KASA_KODU } });
   if (!kasa) throw new Error(`${KASA_KODU} kasası bulunamadı; kasa stoku yazılamadı.`);
@@ -236,7 +237,6 @@ async function kasaStokuYaz(tenantId: string, userId: string): Promise<void> {
       adjustmentType: 'MANUAL_INCREASE',
       quantity: KASA_ACILIS_STOKU,
       reason: 'Kılavuz örnek verisi: kasa konumuna açılış stoku',
-      idempotencyKey: `KILAVUZ-KASA-STOK-${tenantId}-${variantId}`,
     });
   }
 }

@@ -1,7 +1,8 @@
 // Kullanım kılavuzu için ekran görüntülerini çeker. Yalnız yerel bir uygulama ve seed ile kurulmuş
 // veritabanına karşı çalışır; gerçek mağaza verisi kullanılmaz. Çıktı docs/kilavuz/ekran klasörüne yazılır.
-// Önce scripts/kilavuz-veri.ts örnek satın alma verisini yükler (zaten varsa bir şey yazmaz), sonra her
-// ekranın yüklenmesini bekler: iskelet ya da «Yükleniyor...» kalmadan görüntü alınmaz.
+// Önce scripts/kilavuz-veri.ts örnek veriyi yükler (var olanı yinelemez, eksik kasa stokunu tamamlar), sonra her
+// ekranın yüklenmesini bekler: iskelet ya da «Yükleniyor...» kalmadan görüntü alınır; sayfa animasyonları
+// Playwright'ın animations: 'disabled' seçeneğiyle bitirilir.
 // Çalıştırma (.env dosyası ile, uygulama ayakta iken):
 //   node --env-file-if-exists=.env ./node_modules/ts-node/dist/bin.js --compiler-options '{"module":"CommonJS"}' scripts/kilavuz-ekran.ts
 import * as fs from 'node:fs';
@@ -128,6 +129,12 @@ async function main(): Promise<void> {
     // kapatılır ve iş bitince eski değerine döndürülür; şifre hiç değişmez.
     const girisKullanicisi = (await giris.json()).user;
     kullaniciKimligi = girisKullanicisi.id;
+    // Kasa oturumu açan betik yalnız seed kiracısının yerel veritabanında çalışır; giriş başka bir kiracıya aitse durur.
+    const kullanici = await veritabani.user.findUnique({ where: { id: girisKullanicisi.id }, select: { tenantId: true } });
+    const kiraci = kullanici ? await veritabani.tenant.findUnique({ where: { id: kullanici.tenantId }, select: { code: true } }) : null;
+    if (kiraci?.code !== SEED_KIRACI_KODU) {
+      throw new Error(`Giriş yapılan kullanıcı ${SEED_KIRACI_KODU} kiracısında değil; kasa oturumu açılmadı.`);
+    }
     if (girisKullanicisi.mustChangePassword === true) {
       bayragiGeriAl = true;
       await veritabani.user.update({ where: { id: girisKullanicisi.id }, data: { mustChangePassword: false } });
@@ -162,23 +169,10 @@ async function main(): Promise<void> {
       if (ekran.adres === '/pos') {
         await kasaHazirla(sayfa, veritabani);
       }
-      // Sayfa geçiş animasyonu (solma) bitmeden görüntü alınmaz; sonsuz döngüdeki animasyonlar (nabız, dönme) beklenmez.
-      await sayfa.waitForFunction(
-        () =>
-          document
-            .getAnimations()
-            .every(
-              (a) =>
-                a.effect?.getComputedTiming().iterations === Infinity ||
-                a.playState !== 'running',
-            ),
-        undefined,
-        { timeout: YUKLEME_ZAMAN_ASIMI_MS },
-      );
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
       await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
       const dosya = path.join(cikti, `${ekran.dosya}.png`);
-      await sayfa.screenshot({ path: dosya });
+      await sayfa.screenshot({ path: dosya, animations: 'disabled' });
       console.log(`${ekran.adres} -> ${path.relative(process.cwd(), dosya)}`);
     }
   } finally {

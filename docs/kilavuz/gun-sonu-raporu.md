@@ -6,7 +6,7 @@ Gün Sonu Raporu, seçilen kasa oturumunun satış, ödeme ve nakit özetidir. Y
 
 ![Gün Sonu Raporu](gorseller/gun-sonu-raporu.png)
 
-*Görüntü seed verisiyle çekildi; açık bir kasa oturumu olmadığı için rapor boştur.*
+*Görüntü seed verisiyle çekildi; kasa oturumu açık (açılış nakdi 500 ₺) ve satış olmadığı için satış toplamları sıfırdır.*
 
 ## Raporda ne var
 
