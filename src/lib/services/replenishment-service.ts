@@ -5,6 +5,13 @@ import { getNextDocumentNumber } from '@/lib/services/sequence-service';
 import { AppError } from '@/lib/errors/app-error';
 import { requireTenantRows } from '@/lib/tenant-references';
 
+// Damaged stock waits on a quarantine shelf and the till never sells it, so it must neither hide a store's shortage
+// nor be offered as transfer stock from the main warehouse. Either quarantine column marks such a shelf, as in the
+// return lookup, the overview and the stock screen.
+function isSaleShelf(location: { isSellable: boolean; isQuarantine: boolean; locationPurpose: string }) {
+  return location.isSellable && !location.isQuarantine && location.locationPurpose !== 'QUARANTINE';
+}
+
 export interface ReplenishmentSuggestion {
   variantId: string;
   variantSku: string;
@@ -133,11 +140,12 @@ export async function calculateReplenishmentSuggestions(
 
   for (const v of variants) {
     // Calculate store available stock
-    const storeBalances = v.stockBalances.filter((b) => b.location.warehouseId === storeWarehouse.id);
+    const saleBalances = v.stockBalances.filter((b) => isSaleShelf(b.location));
+    const storeBalances = saleBalances.filter((b) => b.location.warehouseId === storeWarehouse.id);
     const storeAvailable = storeBalances.reduce((acc, b) => acc + Math.max(0, b.quantity - b.reservedQty), 0);
 
     // Calculate main warehouse available stock
-    const mainBalances = v.stockBalances.filter((b) => b.location.warehouseId === mainWarehouseId);
+    const mainBalances = saleBalances.filter((b) => b.location.warehouseId === mainWarehouseId);
     const warehouseAvailable = mainBalances.reduce((acc, b) => acc + Math.max(0, b.quantity - b.reservedQty), 0);
 
     // Determine replenishment policy
