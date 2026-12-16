@@ -1,6 +1,6 @@
-// Intent (the task's ask): the retail panel works out its sell-through rate and markdown suggestions from stock on
-// sellable, non-quarantine shelves only. Damaged units on a quarantine shelf neither lower the sell-through rate nor
-// earn a markdown suggestion.
+// Intent: the retail panel works out its sell-through rate and markdown suggestions from stock on sellable,
+// non-quarantine shelves only. Damaged units on a quarantine shelf neither lower the sell-through rate nor earn a
+// markdown suggestion.
 import './support/owner-connection';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { prisma } from '@/lib/prisma';
@@ -53,20 +53,20 @@ beforeAll(async () => {
   await put(main.quarantine.id, soundAndDamaged, 30);
 
   sellingWithDamaged = await variant('Keten Gömlek', 'RETQ-GML');
-  await put(store.sale.id, sellingWithDamaged, 5);
+  await put(store.sale.id, sellingWithDamaged, 20);
   await put(store.quarantine.id, sellingWithDamaged, 30);
 
-  // Three shirts sold at the till today. Lines cannot be added to a completed sale, so it is completed after them.
+  // Four shirts sold at the till today. Lines cannot be added to a completed sale, so it is completed after them.
   const sale = await prisma.sale.create({
     data: {
       tenantId, branchId, warehouseId: store.id, userId: user.id, saleNumber: `SAL-${run}`, status: 'DRAFT',
-      subtotal: 1250, vatAmount: 250, finalAmount: 1500,
+      subtotal: 1666.67, vatAmount: 333.33, finalAmount: 2000,
     },
   });
   await prisma.saleItem.create({
     data: {
       tenantId, saleId: sale.id, variantId: sellingWithDamaged, sourceLocationId: store.sale.id,
-      quantity: 3, unitPrice: 500, vatAmount: 250, lineTotal: 1500, costPriceSnapshot: 200,
+      quantity: 4, unitPrice: 500, vatAmount: 333.33, lineTotal: 2000, costPriceSnapshot: 200,
     },
   });
   await prisma.sale.update({ where: { id: sale.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
@@ -97,14 +97,15 @@ describe('retail panel with damaged stock on quarantine shelves', () => {
   });
 
   it('does not let damaged units pull a selling variant under the 15% sell-through rule', async () => {
-    // 3 sold against 5 sound units is 37.5%; with the 30 damaged ones it would be 7.9% and earn a 20% markdown.
+    // Its 20 sound units meet the rule's stock floor. 4 sold against them is 16.7%; with the 30 damaged ones it would be
+    // 7.4% and earn a 20% markdown.
     expect(await suggestionFor(sellingWithDamaged)).toBeUndefined();
   });
 
   it('leaves damaged units out of the sell-through rate', async () => {
     const metrics = await getRetailKpiMetrics(auth);
 
-    // 3 sold against the 17 units on sale shelves: 3 / (3 + 17).
-    expect(metrics).toMatchObject({ unitsSold: 3, overallSellThroughPercent: 15 });
+    // 4 sold against the 32 units on sale shelves: 4 / (4 + 32).
+    expect(metrics).toMatchObject({ unitsSold: 4, overallSellThroughPercent: 11.1 });
   });
 });
