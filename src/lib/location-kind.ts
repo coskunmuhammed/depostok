@@ -32,6 +32,12 @@ export const QUARANTINE_LOCATION_WHERE = {
   OR: [{ isQuarantine: true }, { locationPurpose: 'QUARANTINE' }],
 } satisfies Prisma.LocationWhereInput;
 
+/** Prisma filter for a shelf the till sells from, matching `isSaleShelf`: sellable and not quarantine. */
+export const SALE_SHELF_WHERE = {
+  isSellable: true,
+  NOT: QUARANTINE_LOCATION_WHERE,
+} satisfies Prisma.LocationWhereInput;
+
 /** The columns a new shelf of `purpose` is written with. */
 export function shelfPurposeColumns(purpose: ShelfPurpose) {
   return purpose === 'QUARANTINE'
