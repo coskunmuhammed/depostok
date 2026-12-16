@@ -1,15 +1,22 @@
 // Kullanım kılavuzu için ekran görüntülerini çeker. Yalnız yerel bir uygulama ve seed ile kurulmuş
 // veritabanına karşı çalışır; gerçek mağaza verisi kullanılmaz. Çıktı docs/kilavuz/ekran klasörüne yazılır.
+// Önce scripts/kilavuz-veri.ts örnek satın alma verisini yükler (zaten varsa bir şey yazmaz), sonra her
+// ekranın yüklenmesini bekler: iskelet ya da «Yükleniyor...» kalmadan görüntü alınmaz.
 // Çalıştırma (.env dosyası ile, uygulama ayakta iken):
 //   node --env-file-if-exists=.env ./node_modules/ts-node/dist/bin.js --compiler-options '{"module":"CommonJS"}' scripts/kilavuz-ekran.ts
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 
+const DEPO_KOKU = path.resolve(__dirname, '..');
+const ORNEK_VERI_BETIGI = path.join(DEPO_KOKU, 'scripts', 'kilavuz-veri.ts');
 const TABAN_ADRES = process.env.KILAVUZ_TABAN_ADRES ?? 'http://localhost:3000';
 const E_POSTA = process.env.KILAVUZ_E_POSTA ?? 'admin@didimkiyi.com';
 const SIFRE = process.env.KILAVUZ_SIFRE ?? process.env.ADMIN_SEED_PASSWORD;
+// Bir ekran bu süre içinde yüklenmezse betik o ekranın adıyla durur; iskelet görüntüsü kaydedilmez.
+const YUKLEME_ZAMAN_ASIMI_MS = Number(process.env.KILAVUZ_YUKLEME_ZAMAN_ASIMI_MS ?? 30000);
 
 // Kılavuz içindekiler sayfasındaki (docs/kilavuz/README.md) her ekran: dosya adı ve adres.
 const EKRANLAR: Array<{ dosya: string; adres: string }> = [
@@ -58,6 +65,13 @@ async function main(): Promise<void> {
   const cikti = path.resolve(__dirname, '..', 'docs', 'kilavuz', 'ekran');
   fs.mkdirSync(cikti, { recursive: true });
 
+  // Örnek veri ekranları dolu gösterir; yükleyici idempotenttir, veri varsa hiçbir şey yazmaz. Başarısız olursa
+  // boş ekranlı görüntü kaydedilmesin diye betik burada durur.
+  execFileSync(process.execPath, ['./node_modules/vite-node/dist/cli.mjs', '--config', 'vitest.config.ts', ORNEK_VERI_BETIGI], {
+    cwd: DEPO_KOKU,
+    stdio: 'inherit',
+  });
+
   const veritabani = new PrismaClient();
   // Bayrak, girişin döndürdüğü kullanıcı kimliğiyle kapatılır; e-posta aynı olan başka mağazalara dokunulmaz.
   let kullaniciKimligi: string | null = null;
@@ -97,6 +111,18 @@ async function main(): Promise<void> {
       if (yol !== ekran.adres) {
         throw new Error(`${ekran.adres} ${yol} adresine yönlendirdi; oturum geçerli değil.`);
       }
+      // Yükleme iskeleti (Skeleton: animate-pulse bg-slate-200) ya da «Yükleniyor...» paneli kalkana kadar beklenir.
+      await sayfa
+        .waitForFunction(
+          () =>
+            document.querySelector('.animate-pulse.bg-slate-200') === null &&
+            !document.body.innerText.includes('Yükleniyor'),
+          undefined,
+          { timeout: YUKLEME_ZAMAN_ASIMI_MS },
+        )
+        .catch(() => {
+          throw new Error(`${ekran.adres} ${YUKLEME_ZAMAN_ASIMI_MS} ms içinde yüklenmedi; yükleme iskeleti kaldı.`);
+        });
       // Geliştirme sunucusunun köşedeki göstergesi kılavuz görüntüsüne girmesin.
       await sayfa.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
       const dosya = path.join(cikti, `${ekran.dosya}.png`);
