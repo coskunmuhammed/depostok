@@ -11,7 +11,7 @@ Mağaza müdürü rolünün varsayılan yetkileriyle açılan başlıca ekranlar
 | Ekran | Ne için | Sayfa |
 | --- | --- | --- |
 | Genel Bakış | Günün özeti ve uyarılar | [Genel Bakış](genel-bakis.md) |
-| Kasa ve Kasa Paneli | Satış ve kasa işlemleri | Kasa kılavuzu |
+| Kasa ve Kasa Paneli | Satış ve kasa işlemleri | [Kasa kılavuzu](kasa.md) |
 | Tedarikçiler | Tedarikçi kayıtları | [Tedarikçiler](tedarikciler.md) |
 | Faturalar | Fark onayı ve reddi | [Faturalar](faturalar.md) |
 | Raporlar | Stok raporu ve CSV | [Raporlar](raporlar.md) |

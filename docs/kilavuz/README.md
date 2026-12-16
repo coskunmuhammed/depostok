@@ -2,24 +2,24 @@
 
 Bu klasör depostok panelinin kullanım kılavuzudur. Her sayfa, bir ekranın ne işe yaradığını, hangi yetkiyi istediğini, adım adım nasıl kullanıldığını, sık yapılan hataları ve ilgili kararları anlatır. Ekran adları panelde göründüğü gibi yazılır.
 
-Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Stok ve depo ile satın alma ve yönetim ekranlarının sayfaları tabloda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Kasa ekranlarının sayfaları sonra eklenir; bağlantı yoksa sayfa henüz yazılmamıştır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır.
+Aşağıdaki tablolar her ekranın adresini ve menüdeki yerini verir. Kasa ve satış, stok ve depo ile satın alma ve yönetim ekranlarının sayfaları ilgili satırda bağlantılıdır. Mağaza müdürü için kısa bir yol haritası [müdür hızlı başlangıcında](mudur-hizli-baslangic.md) yazılıdır. Ekran kuralları [kurallar](../kurallar.md) belgesinde durur; fatura kuralları [Faturalar](faturalar.md) sayfasındadır. Kararlar [karar kaydında](../KARARLAR.md) tarihleriyle yazılıdır.
 
-Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
+Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır. Sayfalardaki «Bilinen sorunlar» bölümü, kodda doğrulanan ama düzeltilmemiş sorunları listeler; düzeltilince ilgili madde kaldırılır.
 
 ## Kasa ve satış
 
-| Ekran | Adres | Menü |
-| --- | --- | --- |
-| Kasa (POS Terminali) | `/pos` | Evet |
-| Kasa Paneli | `/pos/dashboard` | Evet |
-| Yazar Kasa | `/fiscal` | Evet |
-| Satış Geçmişi | `/sales` | Evet |
-| Gün Sonu Raporu | `/pos/z-report` | Evet |
-| Müşteriler | `/customers` | Evet |
-| Fiyat Listeleri | `/price-lists` | Evet |
-| Hediye Kartları | `/gift-cards` | Evet |
-| Kampanyalar | `/campaigns` | Menüde yok |
-| [Perakende paneli](perakende-paneli.md) | `/retail-dashboard` | Menüde yok |
+| Ekran | Adres | Menü | Sayfa |
+| --- | --- | --- | --- |
+| Kasa (POS Terminali) | `/pos` | Evet | [Kasa](kasa.md) |
+| Kasa Paneli | `/pos/dashboard` | Evet | [Kasa Paneli](kasa-paneli.md) |
+| Yazar Kasa | `/fiscal` | Evet | [Yazar Kasa](yazar-kasa.md) |
+| Satış Geçmişi | `/sales` | Evet | [Satış Geçmişi](satis-gecmisi.md) |
+| Gün Sonu Raporu | `/pos/z-report` | Evet | [Gün Sonu Raporu](gun-sonu-raporu.md) |
+| Müşteriler | `/customers` | Evet | [Müşteriler](musteriler.md) |
+| Fiyat Listeleri | `/price-lists` | Evet | [Fiyat Listeleri](fiyat-listeleri.md) |
+| Hediye Kartları | `/gift-cards` | Evet | [Hediye Kartları](hediye-kartlari.md) |
+| Kampanyalar | `/campaigns` | Menüde yok | [Kampanyalar](kampanyalar.md) |
+| Perakende paneli | `/retail-dashboard` | Menüde yok | [Perakende paneli](perakende-paneli.md) |
 
 ## Stok ve depo
 
@@ -44,6 +44,7 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 | Kişi | Sayfa |
 | --- | --- |
+| Kasiyer | [Kasiyer hızlı başlangıcı](kasiyer-hizli-baslangic.md) |
 | Depo personeli | [Hızlı başlangıç: depo personeli](hizli-baslangic-depo.md) |
 | Sayım personeli | [Hızlı başlangıç: sayım personeli](hizli-baslangic-sayim.md) |
 
@@ -65,4 +66,4 @@ Menüde olmayan ekranlar adresleriyle ve «menüde yok» notuyla yazılır.
 
 ## Ekran görüntüleri
 
-Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Görüntüler `docs/kilavuz/ekran` klasörüne yazılır. Klasörün tamamı depoya eklenmez; yalnızca bir kılavuz sayfasının kullandığı görüntüler `git add -f` ile sayfayla birlikte eklenir.
+Ekran görüntüleri seed verisiyle çekilir; gerçek mağaza verisi kullanılmaz. Önce `scripts/kilavuz-veri.ts` ile örnek satın alma verisi eklenir. Betik açık bir kasa ya da satış ekranı çekmez; bu yüzden kasa ve satış görüntülerinin çoğu boş durumu gösterir. Betik yerel bir çalışan uygulama ve seed edilmiş veritabanı ister; ayrıntı [geliştirici belgesinde](../gelistirici.md#komutlar) yazılıdır. Betik görüntüleri `docs/kilavuz/ekran` klasörüne yazar; git bu klasörü yok sayar (`.gitignore`). Satın alma ve yönetim, stok ve depo sayfalarının görüntüleri bu klasörden `git add -f` ile tek tek eklenir. Kasa ve satış sayfalarının görüntüleri `docs/kilavuz/gorseller` klasöründe durur. Kılavuzun üç parçası birleşince bütün görüntüler örnek veriyle dolu ekranlarla yeniden çekilir; bu, basılı el kitabından önce yapılır.
