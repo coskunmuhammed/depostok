@@ -96,7 +96,8 @@ export const PERMISSION_LABELS: Record<PermissionCode, Label | null> = {
   CAMPAIGN_ANALYTICS_VIEW: null,
   POS_TEST_LAB_ACCESS: ['Test', 'Kasa test laboratuvarı'],
   LABEL_PRINT: null,
-  REPORT_VIEW: ['Rapor ve sistem', 'Raporları görme'],
+  // The audit log list (GET /api/audit-logs) asks for AUDIT_LOG_VIEW; the Raporlar screen's data asks for its own codes.
+  REPORT_VIEW: null,
   REPORT_EXPORT: ['Rapor ve sistem', 'Rapor dışa aktarma'],
   SETTINGS_MANAGE: ['Rapor ve sistem', 'Ayarlar ve tanımlar'],
   AUDIT_LOG_VIEW: ['Rapor ve sistem', 'Denetim kayıtlarını görme'],

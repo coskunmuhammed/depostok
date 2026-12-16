@@ -14,9 +14,9 @@ Sayfa menüde yer almaz. Ana sayfadaki **Operasyon Aktivite Akışı** kartını
 
 | Ne yapılır | Yetki | Kimde açık |
 | --- | --- | --- |
-| Denetim kayıtlarını görmek ve CSV olarak dışa aktarmak | Raporları görme (`REPORT_VIEW`) | Yönetici, Mağaza müdürü |
+| Denetim kayıtlarını görmek ve CSV olarak dışa aktarmak | Denetim kayıtlarını görme (`AUDIT_LOG_VIEW`) | Yönetici, Mağaza müdürü |
 
-Rol yetkileri ekranında **Denetim kayıtlarını görme** (`AUDIT_LOG_VIEW`) diye bir yetki de listelenir, ama kayıt listesini açan sunucu isteği bu yetkiye bakmaz; `REPORT_VIEW` ister. Bu yüzden bu yetkiyi kapatmak denetim kayıtlarını gizlemez. Ayrıntı için aşağıdaki **Sık hatalar** bölümüne bakın.
+Yönetici bu yetkiyi Rol yetkileri ekranında **Rapor ve sistem** bölümünden bir role verir ya da rolden kaldırır. Kaldırınca o roldeki kullanıcı listeyi bir sonraki açışında göremez; verince Raporlar yetkisi olmayan bir rol de listeyi görür.
 
 ## Adım adım kullanım
 
@@ -29,11 +29,10 @@ Rol yetkileri ekranında **Denetim kayıtlarını görme** (`AUDIT_LOG_VIEW`) di
 
 ## Sık hatalar
 
-- **Kayıt listesi açılmıyor, «yetkiniz yok» benzeri bir hata çıkıyor.** Hesabın rolünde **Raporları görme** yetkisi yoktur. Kasiyer ve satış personeli bu sayfayı göremez; yönetici ya da mağaza müdürü ile çalışın.
-- **Rol yetkileri ekranında «Denetim kayıtlarını görme» kapatıldı, ama kayıtlar hâlâ görünüyor.** Bu bir ürün eksiğidir: liste `REPORT_VIEW` ile açılır, `AUDIT_LOG_VIEW` etkisizdir. Listeyi kısıtlamanın yolu **Raporları görme** (`REPORT_VIEW`) yetkisini kapatmaktır; bu yetki Raporlar bağlantısını da etkiler.
+- **Liste boş, «Kayıt Bulunamadı» yazıyor ve toplam kayıt 0 görünüyor.** Hesabın rolünde **Denetim kayıtlarını görme** yetkisi yoktur; sayfa ayrı bir yetki iletisi göstermez. Varsayılan rollerde kasiyer, satış personeli, depo personeli ve sayım personeli bu listeyi göremez. Yönetici yetkiyi Rol yetkileri ekranından verebilir.
 - **Aradığınız işlem listede yok.** Süzgeçte başka bir işlem tipi seçili olabilir. **Tüm İşlem Tipleri** seçin.
 
 ## İlgili kararlar
 
-- Denetim kaydı ve rapor yetkisinin ayrımı için [Roller ve yetkiler](../roller.md) belgesine bakın.
+- Denetim kaydı ve rapor yetkisinin ayrımı için [Roller ve yetkiler](../roller.md) belgesine bakın: liste `AUDIT_LOG_VIEW` ile açılır, Raporları görme (`REPORT_VIEW`) yalnız menüdeki Raporlar bağlantısını etkiler.
 - Kararların kaydı [KARARLAR.md](../KARARLAR.md) dosyasındadır.

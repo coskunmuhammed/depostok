@@ -17,7 +17,7 @@ Ekranın başlığı **Operasyon Komuta Merkezi**dir. Ekran, oturum açan her ku
 | Genel Bakış ekranını görmek | Yok | Oturum açan tüm kullanıcılar |
 | **Toplam Stok Maliyeti** kartını ve kategori bazlı maliyet dağılımını görmek | Maliyet görme (`COST_VIEW`) | Yönetici, Mağaza müdürü |
 | Kartların bağlandığı ekranlara gitmek | O ekranın yetkisi (ör. Satın Alma için `PURCHASE_ORDER_VIEW`) | Yetkiye göre |
-| Denetim kayıtlarına gitmek (**Tümü**) | Raporları görme (`REPORT_VIEW`) | Yönetici, Mağaza müdürü |
+| Denetim kayıtlarına gitmek (**Tümü**) | Denetim kayıtlarını görme (`AUDIT_LOG_VIEW`) | Yönetici, Mağaza müdürü |
 
 ## Ekran bölümleri
 

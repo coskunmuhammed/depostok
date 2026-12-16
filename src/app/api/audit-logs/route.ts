@@ -3,7 +3,7 @@ import { apiRoute } from '@/lib/api';
 import { prisma } from '@/lib/prisma';
 import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, codesMatchingLabel } from '@/lib/status-labels';
 
-export const GET = apiRoute('REPORT_VIEW', async (request, auth) => {
+export const GET = apiRoute('AUDIT_LOG_VIEW', async (request, auth) => {
   const searchParams = request.nextUrl.searchParams;
 
   const page = parseInt(searchParams.get('page') || '1', 10);
